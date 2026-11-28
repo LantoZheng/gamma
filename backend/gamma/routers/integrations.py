@@ -190,10 +190,13 @@ class ChangeUndo(BaseModel):
 def undo_token_change(token_id: str, change_id: str, payload: ChangeUndo, request: Request):
     """Take back one change the connection made, as the person, the way the
     chat's revert takes back its agent's (``ai_revert.revert_change``):
-    ``{page_id, noop}``. 409 ``{detail, conflict, preview?}`` when someone
+    ``{page_id, noop, state}``. 409 ``{detail, conflict, preview?}`` when someone
     changed it since (``force`` takes it back anyway) or it cannot go back;
     404 for a change of another connection or gone; 403 where the account
-    no longer edits. Undone already, it answers ``noop``."""
+    no longer edits, and 403 ``page_reading`` when the undo would write a
+    page it set to Reading (gamma/page_reading.py ``record_lock``: the
+    change's page, and a move's other one). Undone already, it answers
+    ``noop``."""
     user_id, _ws = _owner(request)
     ws = payload.workspace_id
     if ws not in token_workspaces(user_id, token_id) or role_of(ws, user_id) not in EDITING_ROLES:
@@ -202,10 +205,8 @@ def undo_token_change(token_id: str, change_id: str, payload: ChangeUndo, reques
     change = agent_changes.find(ws, change_id)
     if not change or change["token_id"] != token_id:
         raise HTTPException(404, "That change is gone.")
-    if change["undone"]:
-        return {"page_id": change["page_id"], "noop": True}
     try:
-        return agent_changes.undo(ws, change, actor=actor_of(request), force=payload.force)
+        return agent_changes.undo(ws, change, actor=actor_of(request), force=payload.force, reader=user_id)
     except RevertError as e:
         return JSONResponse(status_code=e.status, content=e.body())
 

@@ -20,6 +20,9 @@
 // head accepts the reply's suggestions, and says why under the head when
 // it fails; "Undo…" opens the dialog that takes back several changes at
 // once, this reply's or any of the conversation's (chat/RevertChanges.jsx).
+// A change on a page the account set to Reading (editor/pageReading.js) is
+// neither accepted, undone nor redone from here: its buttons are disabled,
+// and Accept all leaves it.
 import React, { useContext, useState, useSyncExternalStore } from "react";
 import { API, apiJson, jsonInit } from "../shared/lib/utils";
 import { GammaNavContext } from "../shared/ui/Widgets";
@@ -33,6 +36,7 @@ import { changeCount, changePlace, isChange, noteChangeText } from "./agentSteps
 import { canRedo, canRevert, refusalCopy, revertKind, revertRefusal } from "./aiRevert.js";
 import { WordDiff } from "./ApprovalShell";
 import { CHANGE_STATES, changeLanding, isUndone, noteReview, useChangeState } from "./noteReview.js";
+import { useReading, useReadingPages } from "../editor/pageReading.js";
 
 // The icon of each action kind, in this list and on the tool chips under the
 // pill (chat/ChatTranscript.jsx), each chip expanding to the raw call the
@@ -195,14 +199,16 @@ export function ThreadsOpened({ threads }) {
   );
 }
 
-// Accept all in a reply's head: accepts those of `ids` that are still
-// suggestions, shown while one is. Each id's row asks for its state
-// (ChangeRow). `onFailed(err)`: the accept failed (the server away, say),
-// which the card then says, as a row's Accept does; `onStart()` clears it.
-function AcceptAll({ ids, disabled, onStart, onFailed }) {
+// Accept all in a reply's head: accepts those of the journaled changes
+// `list` (actions) that are still suggestions, but on a Reading page, shown
+// while one is. Each id's row asks for its state (ChangeRow).
+// `onFailed(err)`: the accept failed (the server away, say), which the card
+// then says, as a row's Accept does; `onStart()` clears it.
+function AcceptAll({ list, disabled, onStart, onFailed }) {
   const states = useSyncExternalStore(noteReview.subscribe, () => noteReview.getSnapshot().states);
+  const reading = useReadingPages();
   const [busy, setBusy] = useState(false);
-  const open = ids.filter((id) => states.get(id) === CHANGE_STATES.OPEN);
+  const open = list.filter((a) => states.get(a.change_id) === CHANGE_STATES.OPEN && !reading.has(a.page_id)).map((a) => a.change_id);
   if (!open.length) return null;
   const accept = async () => {
     setBusy(true);
@@ -236,15 +242,19 @@ export function openChange(nav, a) {
 
 // One change's row: its sentence, what was decided, and its buttons. A
 // change the journal holds (`change_id`, its state known) goes by that
-// state; another by the mark its conversation saved (`isUndone`).
+// state; another by the mark its conversation saved (`isUndone`). On a
+// Reading page the buttons are disabled and say why. `children(why)`: what
+// hangs under the row (its refusal, whose force button `why` holds too).
 function ChangeRow({ a, text, row, working, busy, canAct, onUndo, onAccept, children }) {
   const state = useChangeState(a.change_id);
+  const reading = useReading(a.page_id);
   const undone = isUndone(a, state);
   const open = state === CHANGE_STATES.OPEN;
   const Icon = ACTION_ICONS[a.kind] || PencilIcon;
   const label = undone ? t("Redo this change") : t("Undo this change");
   const ButtonIcon = undone ? RedoIcon : UndoIcon;
-  const held = working || busy || !!row?.refusal;
+  const held = working || busy || !!row?.refusal || reading;
+  const why = reading ? t("This page is set to Reading") : null;
   return (
     <>
       <div className={`chatChange${undone ? " reverted" : ""}`}>
@@ -253,19 +263,19 @@ function ChangeRow({ a, text, row, working, busy, canAct, onUndo, onAccept, chil
         {undone ? <span className="chatChangeTag">{t("Undone")}</span>
           : open ? <span className="chatChangeTag">{t("Suggestion")}</span> : null}
         {canAct && open ? (
-          <button type="button" className="ctlBtn chatChangeRevert" disabled={held} title={t("Accept this suggestion")}
+          <button type="button" className="ctlBtn chatChangeRevert" disabled={held} title={why || t("Accept this suggestion")}
             aria-label={t("Accept this suggestion")} onClick={onAccept}>
             <CheckIcon size={14} />
           </button>
         ) : null}
         {canAct && (undone ? canRedo({ ...a, reverted: true }) : canRevert({ ...a, reverted: false })) ? (
           <button type="button" className="ctlBtn chatChangeRevert" disabled={held}
-            title={label} aria-label={label} onClick={() => onUndo(undone)}>
+            title={why || label} aria-label={label} onClick={() => onUndo(undone)}>
             {row?.working ? <span className="transferSpin inline" aria-hidden="true" /> : <ButtonIcon size={14} />}
           </button>
         ) : null}
       </div>
-      {children}
+      {children(why)}
     </>
   );
 }
@@ -314,7 +324,8 @@ export default function AgentChanges({ actions, onOpenPage, onReverted, onRevert
   const links = { page: pageLink, block: blockLink };
   const many = onReverted && onRevertMany && changes.some(({ a }) => canRevert(a));
 
-  const refusalRow = (i) => {
+  // `why`: the row's words for a page set to Reading, which hold the force button too
+  const refusalRow = (i, why) => {
     const { refusal, redo } = rows[i];
     const copy = refusalCopy(refusal, redo);
     return (
@@ -323,7 +334,7 @@ export default function AgentChanges({ actions, onOpenPage, onReverted, onRevert
         {refusal.preview?.diff?.length ? <WordDiff diff={refusal.preview.diff} /> : null}
         <div className="chatApprovalActions">
           {copy.force ? (
-            <button type="button" className="uiBtn sm" disabled={working || busy}
+            <button type="button" className="uiBtn sm" disabled={working || busy || !!why} title={why || undefined}
               onClick={() => revertOne(i, { force: true, redo })}>{copy.force}</button>
           ) : null}
           <button type="button" className="uiBtn sm ghost" onClick={() => setRow(i, null)}>
@@ -364,19 +375,19 @@ export default function AgentChanges({ actions, onOpenPage, onReverted, onRevert
           </details>
         ) : null}
       </>}>
-      {rows[i]?.refusal ? refusalRow(i) : rows[i]?.kept ? keptRow(i) : null}
+      {(why) => (rows[i]?.refusal ? refusalRow(i, why) : rows[i]?.kept ? keptRow(i) : null)}
     </ChangeRow>
   );
   // every journaled change of the reply: Accept all accepts those still suggestions
-  const changeIds = changes.map(({ a }) => a.change_id).filter(Boolean);
+  const journaled = changes.map(({ a }) => a).filter((a) => a.change_id);
   const group = (list, place, first) => list.length ? (
     <ChangesCard key={place} guide="chat.changes"
       head={place === "library"
         ? t("Changed in your library · {n}", { n: list.reduce((n, { a }) => n + changeCount(a), 0) })
         : t("Changed in your notes · {n}", { n: list.length })}
       tail={first ? <>
-        {onReverted && changeIds.length ? (
-          <AcceptAll ids={changeIds} disabled={working || busy} onStart={() => setAllRefusal(null)}
+        {onReverted && journaled.length ? (
+          <AcceptAll list={journaled} disabled={working || busy} onStart={() => setAllRefusal(null)}
             onFailed={(err) => setAllRefusal(revertRefusal(err))} />
         ) : null}
         {many ? (

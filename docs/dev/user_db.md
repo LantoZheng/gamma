@@ -87,8 +87,8 @@ All state is SQLite + files on disk under a data directory (env
   - `user_prefs` — small JSON values per `(user_id, workspace_id, key)`,
     under workspace `''`: the account-wide keys (`db.USER_PREF_KEYS`: the
     preference `profile` and its sync base `profile-base`, the model each
-    AI task uses (`ai-models`), the account's AI review mode (`ai-review`,
-    `true` for Reviewing, [ai.md](ai.md#reviewing-an-agents-changes)), the
+    AI task uses (`ai-models`), the account's review mode (`ai-review`,
+    `true` for Reviewing, [ai.md](ai.md#reviewing-changes)), the
     AI provider entries, the machine-translation and online
     search services with their secrets, the seen notices, and the connected
     Zotero account, `zotero-account`: the Zotero user, a hint of the key,
@@ -514,20 +514,36 @@ All state is SQLite + files on disk under a data directory (env
     `ops.STAMP_KEEP_DAYS` (7) ago goes at the next such delete. Additive;
     no mirror or Gamma export carries it;
   - `agent_changes` — each change an agent made here (Gamma AI in the
-    chat, an MCP connection), with what drawing it as a suggestion and
-    taking it back need ([ai.md](ai.md#reviewing-an-agents-changes), [mcp.md](mcp.md)
-    "Undoing a change"): the account it was for (`account`), `source`, the
-    connection (`token_id`, '' for a person's chat), its stamp then
-    (`agent`), `at`, `tool`, `kind`, `block_id`, `page_id`, `summary`, the
-    tool's revert record (`revert`), `kept_at` and `undone_at` (both `''`
-    while it is a suggestion that waits for the person). Of the decided
-    ones, the newest 500 per account and connection, none older than 30
-    days (`agent_changes.KEEP_PER_CONNECTION`, `KEEP_DAYS`); a suggestion
-    stays until it is decided. `account`, `source` and `kept_at` came with
-    step 73 ([migrations.md](migrations.md)).
-    Each account's own, like `workspace_prefs`: no zip carries
-    it, a restore keeps the live rows, and no mirror or Gamma export
-    carries it;
+    chat, an MCP connection), and in Reviewing each change a person made
+    from their own session, with what drawing it as a suggestion and
+    taking it back need ([ai.md](ai.md#reviewing-changes), [mcp.md](mcp.md)
+    "Undoing a change"): the account it was made by or for (`account`),
+    `source` (`chat`, `mcp` or `person`), the connection (`token_id`, ''
+    for a person's chat and a person's own change), its stamp then
+    (`agent`, `{}` for a person), `at`, `tool`, `kind`, `block_id`,
+    `page_id`, `summary`, the revert record (`revert`), `kept_at` and
+    `undone_at` (both `''` while it is a suggestion that waits for a
+    decision). Of the decided ones, the newest 500 per account, source and
+    connection, a person's newest 100, none older than 30 days
+    (`agent_changes.KEEP_PER_CONNECTION`,
+    `change_tracking.KEEP_PER_PERSON`, `KEEP_DAYS`); a suggestion stays
+    until it is decided. `idx_agent_changes_open` (`page_id, at` of the
+    open rows) serves a page's suggestions and `idx_agent_changes_bucket`
+    (`account, source, token_id, at`) the prune; both are additive.
+    `idx_agent_changes_page` serves no query and goes with the next
+    numbered step on this table. `account`, `source` and `kept_at` came
+    with step 73 ([migrations.md](migrations.md)).
+    This copy's alone: no zip carries it, a restore keeps the live rows and
+    closes the open ones as kept, no mirror or Gamma export carries it,
+    and a page deleted for good takes its rows with it;
+  - `page_reading` — the pages each account set to Reading, locked for
+    it alone ([ai.md](ai.md#reading-a-page)): a row per account and page
+    (`user_id`, `page_id`, `at`; `WITHOUT ROWID`). Additive, from
+    `db.PAGES_SCHEMA` as the file opens (no workspace step). Each account's
+    own, like `workspace_prefs`: no zip carries it, a restore keeps the
+    live rows, and it goes with the member who leaves
+    (`db.delete_workspace_prefs`) and with the page deleted for good, not
+    while the page is in Recently deleted;
   - `page_follows` — who hears of every comment on a page
     ([comments.md](comments.md) "Following a page"): a row per page and
     account, `level` `all` or `replies`, `at`. A person who creates, edits
@@ -968,6 +984,12 @@ track of the ones nothing uses.
   (in `names`, never in `shown`), so a work folder's build that a
   comment was made on outlives the rebuilds after it until the thread is
   resolved ([annotations.md](annotations.md) "The commented version kept").
+  And **the journal of changes holds the files its records name**: every
+  `agent_changes` row's `revert` (`upload_gc._references`), decided or
+  not, since a rejected new picture's or drawing's file is named nowhere
+  else and a Redo puts it back ([ai.md](ai.md#reviewing-changes)). The rows
+  go with their page deleted for good, and with the journal's prune, so
+  those files are collected then.
 - **Unreferenced files are kept for 30 days.** When the last reference to a
   file goes (its block deleted, a page's PDF detached or replaced by a new
   version), the file stays on disk and is served as before. Its name is

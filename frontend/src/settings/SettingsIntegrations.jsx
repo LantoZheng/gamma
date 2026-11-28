@@ -9,6 +9,7 @@ import { LinkIcon, KeyIcon, MonitorIcon, RefreshIcon, UnlinkIcon, ShieldIcon, Fo
 import { openChange } from "../chat/AgentChanges.jsx";
 import { refusalCopy, revertRefusal } from "../chat/aiRevert.js";
 import { CHANGE_STATES } from "../chat/noteReview.js";
+import { useReadingPages } from "../editor/pageReading.js";
 import { codexSetupCommand, claudeConnectCommand, claudePluginInstallCommands, dshSetupCommand,
   claudeRemoveCommands, codexRemoveCommands, dshRemoveCommand } from "./assistantSetup";
 import { WorkspacePicker } from "./WorkspacePicker";
@@ -83,9 +84,12 @@ function ConnectionRow({ item, names, busy, onEdit, onChanges, onRevoke }) {
 // workspace has Open, which closes Settings and opens where it landed with
 // its diff shown there, as its row in a reply does (chat/AgentChanges.jsx
 // openChange), from the journal's record of it (GET /api/ai/changes/<id>).
+// One on a page of the open workspace the account set to Reading
+// (editor/pageReading.js) has Accept and Undo disabled, saying why.
 function ConnectionChanges({ item, workspaceId, closeSettings }) {
   const url = `${API}/integrations/tokens/${item.id}/changes`;
   const nav = React.useContext(GammaNavContext);
+  const readingPages = useReadingPages();
   const [changes, setChanges] = React.useState(null);
   const [failed, setFailed] = React.useState(null);  // {id, text, force?}: the last action's failure; id "" for the list's
   const [doing, setDoing] = React.useState(null);  // {id, action}: "accept", "undo" or "open"
@@ -122,6 +126,7 @@ function ConnectionChanges({ item, workspaceId, closeSettings }) {
     const copy = failed?.id === change.id ? failed : null;
     const when = fmtDate(change.at, { dateStyle: "medium", timeStyle: "short" });
     const { state } = change;
+    const why = change.workspace_id === workspaceId && readingPages.has(change.page_id) ? t("This page is set to Reading") : null;
     return <React.Fragment key={change.id}>
       <Row icon={change.tool === "delete_block" ? TrashIcon : UndoIcon} label={change.summary}
         hint={[when, change.workspace, change.page_title].filter(Boolean).join(" · ")}>
@@ -132,17 +137,18 @@ function ConnectionChanges({ item, workspaceId, closeSettings }) {
               onClick={() => open(change)}>{t("Open")}</button>
           ) : null}
           {state === CHANGE_STATES.OPEN ? (
-            <button type="button" className="uiBtn sm" disabled={!!doing} title={t("Accept this suggestion")} onClick={() => accept(change)}>
+            <button type="button" className="uiBtn sm" disabled={!!doing || !!why} title={why || t("Accept this suggestion")}
+              onClick={() => accept(change)}>
               <MorphText>{busy(change, "accept") ? t("Accepting…") : t("Accept")}</MorphText>
             </button>
           ) : null}
-          <button type="button" className="uiBtn sm" disabled={!!doing} onClick={() => undo(change)}>
+          <button type="button" className="uiBtn sm" disabled={!!doing || !!why} title={why || undefined} onClick={() => undo(change)}>
             <MorphText>{busy(change, "undo") ? t("Undoing…") : t("Undo")}</MorphText>
           </button>
         </div>}
       </Row>
       {copy ? <FormNotice>{copy.text}{copy.force ? <>{" "}
-        <button type="button" className="uiBtn sm" disabled={!!doing} onClick={() => undo(change, true)}>{copy.force}</button>
+        <button type="button" className="uiBtn sm" disabled={!!doing || !!why} title={why || undefined} onClick={() => undo(change, true)}>{copy.force}</button>
       </> : null}</FormNotice> : null}
     </React.Fragment>;
   });

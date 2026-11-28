@@ -56,6 +56,7 @@ import { OpenTabs } from "../workspace/OpenTabs.jsx";
 import { BlockTree, _dragState } from "../editor/BlockTree";
 import { ReviewMode } from "../editor/ReviewMode";
 import { noteReview } from "../chat/noteReview.js";
+import { pageReading, useReading, useReadingPages, useReadingStore } from "../editor/pageReading.js";
 import { MentionClock, MentionContext } from "../editor/MentionMenu";
 import { REF_RE, refIdsOf, refLabelOf, refLabelsByBlock } from "../editor/refLabels.js";
 import { BacklinksPanel } from "../editor/BacklinksPanel";
@@ -611,10 +612,15 @@ function captureViewerSnapshot(root) {
   try { return out.toDataURL("image/jpeg", SNAP_QUALITY); } catch { return null; }
 }
 
-// The agents' suggestions and the account's Editing / Reviewing mode reach
-// the server through the API (chat/noteReview.js stays free of the
-// browser, for its tests).
+// The agents' suggestions and the account's Editing / Reviewing mode, and
+// the pages it set to Reading, reach the server through the API
+// (chat/noteReview.js and editor/pageReading.js stay free of the browser,
+// for their tests).
 noteReview.setRequest((path, init) => apiJson(`${API}${path}`, init));
+pageReading.setRequest((path, init) => apiJson(`${API}${path}`, init));
+// The account's Editing / Reviewing switched in another tab or on another
+// device (the account's nudge, collaboration/usePageCollab.js): read again.
+window.addEventListener("gamma:review-mode", () => noteReview.loadMode());
 
 // Horizontal card strip. No arrow chrome: the wheel pans it sideways.
 function CardCarousel({ label, children, className, guide }) {
@@ -703,11 +709,13 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   const initialTick = params.get("tick") || "";
   // shareMode: this tab shows a page through a ?share= link (or a page
   // host's pretty address) — no account of its own, no library, no chat, no
-  // prefs sync. readOnly: the block tree can't be edited; every share view
-  // starts read-only and stays so unless the link resolves with edit rights
-  // (Share → "They can: Edit notes").
+  // prefs sync. viewOnly: this tab may change nothing of the workspace (a
+  // viewer's role, a workspace being deleted); every share view starts so
+  // and stays so unless the link resolves with edit rights (Share → "They
+  // can: Edit notes"). The open page's `readOnly` (below) is that or the
+  // page set to Reading.
   const shareMode = Boolean(initialShare) || Boolean(publicPage);
-  const [readOnly, setReadOnly] = useState(shareMode);
+  const [viewOnly, setViewOnly] = useState(shareMode);
   const [shareInfo, setShareInfo] = useState(null); // resolved share: {owner, role, canEdit, audience, viewer, deleting}
   // A folder share ({id, name}): the share view is then the home library
   // confined to that folder until a page opens; the topbar's home button
@@ -851,7 +859,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     setSessionScope(user, id);
     setWorkspace(w);
     setWorkspaces(list);
-    setReadOnly(actingRole(w) === "viewer");
+    setViewOnly(actingRole(w) === "viewer");
     if (w.deleting) sayDeleting();
     try { localStorage.setItem(`gamma-last-ws:${user}`, id); } catch {}
     // Keep the id in the URL so a reload or a copied link lands here again.
@@ -1089,6 +1097,17 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     return link?.kind === "citation" || link?.kind === "line" ? link : null;
   });
   const [focusedBlockId, setFocusedBlockId] = useState("");
+  // The open page set to Reading by this account (editor/pageReading.js:
+  // known in the batch that loads the page, so it flips with the page), and
+  // so read-only as a viewer's is. `review`: how its suggestions show
+  // (editor/BlockTree.jsx, markup/ReviewLayer.jsx): decided, drawn alone on
+  // a Reading page, none for a viewer or through a share link, which has no
+  // journal to read. `readingPages`: every page set so, which the
+  // library's rename and the Move to page picker leave alone.
+  const readingPages = useReadingPages();
+  const readingHere = useReading(focusedBlockId) && !shareMode;
+  const readOnly = viewOnly || readingHere;
+  const review = viewOnly || shareMode ? null : readingHere ? "draw" : "decide";
   const [focusedBlock, setFocusedBlock] = useState(null);
   // The open page's document (documents/pageDocument.js): THE switch for
   // layout and page-level affordances. `docId`: the hash of the PDF it owns
@@ -2452,7 +2471,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // A workspace being deleted takes no more changes: a refused change, or
   // the session's listing, turns the tab read-only and says why
   // (app/useWorkspaceDeleting.js).
-  const sayDeleting = useWorkspaceDeleting({ shareMode, setStatus, setWorkspace, setWorkspaces, setReadOnly, setShareInfo });
+  const sayDeleting = useWorkspaceDeleting({ shareMode, setStatus, setWorkspace, setWorkspaces, setReadOnly: setViewOnly, setShareInfo });
   const [loading, setLoading] = useState(false);
   // Window layout: ordered window ids per dock slot. Sizes are handled by
   // react-resizable-panels (persisted via autoSaveId), so this only stores
@@ -4269,7 +4288,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // marker still matches, so a lookup cannot undo a rename. A job that
   // cannot start leaves the papers to the lookup on open.
   function queueMetadataForUploads(uploaded) {
-    if (shareMode || readOnly || !metaAutoFetch) return;
+    if (shareMode || viewOnly || !metaAutoFetch) return;
     const ids = uploaded.map(({ block }) => block).filter((block) => block?.id
       && !block.properties?.meta && !block.properties?.meta_error
       && !attemptedMetaRef.current.has(block.id)).map((block) => block.id);
@@ -4298,7 +4317,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     }
     setPageMeta(null);
     setPageBibtex("");
-    if (!metaAutoFetch) return; // manual via ↻ only
+    if (!metaAutoFetch || readOnly) return; // manual via ↻ only; none for a page this tab may not change (it could retitle it)
     if (b.properties.meta_error) return; // a past lookup failed — retry only via ↻
     if (attemptedMetaRef.current.has(b.id)) return;
     attemptedMetaRef.current.add(b.id);
@@ -4370,11 +4389,11 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // citation call failed, or whose metadata was just edited get it here, on
   // open — never first on opening the share popover. One attempt per page.
   useEffect(() => {
-    if (shareMode || !aiInfo?.enabled || !focusedBlockId || pptCite || pptCiteBusy) return;
+    if (shareMode || readOnly || !aiInfo?.enabled || !focusedBlockId || pptCite || pptCiteBusy) return;
     if (!(pageMeta || pageBibtex) || attemptedCiteRef.current.has(focusedBlockId)) return;
     attemptedCiteRef.current.add(focusedBlockId);
     makePptCitation(false, { id: focusedBlockId, content: pageTitle });
-  }, [aiInfo?.enabled, focusedBlockId, pageMeta, pageBibtex, pptCite]);
+  }, [aiInfo?.enabled, focusedBlockId, pageMeta, pageBibtex, pptCite, readOnly]);
 
   // Copy + tick feedback for the page popovers, keyed by which row was hit.
   async function copyFlash(kind, text) {
@@ -5077,9 +5096,10 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   const liveNotesList = () => liveSidebarRef.current?.querySelector(":scope > .blockList") || null;
   // Whole notes selected as in Notion, by a drag across them, a box from
   // the blank beside them, Shift+click or Esc (editor/useBlockSelection.js);
-  // what its keys and the handle's menu do is blockSelectionAction's.
+  // what its keys and the handle's menu do is blockSelectionAction's. A
+  // read-only page's notes are selected too, to copy; none opens there.
   const blockSel = useBlockSelection({
-    enabled: !readOnly && !!focusedBlockId,
+    enabled: !!focusedBlockId,
     blocks,
     editing: view.editingId,
     list: liveNotesList,
@@ -5093,6 +5113,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
       setView((v) => (v.editingId ? closeEditing(v, v.editingId) : v));
     },
     edit: (id) => {
+      if (readOnly) return;
       pendingFocusRef.current = { id, caret: "end" };
       startEditing(id);
       setFocusedId(id);
@@ -5199,10 +5220,13 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   const collab = usePageCollab({
     pageId: focusedBlockId,
     enabled: !!focusedBlockId,
-    canWrite: !readOnly,
+    canWrite: !viewOnly, // a page set to Reading too: its server refuses what it does not take
     // Someone wrote a comment on the page, or the socket came back: refetch its threads.
     onComments: () => commentsRef.current.refresh(),
     onRemoteOps: (ops, pageId, pos, before, own) => applyRemoteRef.current?.(ops, pageId, pos, before, own),
+    // The suggestions a batch made or changed (its ack's, its fan-out's),
+    // drawn in the same render as its text, which lands right after.
+    onChanges: (pageId, changes) => noteReview.merge(pageId, changes),
     onReload: (pageId) => {
       if (pageId === focusedBlockIdRef.current) loadBlocksForBlock(pageId);
     },
@@ -5234,6 +5258,9 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   });
   const collabRef = useRef(collab);
   collabRef.current = collab;
+  // The pages this account set to Reading in the workspace: read as it is
+  // applied and on each hello of the page's socket (editor/pageReading.js).
+  useReadingStore({ ws: wsId, on: !shareMode, me: collab.me });
   // Live co-drawing (ink/useInkLive.js): this tab's stroke in progress out
   // to the page's peers, and their wet strokes kept to the peers on it.
   const { handleInkLive, liveRemoved, liveSaved } = useInkLive({ focusedBlockId, readOnly, inkStale,
@@ -5488,13 +5515,17 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
       loadedSeqRef.current = null;
       return;
     }
-    if (readOnly) return;
+    // A page set to Reading saves as any other, so nothing waits for its
+    // Reading to be lifted: the server takes a fold there and refuses the
+    // rest (423, collabSession.js: the batch dropped, the page read again,
+    // the status saying so).
+    if (viewOnly) return;
     // Another client's ops don't make the untouched placeholder ours to save.
     const idle = origin === "remote" && seed && blocks.some((b) => b.id === seed && !b.content && !b.children?.length);
     const ops = collab.commit(idle ? blocks.filter((b) => b.id !== seed) : blocks, { now: saveNowRef.current });
     saveNowRef.current = false;
     if (seed && ops.some((op) => op.op === "insert" && op.id === seed)) seedBlockIdRef.current = null;
-  }, [blocks, readOnly]);
+  }, [blocks, viewOnly]);
   // Our place on the page for the others: the focused row (an open editor
   // reports its exact selection through onCaret).
   useEffect(() => {
@@ -5865,9 +5896,11 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     const token = ++r.token;
     clearTimeout(r.timer);
     const current = () => token === r.token && blockId === focusedBlockIdRef.current;
+    const since = pageReading.mark();
     try {
       const data = await apiJson(`${API}/blocks/${blockId}/subtree`);
       if (!current()) return;
+      pageReading.knowReading(blockId, data.reading, since);
       const children = collabRef.current.overlay(blockId, data.block?.children || []);
       loadedSeqRef.current = data.seq ?? null;
       setBlocks(loaded(children));
@@ -5949,8 +5982,9 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     const inTree = (id) => !!id && (id === focusedBlockId || flattenBlocks(blocksRef.current).some((b) => b.id === id));
     if (ev.type === "progress") {
       // Only blocks of THIS page can be previewed: an edit targets a block in
-      // the tree, a create a parent in it (the page id = a top-level block).
-      if (!inTree(ev.tool === "edit_block" ? ev.block_id : ev.parent_id)) return;
+      // the tree, a create a parent in it (the page id = a top-level block);
+      // none on a page set to Reading, which the agent will not change.
+      if (readingHere || !inTree(ev.tool === "edit_block" ? ev.block_id : ev.parent_id)) return;
       setAiLive({ tool: ev.tool, blockId: ev.block_id, parentId: ev.parent_id, afterId: ev.after_id, mode: ev.mode || "replace", find: ev.find, at: ev.at, content: ev.content || "" });
       return;
     }
@@ -6131,8 +6165,9 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
         } catch {}
       }
     }
-    // If the file carries embedded annotations (SumatraPDF etc.), pull them in
-    importEmbeddedAnnots(block.id, src.doc_id, true);
+    // If the file carries embedded annotations (SumatraPDF etc.), pull them
+    // in, but not into a page already in the library that is set to Reading
+    if (!pageReading.reading(block.id)) importEmbeddedAnnots(block.id, src.doc_id, true);
     return { src, block };
   }
 
@@ -6657,7 +6692,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // unless another page uses it.
   async function attachPdfToPage({ file, url, replace = false }) {
     const pageId = focusedBlockId;
-    if (!pageId || shareMode || notebook || (!file && !url) || (replace ? !doc || readOnly : doc)) return;
+    if (!pageId || shareMode || notebook || readOnly || (!file && !url) || (replace ? !doc : doc)) return;
     if (focusedFile) { setStatus(refusalText("document")); return; }
     const route = file ? routeFile(file) : "pdf";
     if (!route) { setStatus(t("Files of this kind cannot be stored.")); return; }
@@ -6773,7 +6808,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // file, made when none does. The chip on this page shows "open page" from
   // now on (rememberDocPage, by the stored name).
   async function promoteFile(hash, ext, name) {
-    if (readOnly || shareMode || !hash) return;
+    if (viewOnly || shareMode || !hash) return; // a library page of its own: fine on a page set to Reading
     try {
       // the open page's first library folder: a work folder's directories are the disk's
       const folder = filedIn(libTree.folders, pageFolders).find((id) => !workOf(workTree, id)) || "";
@@ -6791,11 +6826,11 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   const fileChipActionsRef = useRef({});
   fileChipActionsRef.current = { openBlock, promoteFile };
   const fileChipCtx = useMemo(() => ({
-    readOnly,
+    readOnly: viewOnly,
     canOpen: !shareMode,
     openPage: (id) => fileChipActionsRef.current.openBlock(id, { pushNav: true }),
     promoteFile: (hash, ext, name) => fileChipActionsRef.current.promoteFile(hash, ext, name),
-  }), [readOnly, shareMode]);
+  }), [viewOnly, shareMode]);
 
   // Every upload a drop or paste makes (fileChip.postFile) lands in the
   // background-tasks list, and in the status pill with a percentage once it
@@ -6837,6 +6872,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     const pageId = focusedBlockId;
     const lines = await uploadFilesAsLines(files);
     if (focusedBlockIdRef.current !== pageId) return; // navigated away meanwhile
+    if (pageReading.reading(pageId)) { setStatus(t("This page can't be changed now, so nothing was added.")); return; } // set to Reading meanwhile
     if (!lines.length) { setStatus(t("Nothing added — the upload was refused.")); return; }
     setBlocks((prev) => {
       let out = prev;
@@ -6891,7 +6927,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
         // listing the token may read), or — with `page=` in the URL — one
         // of its pages; goSharedPage keeps the two in the history.
         setSharedFolder({ id: data.folder, name: data.folder_name || "" });
-        setReadOnly(!data.can_edit);
+        setViewOnly(!data.can_edit);
         // (a folder= the shared tree lacks goes back to the shared folder
         // once the listing is in)
         setFolderFilter(initialFolder || data.folder);
@@ -6969,7 +7005,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     // Edit rights arrive with the share (none while its workspace is being
     // deleted, which the pill keeps saying); the autosave effect's suppress
     // flag (set above) swallows the first blocks change either way.
-    setReadOnly(!share.can_edit);
+    setViewOnly(!share.can_edit);
     if (share.deleting) sayDeleting();
     else setStatus(share.can_edit ? t("Shared by {username} — your edits save to their page.", { username: share.username }) : t("Loaded shared page."));
     return true;
@@ -7062,6 +7098,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
       postPill("opening", { msg: t("Opening..."), spinner: true });
     }, OPENING_PILL_MS);
     setLoading(true);
+    const since = pageReading.mark();
     try {
       const subtreeData = await apiJson(`${API}/blocks/${blockId}/subtree`);
       // A later open took over while this one waited (two tabs pressed in
@@ -7086,6 +7123,11 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
       const childBlocks = collabRef.current.overlay(blockId, block.children || []);
       loadedSeqRef.current = subtreeData.seq ?? null;
       refreshRefs(childBlocks);
+      // Its Reading is known before the page shows, so the render that
+      // shows it locks it (`readingHere`), and this open's choices go by it;
+      // a switch of it since the read was sent stands.
+      pageReading.knowReading(blockId, subtreeData.reading, since);
+      const locked = viewOnly || pageReading.reading(blockId);
 
       setMissingPage(null);
       setFocusedBlockId(blockId);
@@ -7099,7 +7141,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
       // The caret goes where the press mapped in the note's source; a press
       // that mapped nowhere leaves it where the editor puts it under the
       // pointer; none at all (a button's), at the note's end.
-      if (opts?.edit?.id && !readOnly) {
+      if (opts?.edit?.id && !locked) {
         const at = opts.edit.clickPos;
         pendingFocusRef.current = { id: opts.edit.id, caret: at ? at.offset ?? undefined : "end", reopen: 1 };
       }
@@ -7124,7 +7166,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
       if (pane) {
         setBlocks(loaded(childBlocks));
         if (VIEWERS[pane]?.margin) preloadCommentMargin();
-      } else if (childBlocks.length === 0 && !readOnly) {
+      } else if (childBlocks.length === 0 && !locked) {
         const seedId = makeId();
         seedBlockIdRef.current = seedId;
         // A page created from "New page" gets the title first (Notion-
@@ -8090,6 +8132,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     setImportOpen(false);
     if (o.source === "annots") {
       if (!docId || !focusedBlockId) { setStatus(t("Open a PDF first.")); return; }
+      if (readOnly) { setStatus(readingHere ? t("This page is set to Reading, so nothing was imported into it.") : t("You can only view this workspace")); return; }
       importEmbeddedAnnots(focusedBlockId, docId, false, o.strip);
       return;
     }
@@ -8447,7 +8490,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // of a lasso step that took pictures steps their half in the block
   // history too (undoLinked).
   const { inkHistoryState, inkOf, applyInk, inkUndo, undoableInkStatus, stripUndo, handleUndoGesture,
-    handleInkEraseMany, handleInkEraseAlong } = useInkDocument({ focusedBlockId, readOnly, blocksRef, setBlocks,
+    handleInkEraseMany, handleInkEraseAlong } = useInkDocument({ focusedBlockId, readOnly, reading: readingHere, blocksRef, setBlocks,
     inkBySurface, inkPageNumber, inkEraserFilter, scheduleInk, liveRemoved,
     clearInkSelection: () => clearInkSelection(), boxUndo, undoBlocks, undoLinked: blockHistory.undoLinked, sayUndoable, setStatus,
     setInkFingerUndo });
@@ -8503,6 +8546,33 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     closeInkStripUi();
     clearInkRuler();
     clearInkZoom();
+  }
+  // Reading set on the open page (editor/ReviewMode.jsx), once what is
+  // being written has landed, since the server refuses this account's
+  // writes to the page from then on: the row editor closed (its close may
+  // tidy a table), the text box and the picture let go, the lasso cleared
+  // and the ink tools put down, at once (flushSync: what they leave is
+  // queued before the flush), a note's or a highlight's wait for a press
+  // ended, then the page's queued edits and the handwriting sent. A save
+  // that does not get through leaves the page as it was, and says so
+  // (ReviewMode's status), as a recording running on the page does: its
+  // writes go on until it is stopped.
+  async function enterReading(pageId) {
+    if (recorderStore.coarseNow()?.pageId === pageId) throw new Error(t("A recording is running on this page: stop it first, then set the page to Reading."));
+    if (pageId === focusedBlockId) {
+      flushSync(() => {
+        setView((v) => (v.editingId ? closeEditing(v, v.editingId) : v));
+        textBoxes.actions.onBoxDeselect();
+        pictures.deselect();
+        clearInkSelection();
+        closeInkStrip();
+        hlWait.end();
+      });
+      await collabRef.current.flush();
+      await flushInk();
+      if (collabRef.current.hasPending(pageId) || inkPending()) throw new Error(t("Your latest edits are not saved yet, so this page was not set to Reading."));
+    }
+    await pageReading.setReading(pageId, true);
   }
   // The strip's keys while it is open (ink/useStripKeys.js; the table is
   // ink/stripKeys.js): in the capture phase, so the page's block undo
@@ -8818,7 +8888,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // guest cannot start either); a change of the recognized words of the PDF on screen
   // re-runs a pinned search (the search panel's docNonce).
   const { recognize: ocrRow, forget: ocrDrop } = ocrState.useOcrMenu({ docId: fileHash(doc),
-    offered: isPdf(doc) && !readOnly && !shareMode && !authUser?.is_guest, capability: serverConfig?.ocr || null,
+    offered: isPdf(doc) && !viewOnly && !shareMode && !authUser?.is_guest, capability: serverConfig?.ocr || null,
     jobs: tasks.jobs, translated: pdfTransState.translated && pdfTransState.url === pdfUrl });
   const ocrNonce = ocrState.useOcrNonce(ocrDocId(doc, pdfUrl) || "");
   // A PDF read where it lies on this computer (gamma/linked_files.py), or a
@@ -8936,12 +9006,13 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     // at the same spot. The jump logic resolves linked_highlight_id → scrolls
     // to the real highlight. A region has no page: the pointer alone.
     const page = highlight.position?.pageNumber;
+    hlWait.end();
+    if (readOnly) return;
     setBlocks((prev) => updateBlockTree(prev, blockId, (b) => ({
       ...b,
       properties: applyPatch(b.properties, { linked_highlight_id: highlight.id,
         ...(page ? { pdf_position: { pageNumber: page } } : {}) }),
     })));
-    hlWait.end();
   }
 
   function unlinkHighlightFromBlock(blockId) {
@@ -9062,6 +9133,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     const ld = linkDialog;
     if (!ld) return;
     setLinkDialog(null);
+    if (readOnly) return; // the page turned read-only while the dialog was open
     if (ld.editBlockId) {
       // Re-pointing (or clearing) the link on an existing highlight block
       setBlocks(updateBlockTree(blocks, ld.editBlockId, (b) => ({
@@ -9218,9 +9290,9 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     // the page whose PDF and pages of paper the surfaces are (an agent's
     // proposals are drawn on them by it: markup/ReviewLayer.jsx)
     pageId: focusedBlockId,
-    // the account's own review of agents' changes: not on a read-only page
-    // nor through a share link, whose visitor has no journal to read
-    review: !readOnly && !shareMode,
+    // how the page's suggestions show (App's `review`): decided, drawn
+    // alone on a page set to Reading, none for a viewer or a share link
+    review,
     ink: { tool: inkTool, penTool: inkPenTool, penWritesPdf: inkPenWritesPdf, penOnly: inkPenOnly, pressure: inkPressure, eraserMode: inkEraserMode,
       eraserSize: inkEraserSize, eraserFilter: inkEraserFilter, drawHold: inkDrawHold,
       scribble: inkScribbleErase, fingerUndo: inkFingerUndo, lassoMode: inkLassoMode, lassoPictures: inkLassoPictures, clip: inkClip,
@@ -9230,7 +9302,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     actions: pageActions,
   }), [readOnly, inkTool, inkPenTool, inkPenWritesPdf, inkPenOnly, inkPressure, inkEraserMode, inkEraserSize, inkEraserFilter, inkClip, inkKeys,
     inkDrawHold, inkScribbleErase, inkFingerUndo, inkLassoMode, inkLassoPictures, inkHoverPreview, textArmed, textBoxStyle, zoteroLinked,
-    pageActions, inkRuler, inkRulerUnits, inkZoom, inkAiWork, commentsOn, canComment, focusedBlockId, shareMode]);
+    pageActions, inkRuler, inkRulerUnits, inkZoom, inkAiWork, commentsOn, canComment, focusedBlockId, review]);
   // --- Recordings (docs/dev/recording.md) ---------------------------------------
   // The page's recording blocks and every block stamped with the moment it
   // was written, each list kept while its contents are the same, so the
@@ -9243,9 +9315,10 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   const playingRecordingId = useSyncExternalStore(playback.subscribe, () => playback.now()?.scope.recording || null);
   const recordingNow = useSyncExternalStore(recorderStore.subscribe, recorderStore.coarseNow);
   // A new recording block, or a bookmark, goes at the page's top level like
-  // an ink group; the tree's own save path inserts it.
+  // an ink group; the tree's own save path inserts it. None on a page set
+  // to Reading (there from another tab while this one records).
   const insertRecordingBlock = useCallback(({ content, properties }) => {
-    if (!focusedBlockIdRef.current) return null;
+    if (!focusedBlockIdRef.current || pageReading.reading(focusedBlockIdRef.current)) return null;
     const id = makeId();
     setBlocks((prev) => [...prev, { id, children: [], content, properties }]);
     return id;
@@ -9362,6 +9435,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
       : applied?.kept ? (redo ? t("Redone: {what} — kept what someone else changed since.", { what: applied.description })
         : t("Undone: {what} — kept what someone else changed since.", { what: applied.description }))
       : applied ? `${redo ? t("Redone") : t("Undone")}: ${applied.description}.`
+      : readingHere ? (redo ? t("This page is set to Reading, so nothing is redone.") : t("This page is set to Reading, so nothing is undone."))
       : (redo ? t("Nothing to redo in notes.") : t("Nothing to undo in notes.")));
   }
   // One step of the block history. The block half of a linked step
@@ -9502,7 +9576,8 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     // On the home library F2 renames the one selected page in place.
     renameTitle: () => {
       if (homeMode) {
-        if (homePick && !work.refused([homePick], (rules) => rules.rename, "named")) setHomeEditingId(homePick);
+        if (homePick && readingPages.has(homePick)) setStatus(t("This page is set to Reading, so its title stays as it is."));
+        else if (homePick && !work.refused([homePick], (rules) => rules.rename, "named")) setHomeEditingId(homePick);
         return;
       }
       if (titleLocked) { setStatus(refusalText("named")); return; }
@@ -9909,15 +9984,17 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     setMovePicker(what);
     if (!shareMode) fetchHomeBlocks({ still: true });
   }
-  // Where it cannot go: the page a block or an object leaves, or the moved
-  // pages and the pages inside them. A sub-page is a page like any other
-  // (its row names the pages it is in), and a block's or an object's move
-  // offers the open page's own sub-pages first.
+  // Where it cannot go: the page a block or an object leaves and the pages
+  // set to Reading, which take no notes, or the moved pages and the pages
+  // inside them (a page set to Reading takes pages: they are its filing). A
+  // sub-page is a page like any other (its row names the pages it is in),
+  // and a block's or an object's move offers the open page's own sub-pages
+  // first.
   const moveExclude = useMemo(() => {
     if (!movePicker) return null;
     const ids = movePicker.pageIds || [focusedBlockId];
-    return new Set([...ids, ...(movePicker.pageIds ? pageDescendants(homeBlocks, ids) : [])]);
-  }, [movePicker, homeBlocks, focusedBlockId]);
+    return new Set([...ids, ...(movePicker.pageIds ? pageDescendants(homeBlocks, ids) : readingPages)]);
+  }, [movePicker, homeBlocks, focusedBlockId, readingPages]);
   const moveFirst = useMemo(() => (movePicker && !movePicker.pageIds
     ? homeBlocks.filter((p) => p._parentPage === focusedBlockId).map((p) => p.id) : []), [movePicker, homeBlocks, focusedBlockId]);
   // The link dialog's (pdf/LinkDialog.jsx): this page.
@@ -9928,7 +10005,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   async function doMoveFragment(frag, page) {
     const title = (page.content || t("Untitled")).slice(0, 60);
     const found = objectAt(frag.sourceId, frag.kind, frag.idx);
-    if (!found) return;
+    if (!found || readOnly) return;
     const cut = cutObject(found.src.content || "", found.obj);
     try {
       await apiJson(`${API}/blocks`, {
@@ -10853,7 +10930,8 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // What the views of pages in the tab groups (PagePane) take from App:
   // the [[ref]] labels and their fetches, the library's labels, file chips,
   // the notes' text size and keys, the PDF's looks, and what this account
-  // may do (`review`: its agents' changes are read for the page shown, as
+  // may do (`canWrite`: the workspace's, each view knowing its page's own
+  // Reading; `review`: its agents' changes are read for the page shown, as
   // the live page's are; none for a viewer or through a share link).
   // Stable while none of these change, so a view's rows render again only
   // for its own page.
@@ -10862,9 +10940,9 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   const paneShared = useMemo(() => ({
     refCache, libTree, fileChipCtx, commentsOn, keybindings, enterNewBlock, pages: pageBlocks,
     textScaleStyle: notesTextScale.style, darkPage: pdfDarkPage, hideEmbeddedAnnots: embAnnots === "hide", pageFlow: pdfFlow,
-    canWrite: !readOnly, labels: !shareMode, review: !readOnly && !shareMode, exportButton: pageExportButton,
+    canWrite: !viewOnly, labels: !shareMode, review: viewOnly || shareMode ? null : "decide", exportButton: pageExportButton,
     onFetchRefs: (...a) => paneFnsRef.current.onFetchRefs(...a), onCacheRef: (...a) => paneFnsRef.current.onCacheRef(...a),
-  }), [refCache, libTree, fileChipCtx, commentsOn, keybindings, enterNewBlock, pageBlocks, notesTextScale.style, pdfDarkPage, embAnnots, pdfFlow, readOnly, shareMode, pageExportButton]);
+  }), [refCache, libTree, fileChipCtx, commentsOn, keybindings, enterNewBlock, pageBlocks, notesTextScale.style, pdfDarkPage, embAnnots, pdfFlow, viewOnly, shareMode, pageExportButton]);
 
   // A share link that can't open yet: sign in (signed-in / specific-people
   // shares), or explain why not. "signin" is the blocked page's own sign-in,
@@ -10959,7 +11037,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
         error: publishError,
         copied: !!publishCopied,
         onCopy: copyPublishLink,
-        canEdit: !readOnly,
+        canEdit: !viewOnly,
         onPublish: publishPage,
         onUnpublish: unpublishPage,
         onSync: syncPublication,
@@ -10967,8 +11045,8 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
         accountUrl: serverConfig?.cloud?.issuer ? `${serverConfig.cloud.issuer}/` : "",
       } : null}
       citation={shareTarget?.kind !== "folder" && (pageMeta || pageBibtex) ? (
-        <CitationShareSection cite={cite} pageBibtex={pageBibtex} pptCite={pptCite} pptCiteBusy={pptCiteBusy} onRegenerate={() => makePptCitation(true)}
-          aiReady={!aiModelsKnown || !!aiInfo.enabled} onSetUpAi={readOnly ? null : () => openSettingsPane("ai")} metaSrc={metaSrc} copied={copiedKey} onCopy={copyFlash} onMoreStyles={() => openSettingsPane("citation-styles")} />
+        <CitationShareSection cite={cite} pageBibtex={pageBibtex} pptCite={pptCite} pptCiteBusy={pptCiteBusy} onRegenerate={readOnly ? null : () => makePptCitation(true)}
+          aiReady={!aiModelsKnown || !!aiInfo.enabled} onSetUpAi={viewOnly ? null : () => openSettingsPane("ai")} metaSrc={metaSrc} copied={copiedKey} onCopy={copyFlash} onMoreStyles={() => openSettingsPane("citation-styles")} />
       ) : null}
     />
     </LazyBoundary>
@@ -11323,11 +11401,13 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
                 </button>
                 ) : null}
                 {!shareMode ? (<>
-                {/* how the account takes AI edits, and the page's suggestions:
-                    the account's own, so none through a share link or for a
-                    viewer; a step to one lands where it shows (landOnChange) */}
-                {!readOnly ? (
-                  <ReviewMode pageId={focusedBlockId} blocks={blocks} onLand={landOnChange} onStatus={setStatus} />
+                {/* how this page takes edits for the account, and its
+                    suggestions: the account's own, so none through a share
+                    link or for a viewer, and there on a page set to Reading,
+                    the way out of it; a step to one lands where it shows
+                    (landOnChange) */}
+                {!viewOnly ? (
+                  <ReviewMode pageId={focusedBlockId} blocks={blocks} onLand={landOnChange} onReading={enterReading} onStatus={setStatus} />
                 ) : null}
                 {hasSheets && !notebook ? (
                   // the way to the notebook view that stays in sight, opening at the sheet in view
@@ -11759,8 +11839,8 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
                 {!shareMode && openRules.trash ? (
                   <button
                     className="pageActionBtn pageDeleteBtn"
-                    title={readOnly ? t("You can only view this workspace") : t("Delete this page")}
-                    disabled={readOnly}
+                    title={viewOnly ? t("You can only view this workspace") : t("Delete this page")}
+                    disabled={viewOnly}
                     onClick={deleteOpenPage}
                   >
                     <TrashIcon size={16} />
@@ -12402,6 +12482,9 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
                   },
                   registerRef,
                   readOnly,
+                  review, // how the suggestions show: decided, drawn alone, none
+                  // this tab's text on its way, whose suggestion's drawing waits for its answer
+                  textPending: collab.textPending,
                   // The editing bar's Undo / Redo and the iPad keyboard's.
                   onUndo: readOnly ? undefined : undoBlocks,
                   // Area-highlight cards show their crop, re-rendered from the
@@ -13671,7 +13754,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
           onSave={readOnly ? null : () => textHighlighter.saveLook({ style: h?.style || "highlight", color: h?.color })} />
         {menuGroups(
           [
-            !range && (
+            !range && !readOnly && (
               <MenuItem key="link" icon={LinkIcon} onClick={() => {
                 setLinkDialog({ position: null, quote: h?.quote || "", editBlockId: id, url: h?.linkTarget?.url || "" });
                 close();
@@ -13812,7 +13895,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
       // file, for the whole workspace: forgetting them there and here makes
       // the next click translate afresh. For a writer of the workspace.
       [
-        !running && pdfTransState.translated && pdfTransFile && !readOnly ? (
+        !running && pdfTransState.translated && pdfTransFile && !viewOnly ? (
           <MenuItem key="forget" icon={Trash2Icon} danger onClick={forget}>{t("Forget this paper's translations…")}</MenuItem>
         ) : null,
       ],
@@ -14480,10 +14563,10 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
               onTranslateLookup={shareMode ? undefined : translateLookup}
               translateRecall={translateRecall}
               // only a translation the workspace keeps comes back on a reload
-              translateKeeps={translateKeep && !readOnly}
+              translateKeeps={translateKeep && !viewOnly}
               // Add to glossary in the selection's translation: the
               // workspace's terms, which only its writers change
-              onAddTerm={shareMode || readOnly ? null : addTerm}
+              onAddTerm={shareMode || viewOnly ? null : addTerm}
               selTranslate={selTranslate ? (selTranslateAuto ? "auto" : "button") : ""}
               translateLangLabel={translateLangLabel}
               translateCtlRef={pdfTranslateCtl}
@@ -14543,7 +14626,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
               fileId={fileHash(doc)}
               pageId={focusedBlockId || ""}
               reviewRef={pdfReviewRef}
-              onSelectionFinished={readOnly ? undefined : finishSelection}
+              onSelectionFinished={readOnly ? undefined : finishSelection} selectable
               // the bar over a highlight the highlighter just made
               onHighlightAction={readOnly ? undefined : madeHighlightAction}
             />
@@ -14667,7 +14750,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
         <LazyBoundary>
         <ImportDialog
           file={importOpen?.file || null}
-          hasPdf={!!docId && !!focusedBlockId}
+          hasPdf={!!docId && !!focusedBlockId && !readOnly}
           strip={embAnnots === "strip"}
           busy={loading}
           onCancel={() => setImportOpen(false)}
@@ -15037,7 +15120,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
           setTranslateParallel,
           translateKeep,
           setTranslateKeep,
-          readOnly, // a viewer of the workspace cannot clear its kept translations
+          readOnly: viewOnly, // a viewer of the workspace cannot clear its kept translations
           models: aiModels, // Translate with: the translation task's model
           refreshAiModels, // saving a service's key updates that list
           pdfDarkPage,
@@ -15386,7 +15469,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
                     <MenuItem key="open" icon={ExternalLinkIcon} keys={chordLabel("Enter")}
                       onClick={() => { close(); clearSelection(); openBlock(homeMenu.id, { restoreScroll: true, pushNav: !!homeMenu.panel }); }}>{t("Open")}</MenuItem>
                   ),
-                  !many && lib.organize && !homeMenu.panel && ruled("rename") && (
+                  !many && lib.organize && !homeMenu.panel && ruled("rename") && !readingPages.has(homeMenu.id) && (
                     <MenuItem key="rename" icon={PenIcon} keys={commandKeyLabel("app.renameTitle")}
                       onClick={() => { close(); clearSelection(); setHomeEditingId(homeMenu.id); }}>{t("Rename")}</MenuItem>
                   ),
@@ -15672,7 +15755,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
       ) : null}
       {/* A translated paragraph's menu (PdfViewer onParagraphContext,
           docs/dev/translation.md "A paragraph's menu"): its text to copy, and
-          for an editor what to do with its translation. A joined paragraph
+          for an editor of the workspace what to do with its translation. A joined paragraph
           acts as one. A row that starts a job waits while one runs on the
           document; a service answers the same text the same way, so it has
           no Translate again. */}
@@ -15694,7 +15777,8 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
                   {t("Copy original")}
                 </MenuItem>,
               ],
-              readOnly ? [] : [
+              // the document's translation, not the page: a page set to Reading keeps these
+              viewOnly ? [] : [
                 paraMenu.translated && !paperModel.startsWith("engine:") && (
                   <MenuItem key="again" icon={RefreshIcon} onClick={ask} {...waiting}>{t("Translate again")}</MenuItem>
                 ),

@@ -1842,9 +1842,9 @@ def _chat_prompt(ws: str, payload, scope: dict, tools, allow_native: bool, drop:
     catalog = scope.get("skills") or []
     if payload.skill and not skills.find(catalog, payload.skill["id"]):
         raise skills.SkillGone(payload.skill)
-    # A change the person undid since, wherever they undid it, replays as
-    # undone (its journal row, not the mark the chat saved).
-    agent_changes.mark_history(ws, scope.get("actor") or "", payload.history)
+    # A change undone since, by whoever and wherever, replays as undone
+    # (its journal row, not the mark the chat saved).
+    agent_changes.mark_history(ws, payload.history)
     crops = []
     quote_budget = quote_budget or passage_budget(payload)
     quoted = {"budget": quote_budget}

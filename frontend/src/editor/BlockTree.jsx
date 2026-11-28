@@ -1,6 +1,6 @@
 // The Logseq-style outliner: block rows (markdown rendering, inline
 // editing, [[refs]], link chips, image drop/paste), drag handles, and the tree.
-import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { textOf } from "../shared/lib/textOf";
 import { pickFiles } from "../shared/lib/pickFiles.js";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
@@ -49,7 +49,7 @@ import { blockSpans, mathTex, parseTable, protectedSpans, scanMathSpans, scanTab
 import { PICTURE_DIFF, diffMarkdown, rehypeDiffMarks, rehypePictureDiffs } from "./mdDiff.js";
 import { PictureDiff } from "./PictureDiff";
 import { ReviewButtons } from "./ReviewButtons";
-import { CHANGE_STATES, deletedAt, isTextChange, noteReview, shownMark, useDeletedByParent, useNoteChange } from "../chat/noteReview.js";
+import { CHANGE_STATES, deletedAt, drawsText, shownMark, useDeletedByParent, useNoteChange, useReviewing } from "../chat/noteReview.js";
 import { ImageIcon, LinkIcon, LocateIcon, MicIcon, PenIcon, PlayIcon, TypeIcon, XIcon } from "../shared/ui/Icons";
 import { FileChip, parseUploadUrl, postFile, uploadFilesAsLines } from "../transfers/FileChip";
 import { isRelativeHref } from "../explorer/workPaths.js";
@@ -729,6 +729,14 @@ function AreaSnapshot({ block, captureArea, docNonce, docKey }) {
   );
 }
 
+// Whether this tab's own text for block `id` is on its way (`pending`:
+// collaboration/collabSession.js textPending; none, never).
+const NO_PENDING = { has: () => false, subscribe: () => () => {} };
+const useTextPending = (pending, id) => {
+  const store = pending || NO_PENDING;
+  return useSyncExternalStore(store.subscribe, () => store.has(id));
+};
+
 const BlockRow = React.memo(function BlockRow({
   block,
   depth,
@@ -764,6 +772,14 @@ const BlockRow = React.memo(function BlockRow({
   takeClickPos,
   registerRef,
   readOnly,
+  // How this tree draws the page's suggestions (chat/noteReview.js):
+  // "decide" with their Accept and Reject, "draw" with who made them alone
+  // (a page the viewer set to Reading), null not at all (a viewer's, a
+  // share's).
+  review = null,
+  // This tab's text on its way, by block (collaboration/collabSession.js
+  // textPending: {has, subscribe}); none in a view of another page.
+  textPending,
   lookupBlock, // a block of the page by id (App's tree), at event time
   refLabels = NO_LABELS, // this row's [[ref]] and Gamma-link labels (refLabels.js)
   onBlockRefClick,
@@ -880,43 +896,45 @@ const BlockRow = React.memo(function BlockRow({
   // the read visibly sweeps down the outline. A row with its own mark keeps
   // that instead.
   const scanIdx = !aiMark && aiScan ? aiScan.order.get(block.id) : undefined;
-  // An agent's change to this block (chat/noteReview.js), drawn as a diff
-  // where it landed: a suggestion (made while the account reviews) until it
-  // is accepted or rejected, and the change a press on its row in the chat
-  // shows, until Esc, a press outside it or its Hide hides it (the store
-  // listens; the row carries shownMark). An edit as tracked changes
-  // (editor/mdDiff.js); a new block's text all new, as it renders, on the
-  // inserted tint; a move, a drawing, a text box, a picture or a highlight
-  // as it is, the row tinted. Its buttons sit at the row's right edge
-  // (editor/ReviewButtons.jsx); a block typed in
-  // since shows its text as it is, with the buttons (`changedSince`). An
-  // open editor or the text being written shows instead, and a row that
-  // cannot be edited and a preview tree draw nothing of it. The person's own
-  // typing in a suggested block accepts it: the words are theirs now.
+  // A change to this block (chat/noteReview.js), a person's or an agent's,
+  // drawn as a diff where it landed: a suggestion (made while its author
+  // reviews) until it is accepted or rejected, and the change a press on its
+  // row in the chat shows, until Esc, a press outside it or its Hide hides
+  // it (the store listens; the row carries shownMark). An edit as tracked
+  // changes (editor/mdDiff.js); a new block's text all new, as it renders,
+  // on the inserted tint; a move, a drawing, a text box, a picture, a
+  // highlight or a change of a block's properties as it is, the row tinted
+  // (with its text's diff when one was written in it too). Its buttons sit
+  // at the row's right edge (editor/ReviewButtons.jsx), or, where the
+  // viewer only reads the page (`review` "draw"), who made it; a block made
+  // with the one above it in one suggestion (a paste's note, an outline
+  // typed under a new note: `topId`) is tinted alone, its buttons that
+  // block's, whose Reject takes them all back; a
+  // block typed in since shows its text as it is, with the buttons
+  // (`changedSince`), but not while this tab's own text for it is on its
+  // way: the server's word on that text (its suggestion grown, or kept as
+  // the person's) comes with its answer, and until then the row shows its
+  // text alone. An open editor or the text being written shows instead,
+  // carrying `tracked` while the account reviews (what is typed is a
+  // suggestion), and a tree that draws no review (`review` null: a viewer's,
+  // a share's) and a preview tree draw nothing of it. Typing in a suggested
+  // block decides nothing here: the server keeps or extends it as the words
+  // are written.
   const aiChange = useNoteChange(block.id);
-  const shown = !readOnly && !preview && !editing && aiText == null && !!aiChange;
   const content = block.content || "";
-  const textual = isTextChange(aiChange?.type);
+  const textual = drawsText(aiChange);
   const fits = !!aiChange && (!textual || aiChange.after === content);
-  const suggested = shown && aiChange.state === CHANGE_STATES.OPEN;
-  const review = shown && fits && textual ? { before: aiChange.before, after: aiChange.after } : null;
+  const sending = useTextPending(textPending, block.id);
+  const shown = !!review && !preview && !editing && aiText == null && !!aiChange && (fits || !sending);
+  const decides = review === "decide";
+  const suggested = shown && decides && aiChange.state === CHANGE_STATES.OPEN;
+  const diff = shown && fits && textual ? { before: aiChange.before, after: aiChange.after } : null;
   const changedSince = shown && !fits;
   const reviewMark = shown ? ` aiReview aiReview-${aiChange.type}` : "";
+  const tracked = useReviewing() && !!review;
   useEffect(() => { if (suggested) guideEvents.emit("note.aiChange"); }, [suggested]);
-  const typedIn = useRef(false);
-  useEffect(() => {
-    if (readOnly) return;
-    if (editing && aiChange) typedIn.current = true;
-    else if (!editing && typedIn.current) {
-      typedIn.current = false;
-      // (an Accept that fails says so by the block's buttons)
-      if (aiChange?.state === CHANGE_STATES.OPEN && isTextChange(aiChange.type) && aiChange.after !== (block.content || "")) {
-        noteReview.acceptBlock(block.id);
-      }
-    }
-  }, [editing, aiChange, block.content, block.id, readOnly]);
-  const reviewSource = useMemo(() => (review?.before ? diffMarkdown(review.before, review.after) : null),
-    [review?.before, review?.after]);
+  const reviewSource = useMemo(() => (diff?.before ? diffMarkdown(diff.before, diff.after) : null),
+    [diff?.before, diff?.after]);
   // Identity-stable wrapper so the memoized BlockMarkdown never sees a fresh
   // callback (rowProps closures are rebuilt every App render) yet always
   // calls the latest one — same idiom as pdfViewer's stableCbs.
@@ -1632,7 +1650,7 @@ const BlockRow = React.memo(function BlockRow({
             // (or, on a gap line, where the block below the gap starts).
             const content = block.content || "";
             const rendered = e.currentTarget.querySelector(".blockRendered");
-            // The AI's change drawn in place holds text the source does not:
+            // A change drawn in place holds text the source does not:
             // the editor puts the caret at the press's point instead.
             if (rendered?.hasAttribute("data-diff")) {
               clickPosRef.current = { x: e.clientX, y: e.clientY, offset: null };
@@ -1832,7 +1850,7 @@ const BlockRow = React.memo(function BlockRow({
             <BlockCmEditor
               ref={ref}
               autoFocus
-              className="blockEditor blockEditorCm"
+              className={`blockEditor blockEditorCm${tracked ? " tracked" : ""}`}
               dataBlockId={block.id}
               clickPos={clickPosRef.current}
               refLabels={refLabels}
@@ -2020,11 +2038,11 @@ const BlockRow = React.memo(function BlockRow({
             <div className="blockRendered aiStreaming">
               {aiText.trim() ? <BlockMarkdown content={aiText} blockId={block.id} refLabels={refLabels} /> : null}
             </div>
-          ) : review ? (
-            // The AI's change as tracked changes; a press opens the editor
-            // on the text as it is (no source offset: the view holds what went).
+          ) : diff ? (
+            // The change as tracked changes; a press opens the editor on the
+            // text as it is (no source offset: the view holds what went).
             <div className={`blockRendered mdDiffView${reviewSource == null ? " mdDiffNew" : ""}`} data-diff="">
-              <BlockMarkdown content={reviewSource ?? review.after} diff={reviewSource != null} blockId={block.id}
+              <BlockMarkdown content={reviewSource ?? diff.after} diff={reviewSource != null} blockId={block.id}
                 refLabels={refLabels} onBlockRefClick={stableRefClick} />
             </div>
           ) : (
@@ -2082,7 +2100,7 @@ const BlockRow = React.memo(function BlockRow({
             </button>
           ) : null}
         </div>
-        {shown ? <ReviewButtons change={aiChange} blockId={block.id} changedSince={changedSince} /> : null}
+        {shown && !aiChange.topId ? <ReviewButtons change={aiChange} blockId={block.id} changedSince={changedSince} decide={decides} /> : null}
         {/* A viewer comments too: the control asks for onComment, not for
             editing rights. A button, so the row's mousedown leaves it be. */}
         {onComment && block.id !== "root" ? (
@@ -2431,22 +2449,23 @@ function AiGhostRow({ content, depth }) {
   );
 }
 
-// A note an agent deleted (chat/noteReview.js, a change of type "delete"):
+// A note someone deleted (chat/noteReview.js, a change of type "delete"):
 // while that is a suggestion, or shown from its row in the chat, a ghost
 // row at the place the note had among its parent's notes, its text struck
-// through, with how many notes went with it, and its buttons: Accept keeps
-// it deleted, Reject puts it back. They stand where a note's own stand,
-// before stand-ins of the comment control (`comments`: the notes have one)
-// and the ×, hidden in CSS. `landed`: a jump to it (app/App.jsx
-// landOnChange) flashes it, as a note's row flashes (`flashingId`).
-function DeletedRow({ change, depth, comments, landed }) {
-  const suggested = change.state === CHANGE_STATES.OPEN;
+// through, with how many notes went with it, and its buttons (`decide`; else
+// who deleted it): Accept keeps it deleted, Reject puts it back. They stand
+// where a note's own stand, before stand-ins of the comment control
+// (`comments`: the notes have one) and the ×, hidden in CSS. `landed`: a
+// jump to it (app/App.jsx landOnChange) flashes it, as a note's row flashes
+// (`flashingId`).
+function DeletedRow({ change, depth, comments, landed, decide }) {
+  const suggested = decide && change.state === CHANGE_STATES.OPEN;
   useEffect(() => { if (suggested) guideEvents.emit("note.aiChange"); }, [suggested]);
   return (
     <GhostRow wrapClass="aiDeletedWrap" rowClass={`aiReview aiReview-delete${landed ? " landed" : ""}`}
       motionKey={`deleted:${change.blockId}`} depth={depth} data-deleted-id={change.blockId} {...shownMark(change)}
       after={<>
-        <ReviewButtons change={change} />
+        <ReviewButtons change={change} decide={decide} />
         {comments ? <span className="ctlBtn commentCtl rowToolStandIn" aria-hidden="true"><MessageSquareIcon size={14} /></span> : null}
         <span className="uiClose uiCloseSm blockDeleteBtn rowToolStandIn" aria-hidden="true" />
       </>}>
@@ -2492,11 +2511,11 @@ function BlockTree({ blocks, readOnly, rowProps, depth = 0, parentId, onSheet = 
   const rowRest = { ...rest, view };
   const live = rowProps.aiLive;
   const ghost = live?.tool === "create_block" && live.parentId === (parentId ?? rowProps.rootId) ? live : null;
-  // The notes an agent deleted from here, each at the place it had by its
-  // sibling key (one the tree still holds, not reloaded yet, is its own
-  // row); none in a tree that edits nothing.
+  // The notes deleted from here as suggestions, each at the place it had by
+  // its sibling key (one the tree still holds, not reloaded yet, is its own
+  // row); none in a tree that draws no review, nor in a preview.
   const deletedByParent = useDeletedByParent();
-  const drawsDeleted = !readOnly && !rowProps.preview;
+  const drawsDeleted = !!rowProps.review && !rowProps.preview;
   const deleted = (drawsDeleted && deletedByParent.get(parentId ?? rowProps.rootId)) || [];
   if ((!blocks || blocks.length === 0) && !ghost && !deleted.length) return null;
   const list = blocks || [];
@@ -2506,7 +2525,7 @@ function BlockTree({ blocks, readOnly, rowProps, depth = 0, parentId, onSheet = 
     const i = deletedAt(list, change);
     deletedAtRow.set(i, [...(deletedAtRow.get(i) || []), (
       <DeletedRow key={`deleted:${change.blockId}`} change={change} depth={depth} comments={!!rowProps.onComment}
-        landed={rowProps.flashingId === change.blockId} />
+        landed={rowProps.flashingId === change.blockId} decide={rowProps.review === "decide"} />
     )]);
   }
   let ghostAt = ghost ? list.length : -1;

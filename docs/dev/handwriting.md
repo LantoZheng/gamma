@@ -1427,12 +1427,25 @@ someone changed it since", "1 stroke someone erased came back" and "…
 
 The merged file is stored (`ink.dumps`) only when it is new. One stored
 already stays: the purge deletes only under the write lock the batch
-holds. The applied op names the merged file, with its stroke count and
+holds. `ops.merged_ink(ws, new, base, now, base_ids)` is the merge as a
+function of its own, which a revert calls too. It takes `new` `""`, an
+erased drawing, whose merge may leave `""`. The applied op names the merged file, with its stroke count and
 box. Merging a change that already landed adds nothing, so a mirror
 resends a lost ink push as it is, its `base_ids` with it (sync_engine
 `_unlanded`). A merge that
 changes nothing returns the side it equals (the space compared on its
 known keys), so a resend mints no copy.
+
+**Suggestions** ([ai.md](ai.md#reviewing-changes)). In Reviewing, a
+person's strokes added, changed or erased in a group are one suggestion of
+theirs (kind `props`, the three `ops.INK_KEYS` together), however many
+saves they take. A new group is a `create`, and strokes drawn into one's
+own new group fold into it. A Reject merges: it sends the `before` file
+with `base_props {ink_url: after}`, so the strokes someone drew since stay
+and it never stops (`ai_revert._plan_props`). A rejected new drawing that
+someone drew into since is merged to empty, their strokes kept, and its
+block goes only when nothing of anyone else's is left; a Redo merges the
+recorded strokes back in.
 
 The same function runs where a client applies another side's drawing
 itself:
@@ -4068,7 +4081,17 @@ reach.
   - **The journal pill**: `inkStore.onInkRestored` raises "Unsaved
     handwriting from a previous visit was restored." with `{label:
     t("Discard"), run}`, once per block (a block is restored at most once
-    a visit). It schedules the flush that saves the restored draft.
+    a visit). It schedules the flush that saves the restored draft. On a
+    page made read-only since, *Discard* does nothing and says "This page
+    can't be changed now, so the handwriting stays as it is."
+  - **A page set to Reading** ([ai.md](ai.md#reading-a-page)) restores
+    nothing while it is open (`useInkDocument`'s `reading`,
+    `inkStore.holdRestores(fn)`): `restoreFor` leaves the journal's entries
+    where they are, and a restore under way stops before it makes the
+    draft. A draft that only waited would still be dirty, and the next
+    flush elsewhere would send it to a page that refuses it. Lifting
+    Reading (`releaseRestores()`) restores the page's groups, with their
+    pill.
 - `ink/inkHistory.js` (pure; `frontend/tests/inkHistory.test.mjs`): the
   stroke history's rules, which `useInkDocument` runs on `inkHistRef`.
   - `recordEntry(h, changes, {label, pass, link})` adds an edit's entry,
@@ -4923,6 +4946,27 @@ reach.
     straight line, a shape, a shape edit, a style, a line and a fill
     change, a redraw as shapes ("ink redraw as shapes") and a conversion
     to text ("ink conversion to text").
+- **A suggestion drawn on the group** ([ai.md](ai.md#reviewing-changes)).
+  `InkLayer.inkChangeOf(change, ink)` reads an ink `props` change: its
+  `before` file (loaded through `inkStore.loadInk`) against the group as
+  drawn. It answers `{added, erased, box}`, cached per drawing and URL, and
+  null while the file loads, for a create, or when nothing changed.
+  - `ink/inkReview.js` `strokeDiff(before, now)` (pure;
+    `frontend/tests/inkReview.test.mjs`) diffs by stroke id. A drawn stroke
+    not in the before file whose `from` is an erased stroke's lineage
+    (`from ?? id`) is the kept remainder of a partial erasure, not an added
+    stroke. The compare is memoised per drawn stroke object, so a draft
+    compares only the strokes it changed.
+  - `useInkReview` and `<InkReview>` draw it in the ink plane's SVG: the
+    erased strokes faded red under the plane's strokes, the added and
+    changed ones tinted green over them (`feFlood` / `feComposite` filters,
+    `markup.css .inkReviewFlood.added` / `.erased`). A remainder drawn
+    plainly covers its faded original, so only the cut part shows red.
+  - The overlay leaves out culled groups and the groups a replay draws as
+    they stood, and hides the selection while it is dragged or reshaped, as
+    the plane does.
+  - The frame is the union box of those strokes. A new drawing is framed
+    whole, as an agent's is.
 
 ## Server
 

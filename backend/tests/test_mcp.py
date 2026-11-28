@@ -9,6 +9,7 @@ import time
 import pytest
 
 from conftest import account_of, doc_props, login, make_folder, make_page, make_user, thread_on
+from gamma import agent_changes
 from gamma.ai_tools.registry import agent_tools, mcp_tools, run_agent_tool
 from gamma.db import connect_pages_db, connect_users_db
 from gamma.integrations import resolve_token
@@ -897,7 +898,7 @@ def test_in_reviewing_a_tracked_change_is_made_unasked_as_a_suggestion(client, c
         said = made["content"][0]["text"]
         change = made["structuredContent"]["change_id"]
         assert made["structuredContent"]["change_state"] == "open"
-        assert "as a suggestion: the user reviews AI changes in Gamma and accepts or rejects it there" in said
+        assert agent_changes.SUGGESTED in said
         assert said.endswith(f'Change {change}: undo_change(change_id="{change}") takes it back.')
         assert _text(ws, note).endswith("McpSuggested")
         [drawn] = c.get("/api/ai/changes", params={"page_id": page["id"]}).json()["changes"]

@@ -2649,6 +2649,7 @@ def test_v74_keeps_what_waited_for_review_and_drops_the_marks():
     for statement in PAGES_SCHEMA:
         if "agent_changes" in statement:
             fresh.execute(statement)
+            pages.execute(statement)  # as every connection runs them after the steps (db._open_ws_db)
     assert migrations._columns(pages, "agent_changes") == migrations._columns(fresh, "agent_changes")
     indexes = "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'agent_changes' ORDER BY name"
     assert pages.execute(indexes).fetchall() == fresh.execute(indexes).fetchall()

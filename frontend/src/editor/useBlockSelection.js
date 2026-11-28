@@ -68,7 +68,9 @@ const sameSelection = (a, b) => a.anchor === b.anchor && a.head === b.head
 
 const rowOf = (list, id) => list?.querySelector(`.blockRowWrap[data-block-id="${CSS.escape(id)}"]`);
 
-// `enabled`: an editable page is open. `blocks` and `editing` (the open
+// `enabled`: a page is open, a read-only one too (a viewer's, one set to
+// Reading), whose notes are selected to copy: there `edit` and `act` leave
+// the notes as they are (App's). `blocks` and `editing` (the open
 // editor's block id) are this render's; `list()` the open page's notes list,
 // `tree()` / `view()` the page's blocks and view at event time; `anchorOf()`
 // where a Shift+click range starts without a selection; `closeEditor()`,

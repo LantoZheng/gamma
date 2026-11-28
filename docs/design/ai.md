@@ -145,31 +145,46 @@ when to ask was rejected: asking is your setting, not the model's call.
 The cards guard your intent; what protects a workspace is the role check
 on the server.
 
-## Editing or Reviewing
+## Editing, Reviewing or Reading
 
-The page header's switch says how your account takes the AI's edits, as
-Overleaf's editor and Word's Track Changes do. It holds for Gamma AI and
-for every assistant over MCP, in every tab and on every device.
+The page header's switch says how edits reach a page, as Overleaf's editor
+and Word's Track Changes do. Editing and Reviewing are your account's: they
+hold for your own edits, Gamma AI's and every assistant's over MCP, in
+every tab and on every device.
 
-- **Editing**, the default: an edit goes through once you allow it, on
-  the chat's card or in the assistant's own question. Nothing more is drawn.
-  Clicking the change in the reply shows its diff where it landed, until
-  you press elsewhere.
-- **Reviewing**: an edit Gamma can draw where it lands is made at once,
-  without asking, as a suggestion. That is a note written, added, moved or
-  deleted, a highlight, a drawing, a text box, a picture or a page of paper.
+- **Editing**, the default: your edits go through as you make them, and an
+  AI's once you allow it, on the chat's card or in the assistant's own
+  question. Nothing more is drawn. Clicking the change in the reply shows
+  its diff where it landed, until you press elsewhere.
+- **Reviewing**: your edits, and an AI's that Gamma can draw where they
+  land, are made at once as suggestions. That is a note written, added,
+  moved or deleted, a highlight, a drawing, a text box, a picture or a page
+  of paper.
   - A suggestion is drawn where it landed: an edit word by word, a new note
     in green, a deleted note struck through at its old place, an object on
-    the PDF in a green frame.
-  - Each has ✓ Accept and ✗ Reject at its right edge. The header's menu
-    steps through the page's suggestions, and accepts or rejects them all.
-  - Typing in a suggested note accepts it: the words are yours.
-  - Other changes, such as renaming pages or making one, still ask.
-  - A deletion too large to put back is refused rather than made untracked.
+    the PDF in a green frame, strokes added and erased on a drawing.
+  - Each has ✓ Accept and ✗ Reject at its right edge, and names who made
+    it. The header's menu steps through the page's suggestions, and accepts
+    or rejects them all.
+  - Many saves of one person's work on one block are one suggestion, and a
+    Reject never takes someone else's work with it.
+  - Other AI changes, such as renaming pages or making one, still ask. A
+    change too large to put back is refused rather than made untracked.
+- **Reading**: one page, for you alone. Neither you nor your AI can change
+  it: the notes, the title, the PDF's marks, handwriting, text boxes,
+  pictures and pages of paper. You still read, copy, translate, comment,
+  file and fold. Its suggestions are drawn without ✓ and ✗.
+
+**Shared review.** In a shared workspace a page's suggestions are its
+editors': every owner and editor sees them, named by their author, and any
+of them may accept or reject any suggestion. A viewer and a share link see
+none. Typing in Editing keeps your own suggestions and your AI's, since the
+words are yours; someone else's stays a suggestion.
 
 Off still blocks a tool in either mode. A suggestion stays one after you
-switch back to Editing, until you decide it. The agent is told its edit is
-a suggestion, so it does not make it again.
+switch back to Editing, until it is decided. The agent is told its edit is
+a suggestion, so it does not make it again, and that a page set to Reading
+cannot change. A page's title, its filing and folds are never suggestions.
 
 ## What the AI may never do
 
@@ -243,7 +258,8 @@ Edit is offered only where your account edits. An assistant deletes a note
 only where its connection may delete notes. It can make a page, but never
 changes an existing page's title or place, and never touches folders,
 labels or settings. Its changes follow your Editing or Reviewing mode as
-the chat's do, and only you, signed in, accept its suggestions. Gamma's own
+the chat's do, and are refused on a page you set to Reading. Only a person
+who edits the workspace, signed in, accepts its suggestions. Gamma's own
 AI connections are never used for it. A link pasted to an assistant grants
 nothing: its access is its token's.
 

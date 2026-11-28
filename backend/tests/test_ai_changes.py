@@ -1,20 +1,26 @@
 """An agent's changes and the account's review mode (gamma/agent_changes.py,
 /api/ai/changes): in Editing, the default, every change the chat's tools
 make is journaled kept and no page draws it; in Reviewing, a tracked tool's
-change is made without a card and is a suggestion its page draws until the
-person accepts or rejects it, every other tool asks as its permission says,
-and Off stays off; what Reject could not take back is refused there, and a
-suggestion the journal cannot keep says it stands. A change undone anywhere
-replays to the model as undone. Reading one change and accepting are the
-person's: an integration token does neither."""
+change is made without a card and is a suggestion its page draws until
+someone who edits accepts or rejects it, every other tool asks as its
+permission says, and Off stays off; what Reject could not take back is
+refused there, and a suggestion the journal cannot keep says it stands. A
+page's suggestions are its editors': in a shared workspace every member
+who edits sees each one, named by its author, and decides it, a viewer
+sees none, and the tabs that may draw the page hear of each change. A
+change undone anywhere replays to the model as undone, and a decision
+takes back what its change holds when it decides, never an older copy. A
+deletion that stands closes the suggestions on what it took. Reading one
+change and accepting are a person's: an integration token does neither,
+and undoes or redoes only its own account's changes."""
 
 import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from conftest import fresh_client, login, make_folder, make_user, token_for
-from gamma import agent_changes, collab
+from conftest import account_of, fresh_client, login, make_folder, make_user, recv, recv_hello, token_for
+from gamma import agent_changes, collab, workspaces
 from gamma.ai_tools import notes
 from gamma.ai_tools.registry import TRACKED_TOOLS, run_agent_tool
 from gamma.db import connect_pages_db, format_stamp
@@ -41,6 +47,42 @@ def page(org):
     return c, {**ids, "page": page, "sandbox": sandbox, **made}
 
 
+ANN, BOB, VIC = "chg-ann", "chg-bob", "chg-vic"
+
+
+@pytest.fixture(scope="module")
+def lab():
+    """A shared workspace ``chg-ann`` owns, ``chg-bob`` edits and
+    ``chg-vic`` views: ``(clients by name, workspace id)``, each client in
+    it."""
+    for name in (ANN, BOB, VIC):
+        make_user(name, "pw")
+    ws = workspaces.create("Review lab", account_of(ANN), kind="shared")["id"]
+    workspaces.set_member(ws, account_of(BOB), "editor", by=account_of(ANN))
+    workspaces.set_member(ws, account_of(VIC), "viewer", by=account_of(ANN))
+    clients = {name: login(name, "pw") for name in (ANN, BOB, VIC)}
+    for c in clients.values():
+        c.headers["X-Gamma-Workspace"] = ws
+    yield clients, ws
+    for c in clients.values():
+        c.close()
+
+
+@pytest.fixture
+def shared(lab):
+    """A fresh page of Ann's in the lab with two notes: ``(clients, ids)``,
+    the ids as ``page``'s, a chat of the whole library."""
+    clients, ws = lab
+    c = clients[ANN]
+    made = {}
+    for key, parent, content in (("page", "root", "a shared page"), ("first", None, "the first idea"),
+                                 ("second", None, "the second idea")):
+        r = c.post("/api/blocks", json={"parent_id": parent or made["page"], "content": content, "properties": {}})
+        assert r.status_code == 200, r.text
+        made[key] = r.json()["id"]
+    return clients, {"ws": ws, "sandbox": "", "user": ANN, "user_id": account_of(ANN), **made}
+
+
 def _scope(ids, actor=None, reviewing=True):
     """The chat's scope as its router makes it: whose, who writes, where it
     journals, the account's review mode."""
@@ -51,6 +93,15 @@ def _scope(ids, actor=None, reviewing=True):
 
 def _edit(ids, block_id, content, reviewing=True, actor=None):
     text, action = run_agent_tool(ids["ws"], _scope(ids, actor, reviewing), "edit_block",
+                                  {"block_id": block_id, "mode": "append", "content": content})
+    assert text.startswith("ok"), text
+    return action
+
+
+def _edit_as(who, ids, block_id, content):
+    """``who``'s Gamma AI, in Reviewing, appending ``content`` to a note."""
+    scope = {**_scope(ids, account_of(who)), "agent": {"id": "gamma", "name": "Gamma AI", "for": who}}
+    text, action = run_agent_tool(ids["ws"], scope, "edit_block",
                                   {"block_id": block_id, "mode": "append", "content": content})
     assert text.startswith("ok"), text
     return action
@@ -71,15 +122,23 @@ def _decide(c, change_id, decision, force=False):
     return c.post(f"/api/ai/changes/{change_id}", json={"decision": decision, "force": force})
 
 
+def _nudges(monkeypatch):
+    """What the journal tells the tabs (collab.publish_page): ``[(pages,
+    message, accounts)]``."""
+    told = []
+    monkeypatch.setattr(collab, "publish_page", lambda ws, pages, message, accounts=():
+                        told.append((list(pages), message, tuple(accounts))))
+    return told
+
+
 def test_in_editing_a_change_is_kept_and_no_page_draws_it(page, monkeypatch):
     c, ids = page
-    told = []
-    monkeypatch.setattr(collab, "publish_account", lambda user, message: told.append((user, message)))
+    told = _nudges(monkeypatch)
     action = _edit(ids, ids["first"], " (allowed)", reviewing=False)
     change = action["change_id"]
     assert action["change_state"] == "kept" and _states(c, change) == {change: "kept"}
     assert _suggested(c, ids["page"]) == []
-    assert told == [(ids["user_id"], {"t": "ai_changes", "ws": ids["ws"], "page_id": ids["page"]})]
+    assert told == [([ids["page"]], {"t": "ai_changes", "ws": ids["ws"], "page_id": ids["page"]}, (ids["user_id"],))]
     # its row in the chat still shows and undoes it
     shown = c.get(f"/api/ai/changes/{change}").json()["change"]
     assert (shown["state"], shown["block_id"], shown["revert"]) == ("kept", ids["first"], action["revert"])
@@ -89,8 +148,7 @@ def test_in_editing_a_change_is_kept_and_no_page_draws_it(page, monkeypatch):
 
 def test_in_reviewing_a_change_is_a_suggestion_until_accepted(page, monkeypatch):
     c, ids = page
-    told = []
-    monkeypatch.setattr(collab, "publish_account", lambda user, message: told.append((user, message)))
+    told = _nudges(monkeypatch)
     action = _edit(ids, ids["first"], " (sharper)")
     change = action["change_id"]
     assert action["change_state"] == "open"
@@ -98,7 +156,7 @@ def test_in_reviewing_a_change_is_a_suggestion_until_accepted(page, monkeypatch)
     assert (drawn["id"], drawn["block_id"], drawn["page_id"]) == (change, ids["first"], ids["page"])
     assert (drawn["tool"], drawn["kind"], drawn["source"], drawn["state"]) == ("edit_block", "edit", "chat", "open")
     assert drawn["revert"] == action["revert"] and action["revert"]["before"] == "the first idea"
-    assert drawn["agent"]["name"] == "Gamma AI" and drawn["at"]
+    assert drawn["agent"]["name"] == "Gamma AI" and drawn["at"] and drawn["author"] == ids["user"]
     assert len(told) == 1
     r = _decide(c, change, "keep")
     assert r.status_code == 200 and r.json()["state"] == "kept", r.text
@@ -127,27 +185,32 @@ def test_reject_takes_it_back_and_redo_keeps_it(page):
     assert _decide(c, change, "keep").json() == {"state": "kept", "page_id": ids["page"], "noop": True}
 
 
-def test_a_reject_that_would_lose_typing_stops_until_forced(page):
-    c, ids = page
-    change = _edit(ids, ids["first"], " by the AI")["change_id"]
-    assert c.put(f"/api/blocks/{ids['first']}", json={"content": "the first idea by me"}).status_code == 200
-    r = _decide(c, change, "undo")
+def test_a_reject_that_would_lose_typing_stops_until_forced(shared):
+    """Bob typed in the note Ann's AI suggested since: her Reject stops,
+    saying what it would lose, and takes it back only when forced."""
+    clients, ids = shared
+    ann, bob = clients[ANN], clients[BOB]
+    change = _edit_as(ANN, ids, ids["first"], " by the AI")["change_id"]
+    assert bob.put(f"/api/blocks/{ids['first']}", json={"content": "the first idea by bob"}).status_code == 200
+    r = _decide(ann, change, "undo")
     assert r.status_code == 409 and r.json()["conflict"] == "changed", r.text
-    assert _states(c, change) == {change: "open"}
-    assert _decide(c, change, "undo", force=True).status_code == 200
-    assert _states(c, change) == {change: "undone"}
+    assert _states(ann, change) == {change: "open"}
+    assert _decide(ann, change, "undo", force=True).status_code == 200
+    assert _states(ann, change) == {change: "undone"}
 
 
-def test_accept_all_accepts_only_the_accounts_own(page):
+def test_accept_all_keeps_every_authors_suggestion(page):
+    """A page's Accept all keeps the suggestions among its ids whoever made
+    them; one made for an account that is gone names no author."""
     c, ids = page
     mine = [_edit(ids, ids["first"], " one")["change_id"], _edit(ids, ids["second"], " two")["change_id"]]
     theirs = _edit(ids, ids["first"], " three", actor="someone-else")["change_id"]
-    assert [x["id"] for x in _suggested(c, ids["page"])] == mine
+    drawn = _suggested(c, ids["page"])
+    assert [(x["id"], x["author"]) for x in drawn] == [(mine[0], ids["user"]), (mine[1], ids["user"]), (theirs, "")]
     r = c.post("/api/ai/changes/keep", json={"ids": [*mine, theirs]})
-    assert r.status_code == 200 and sorted(r.json()["kept"]) == sorted(mine), r.text
-    assert _states(c, *mine, theirs) == {mine[0]: "kept", mine[1]: "kept"}
-    assert _decide(c, theirs, "undo").status_code == 404
-    assert agent_changes.find(ids["ws"], theirs)["state"] == "open"
+    assert r.status_code == 200 and sorted(r.json()["kept"]) == sorted([*mine, theirs]), r.text
+    assert _states(c, *mine, theirs) == {mine[0]: "kept", mine[1]: "kept", theirs: "kept"}
+    assert _suggested(c, ids["page"]) == []
 
 
 def test_the_gate_in_reviewing_asks_only_of_an_untracked_tool(org):
@@ -235,10 +298,10 @@ def test_the_prune_spares_suggestions(page, monkeypatch):
     assert [x["id"] for x in _suggested(c, ids["page"])] == [waiting]
 
 
-def test_one_change_reads_for_its_own_account_alone(page):
-    """GET /ai/changes/{id}: the account's own change in the request's
-    workspace, with its state (what a connection's row in Settings opens);
-    another account's or a gone one is no change, and a token reads none."""
+def test_one_change_reads_for_an_editor(page):
+    """GET /ai/changes/{id}: a change in the request's workspace, with its
+    state and author (what a connection's row in Settings opens), whoever it
+    was made for; a gone one is no change, and a token reads none."""
     c, ids = page
     action = _edit(ids, ids["first"], " (shown)", reviewing=False)
     r = c.get(f"/api/ai/changes/{action['change_id']}")
@@ -248,8 +311,9 @@ def test_one_change_reads_for_its_own_account_alone(page):
         "id": action["change_id"], "tool": "edit_block", "kind": "edit", "block_id": ids["first"],
         "page_id": ids["page"], "state": "kept", "source": "chat"}
     assert shown["revert"] == action["revert"] and shown["agent"]["name"] == "Gamma AI" and shown["at"]
+    assert shown["author"] == ids["user"] and "account" not in shown and "token_id" not in shown
     theirs = _edit(ids, ids["second"], " (theirs)", actor="someone-else")["change_id"]
-    assert c.get(f"/api/ai/changes/{theirs}").status_code == 404
+    assert c.get(f"/api/ai/changes/{theirs}").json()["change"]["author"] == ""
     assert c.get("/api/ai/changes/no-such-change").status_code == 404
     agent = fresh_client()
     agent.headers["Authorization"] = f"Bearer {token_for(c, 'read', 'Codex')}"
@@ -259,19 +323,19 @@ def test_one_change_reads_for_its_own_account_alone(page):
         agent.close()
 
 
-def test_a_connections_change_from_before_accounts_reads_for_its_owner(page):
+def test_a_connections_change_from_before_accounts_reads_for_its_owner(shared):
     """A change an MCP connection journaled before migration step 73, with
     no ``account``, reads for the account whose connection made it (its
-    Changes in Settings offer Open on it), and for no other account."""
-    c, ids = page
-    make_user("changes-other", "pw")
-    other = login("changes-other", "pw")
-    mine = c.post("/api/integrations/tokens", json={"name": "Codex"}).json()["id"]
-    theirs = other.post("/api/integrations/tokens", json={"name": "Other"}).json()["id"]
+    Changes in Settings offer Open on it) though it only views the
+    workspace now, and not for another viewer; an editor reads every one."""
+    clients, ids = shared
+    ann, vic = clients[ANN], clients[VIC]
+    mine = vic.post("/api/integrations/tokens", json={"name": "Codex"}).json()["id"]
+    theirs = ann.post("/api/integrations/tokens", json={"name": "Other"}).json()["id"]
     try:
         made = {}
-        for token_id, block_id in ((mine, ids["first"]), (theirs, ids["second"])):
-            scope = {**_scope(ids, reviewing=False), "journal": {"source": "mcp", "token": token_id}}
+        for who, token_id, block_id in ((VIC, mine, ids["first"]), (ANN, theirs, ids["second"])):
+            scope = {**_scope(ids, account_of(who), reviewing=False), "journal": {"source": "mcp", "token": token_id}}
             text, action = run_agent_tool(ids["ws"], scope, "edit_block",
                                           {"block_id": block_id, "mode": "append", "content": " (before 73)"})
             assert text.startswith("ok"), text
@@ -279,15 +343,15 @@ def test_a_connections_change_from_before_accounts_reads_for_its_owner(page):
         with connect_pages_db(ids["ws"]) as conn:
             conn.execute("UPDATE agent_changes SET account = '' WHERE id IN (?, ?)", tuple(made.values()))
             conn.commit()
-        r = c.get(f"/api/ai/changes/{made[mine]}")
+        r = vic.get(f"/api/ai/changes/{made[mine]}")
         assert r.status_code == 200, r.text
         shown = r.json()["change"]
         assert (shown["id"], shown["source"], shown["block_id"]) == (made[mine], "mcp", ids["first"])
-        assert c.get(f"/api/ai/changes/{made[theirs]}").status_code == 404, "another account's connection"
+        assert vic.get(f"/api/ai/changes/{made[theirs]}").status_code == 404, "another account's connection"
+        assert all(ann.get(f"/api/ai/changes/{change}").status_code == 200 for change in made.values())
     finally:
-        c.delete(f"/api/integrations/tokens/{mine}")
-        other.delete(f"/api/integrations/tokens/{theirs}")
-        other.close()
+        vic.delete(f"/api/integrations/tokens/{mine}")
+        ann.delete(f"/api/integrations/tokens/{theirs}")
 
 
 def test_in_reviewing_what_reject_could_not_take_back_is_refused_unwritten(page, monkeypatch):
@@ -354,7 +418,7 @@ def test_a_change_undone_anywhere_replays_as_undone(page):
     history = [{"role": "ai", "text": "done", "actions": [
         {"tool": "edit_block", "change_id": undone}, {"tool": "edit_block", "change_id": redone, "reverted": True},
         {"tool": "edit_block", "change_id": "gone-since", "reverted": True}, {"tool": "read_page"}]}]
-    agent_changes.mark_history(ids["ws"], ids["user_id"], history)
+    agent_changes.mark_history(ids["ws"], history)
     actions = history[0]["actions"]
     assert actions[0]["reverted"] is True and actions[1]["reverted"] is False
     assert actions[2]["reverted"] is True and "reverted" not in actions[3]
@@ -407,3 +471,157 @@ def test_a_token_accepts_nothing(page):
         agent.close()
     assert c.post("/api/ai/changes/clear", json={"ids": [waiting]}).status_code == 422
     assert _states(c, waiting) == {waiting: "open"}
+
+
+def test_a_token_undoes_and_redoes_only_its_accounts_own_changes(shared):
+    """A write token undoes and redoes the changes made for its account, as
+    its undo_change does; another member's are a session's to decide (404
+    to the token). Its redo of a suggestion that stands is no Accept: it
+    stays a suggestion."""
+    clients, ids = shared
+    ann = clients[ANN]
+    bobs = _edit_as(BOB, ids, ids["first"], " (bob's AI)")["change_id"]
+    anns = _edit_as(ANN, ids, ids["second"], " (ann's AI)")["change_id"]
+    agent = fresh_client()
+    agent.headers["Authorization"] = f"Bearer {token_for(ann, 'write', 'Script')}"
+    try:
+        for decision in ("undo", "redo"):
+            assert _decide(agent, bobs, decision).status_code == 404, decision
+        assert props(ann, ids["first"])["content"] == "the first idea\n (bob's AI)"
+        r = _decide(agent, anns, "redo")
+        assert r.status_code == 200 and r.json()["noop"] and r.json()["state"] == "open", r.text
+        assert _decide(agent, anns, "undo").json()["state"] == "undone"
+        assert props(ann, ids["second"])["content"] == "the second idea"
+        assert _decide(agent, anns, "redo").json()["state"] == "kept"
+    finally:
+        agent.close()
+    assert _states(ann, bobs, anns) == {bobs: "open", anns: "kept"}
+    assert _decide(ann, bobs, "undo").json()["state"] == "undone", "a session decides anyone's"
+
+
+def test_a_reject_takes_back_what_folded_into_the_suggestion_meanwhile(shared):
+    """A decision reads its change again under the write lock its revert
+    runs in: a save of the author's that folded into the suggestion after
+    the decision's first read is taken back with it, never half."""
+    clients, ids = shared
+    ann = clients[ANN]
+
+    def save(before, after):
+        r = ann.post(f"/api/pages/{ids['page']}/ops", json={"client": "tab", "ops": [
+            {"op": "set", "id": ids["first"], "content": after, "base": before}]})
+        assert r.status_code == 200, r.text
+
+    assert ann.put("/api/prefs/ai-review", json={"value": True}).status_code == 200
+    try:
+        save("the first idea", "the first idea, sharper")
+        [row] = _suggested(ann, ids["page"])
+        read = agent_changes.find(ids["ws"], row["id"])  # as the decision's route reads it, before any lock
+        save("the first idea, sharper", "the first idea, sharper still")
+    finally:
+        assert ann.put("/api/prefs/ai-review", json={"value": False}).status_code == 200
+    result = agent_changes.undo(ids["ws"], read, actor=account_of(BOB), reader=account_of(BOB))
+    assert result["state"] == "undone" and not result["noop"], result
+    assert props(ann, ids["first"])["content"] == "the first idea"
+    assert _states(ann, row["id"]) == {row["id"]: "undone"} and _suggested(ann, ids["page"]) == []
+
+
+def test_a_deletion_that_stands_closes_the_suggestions_on_what_it_took(shared):
+    """Bob's AI suggests on a note; Ann's AI deletes it. Made as a
+    suggestion, the deletion leaves Bob's open until it is decided, and its
+    Accept closes Bob's as undone; made in Editing, it closes it at once.
+    Either way nothing is left open on a note that is gone."""
+    clients, ids = shared
+    ann = clients[ANN]
+    for reviewing in (True, False):
+        bobs = _edit_as(BOB, ids, ids["first"], " (bob's AI)")["change_id"]
+        scope = {**_scope(ids, reviewing=reviewing), "agent": {"id": "gamma", "name": "Gamma AI", "for": ANN}}
+        text, action = run_agent_tool(ids["ws"], scope, "delete_block", {"block_id": ids["first"]})
+        assert text.startswith("ok"), text
+        deletion = action["change_id"]
+        if reviewing:
+            assert _states(ann, bobs, deletion) == {bobs: "open", deletion: "open"}
+            assert _decide(ann, deletion, "keep").json()["state"] == "kept"
+        assert _states(ann, bobs, deletion) == {bobs: "undone", deletion: "kept"}
+        assert _suggested(ann, ids["page"]) == []
+        r = ann.post("/api/blocks", json={"parent_id": ids["page"], "content": "the first idea", "properties": {}})
+        ids["first"] = r.json()["id"]
+
+
+def test_an_editor_sees_and_decides_another_members_suggestion(shared, monkeypatch):
+    """Bob's AI and Ann's suggest on Ann's page: both editors see both, each
+    named by its author, and each decides the other's; Vic, who views, sees
+    none and decides none, though a reply's rows still read their states.
+    Each change tells the page's tabs and its author's."""
+    clients, ids = shared
+    ann, bob, vic = clients[ANN], clients[BOB], clients[VIC]
+    told = _nudges(monkeypatch)
+    nudge = {"t": "ai_changes", "ws": ids["ws"], "page_id": ids["page"]}
+    bobs = _edit_as(BOB, ids, ids["first"], " (bob's AI)")["change_id"]
+    anns = _edit_as(ANN, ids, ids["second"], " (ann's AI)")["change_id"]
+    assert told == [([ids["page"]], nudge, (account_of(BOB),)), ([ids["page"]], nudge, (account_of(ANN),))]
+    for c in (ann, bob):
+        assert [(x["id"], x["author"]) for x in _suggested(c, ids["page"])] == [(bobs, BOB), (anns, ANN)]
+    assert _suggested(vic, ids["page"]) == []
+    assert _states(vic, bobs, anns) == {bobs: "open", anns: "open"}
+    assert vic.get(f"/api/ai/changes/{bobs}").status_code == 404
+    for decision in ("keep", "undo"):
+        assert _decide(vic, bobs, decision).status_code == 403
+    assert vic.post("/api/ai/changes/keep", json={"ids": [bobs]}).status_code == 403
+    assert ann.get(f"/api/ai/changes/{bobs}").json()["change"]["author"] == BOB
+    r = _decide(ann, bobs, "keep")
+    assert r.status_code == 200 and r.json()["state"] == "kept", r.text
+    assert told[-1] == ([ids["page"]], nudge, (account_of(BOB),)), "its author's tabs hear of it too"
+    r = _decide(bob, anns, "undo")
+    assert r.status_code == 200 and r.json()["state"] == "undone", r.text
+    assert props(ann, ids["second"])["content"] == "the second idea"
+    assert _suggested(ann, ids["page"]) == [] and _states(bob, bobs, anns) == {bobs: "kept", anns: "undone"}
+
+
+def _probe(sock):
+    """The next ``ops`` message the test itself sent (client ``probe``)."""
+    while True:
+        msg = recv(sock, "ops")
+        if msg["client"] == "probe":
+            return msg
+
+
+def test_the_tabs_that_may_draw_a_page_hear_of_its_changes(shared):
+    """The journal's nudge, content-free, reaches everyone in the page's
+    room (a viewer and a share link's visitor too) and the members' tabs on
+    other pages; the suggestions an op batch made ride its fan-out only to
+    the members who edit."""
+    clients, ids = shared
+    ann, bob, vic = clients[ANN], clients[BOB], clients[VIC]
+    ws, page = ids["ws"], ids["page"]
+    other = ann.post("/api/blocks", json={"parent_id": "root", "content": "elsewhere", "properties": {}}).json()["id"]
+    token = ann.post(f"/api/share/{page}", json={"audience": "anyone", "role": "view"}).json()["token"]
+    nudge = {"t": "ai_changes", "ws": ws, "page_id": page}
+    visitor = fresh_client()
+    try:
+        with bob.websocket_connect(f"/api/ws/page/{page}?client=rvB&ws={ws}") as b, \
+                vic.websocket_connect(f"/api/ws/page/{page}?client=rvV&ws={ws}") as v, \
+                ann.websocket_connect(f"/api/ws/page/{other}?client=rvA&ws={ws}") as a, \
+                visitor.websocket_connect(f"/api/ws/page/{page}?client=rvS&share={token}") as s:
+            for sock in (b, v, a, s):
+                recv_hello(sock)
+            _edit_as(ANN, ids, ids["first"], " (suggested)")
+            for sock in (b, v, a, s):
+                assert recv(sock, "ai_changes") == nudge
+            changes = {"rows": [], "dropped": ["gone"], "closed": {}}
+            collab.publish_ops(ws, {"seq": 0, "at": "", "actor": "", "client": "probe", "ops": [], "page_id": page,
+                                    "changes": changes})
+            assert _probe(b)["changes"] == changes
+            for sock in (v, s):
+                assert "changes" not in _probe(sock)
+    finally:
+        visitor.close()
+
+
+def test_the_accounts_tabs_hear_its_review_mode_change(page, monkeypatch):
+    c, ids = page
+    told = []
+    monkeypatch.setattr(collab, "publish_account", lambda user, message: told.append((user, message)))
+    assert c.put("/api/prefs/ai-review", json={"value": True}).status_code == 200
+    assert c.put("/api/prefs/ai-review", json={"value": False}).status_code == 200
+    assert c.put("/api/prefs/open-tabs", json={"value": []}).status_code == 200
+    assert told == [(ids["user_id"], {"t": "review_mode"})] * 2

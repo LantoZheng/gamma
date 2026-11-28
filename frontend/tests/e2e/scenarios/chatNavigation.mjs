@@ -2336,6 +2336,31 @@ export async function chatNavigationScenarios(env) {
     }
   });
 
+  await step("chat navigation: on a page its account set to Reading the chat's note edit is refused, with no card to allow it and nothing drawn", async () => {
+    const me = await reviewAccount();
+    const notesPage = await me.api("/api/pages", { method: "POST", body: { title: "Reading page" } });
+    const note = await me.api("/api/blocks", { method: "POST", body: { parent_id: notesPage.id, content: "A note only read." } });
+    await me.api(`/api/pages/${notesPage.id}/reading`, { method: "PUT", body: { on: true } });
+    const row = `.blockRowWrap[data-block-id="${note.id}"]`;
+    const chat = await reviewChat(notesPage.id, row);
+    const { page } = chat;
+    try {
+      assertEq(await page.locator(".reviewModeBtn").getAttribute("aria-label"), "Reading", "the header says Reading");
+      // In Editing this edit would wait on its card (the step above); on a Reading page nothing asks.
+      await chat.say("Fix the note", [["edit_block", { block_id: note.id, mode: "patch", find: "only read", content: "rewritten" }]],
+        "That page is set to Reading.");
+      await chat.answered("That page is set to Reading.");
+      assertEq(await page.locator(".chatApproval").count(), 0, "nothing asked");
+      assertEq(await chat.text(note.id), "A note only read.", "the note as it was");
+      assertEq(await page.locator(`${row} .mdDiffView, ${row} .reviewBtns`).count(), 0, "nothing drawn on it");
+      assertEq(await page.locator(".chatChanges").count(), 0, "the reply lists no change");
+      assertNoProblems(page);
+    } finally {
+      await chat.close();
+      await me.api(`/api/pages/${notesPage.id}/reading`, { method: "PUT", body: { on: false } });
+    }
+  });
+
   await step("chat navigation: the agent's note changes revert from their rows — at once, or after asking when the note changed since", async () => {
     const notesPage = await alice.api("/api/pages", { method: "POST", body: { title: "Revert page" } });
     const one = await alice.api("/api/blocks", { method: "POST", body: { parent_id: notesPage.id, content: "First draft" } });
@@ -2415,7 +2440,14 @@ export async function chatNavigationScenarios(env) {
       const ask = changes.locator(".chatRevertAsk");
       await ask.filter({ hasText: "The note was changed since." }).waitFor();
       assert((await ask.locator("del").innerText()).includes("improved by me"), "the diff shows the user's words going");      assertEq(await noteText(two.id), "Second draft, improved by me", "nothing is written before the user decides");
-      await ask.getByRole("button", { name: "Undo anyway" }).click();
+      // The page set to Reading meanwhile (from another tab): forcing is held there, and says why; lifted, it is offered again.
+      const force = ask.getByRole("button", { name: "Undo anyway" });
+      await alice.api(`/api/pages/${notesPage.id}/reading`, { method: "PUT", body: { on: true } });
+      await until(async () => (await force.isDisabled()) && (await force.getAttribute("title") || "").includes("Reading"),
+        { what: "Undo anyway held on a page set to Reading" });
+      await alice.api(`/api/pages/${notesPage.id}/reading`, { method: "PUT", body: { on: false } });
+      await until(() => force.isEnabled(), { what: "and offered again once Reading is lifted" });
+      await force.click();
       await rows.nth(1).filter({ hasText: "Undone" }).waitFor();
       assertEq(await ask.count(), 0);
       assertEq(await noteText(two.id), "Second draft");

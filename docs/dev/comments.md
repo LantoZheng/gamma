@@ -210,6 +210,13 @@ and `share_scope`, as for the page itself.
 A share visitor sees the usernames of the people who wrote or resolved a
 comment on the shared page, as presence already shows them.
 
+A page the account set to Reading ([ai.md](ai.md#reading-a-page)) still
+takes its comments, replies and resolves, its agents' included. A comment
+on a new passage makes a highlight, which is a change of the page: the
+account's agents are refused it there, as a viewer's are
+(`annotations.hand.may_mark`), and the PDF's selection popup on a
+read-only page offers no Comment on a new passage.
+
 On a hosted server in read-only mode, comment writes are refused like any
 other content write ([hosted.md](hosted.md)).
 

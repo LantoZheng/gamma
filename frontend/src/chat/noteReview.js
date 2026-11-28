@@ -1,42 +1,55 @@
-// The agents' changes as one store every surface reads, in the words of a
-// diff, and the account's way of taking them (Overleaf's Editing /
+// The page's suggestions as one store every surface reads, in the words of
+// a diff, and the account's way of taking edits (Overleaf's Editing /
 // Reviewing, Word's Track Changes).
 //
 // - The mode (`reviewing`, the account pref "ai-review"): in Editing (false,
 //   the default) an AI edit goes through as the permissions say, asking
 //   first where they ask (on the chat's approval card, or in an
 //   assistant's own question over MCP, as the connection's switch says),
-//   and is journaled kept. Reviewing (true) makes an edit that can be
-//   drawn where it lands (a note written, added, moved or deleted, a
-//   highlight, a drawing, a text box, a picture, a page of paper) at once,
-//   without asking, as a suggestion: journaled open, until it is accepted
-//   or rejected. The server reads the same pref (gamma/agent_changes.py
-//   reviewing); editor/ReviewMode.jsx switches it.
+//   and is journaled kept, and the person's own edits go through as they
+//   are. Reviewing (true) makes an AI edit that can be drawn where it lands
+//   (a note written, added, moved or deleted, a highlight, a drawing, a
+//   text box, a picture, a page of paper) at once, without asking, as a
+//   suggestion: journaled open, until it is accepted or rejected; and every
+//   edit the person makes on a page is written at once and journaled as
+//   their own suggestion, many saves of their work on one block one
+//   suggestion. The server reads the same pref (gamma/agent_changes.py
+//   reviewing; gamma/change_tracking.py) for each batch; editor/ReviewMode.jsx
+//   switches it, and another tab's or device's switch is heard
+//   (`loadMode` on the window event gamma:review-mode).
 // - Suggestions: the server's journal (gamma/agent_changes.py,
 //   /api/ai/changes) holds every change an agent made, Gamma AI's in the
-//   chat and an assistant's over MCP, for the account it was made for; a
-//   page's open ones (`pages`) are read while something on screen draws the
-//   page (`watch`: its notes' header, its PDF pages and pages of paper, a
-//   tab group's view of it), whether or not its notes show, and again on
-//   the server's nudge (the window event gamma:ai-changes); a reply's
-//   suggestion on a page on screen is drawn at once as it lands in this tab
-//   (`landed`). Each is drawn where it landed until it is decided, however
-//   the mode stands since: an edit as tracked changes, a new note as new, a
-//   deleted note struck through at its old place, a move tinted
+//   chat and an assistant's over MCP, and every tracked edit of a person's;
+//   a page's open ones (`pages`), anyone's, each naming its author, are read
+//   while something on screen draws the page (`watch`: its notes' header,
+//   its PDF pages and pages of paper, a tab group's view of it), whether or
+//   not its notes show, and again on the server's nudge (the window event
+//   gamma:ai-changes), one read at a time; the rows a batch of edits made or
+//   changed come with its answer and with its fan-out to the page's other
+//   tabs (`merge`, before its text lands), and a reply's suggestion on a
+//   page on screen is drawn at once as it lands in this tab (`landed`).
+//   Each is drawn where it landed until it is decided, however the mode
+//   stands since: an edit as tracked changes, a new note as new, a deleted
+//   note struck through at its old place, a move tinted
 //   (editor/BlockTree.jsx), a placed block framed on its PDF page or page
-//   of paper (markup/ReviewLayer.jsx), each with Accept and Reject
-//   (editor/ReviewButtons.jsx). Accept keeps it in the journal, Reject
-//   undoes it; either way it goes from here.
+//   of paper, one deleted as a ghost at its old place
+//   (markup/ReviewLayer.jsx), the strokes a drawing gained and lost tinted
+//   and faded (ink/InkLayer.jsx), each with Accept and Reject
+//   (editor/ReviewButtons.jsx) where the viewer may decide them. Accept
+//   keeps it in the journal, Reject undoes it; either way it goes from here.
 // - Shown (`shown`): a press on a change's row in the chat shows that one
 //   change where it landed, from the reply's own record, until it is
 //   hidden (Esc, a press outside it, its Hide) or decided; one at a time. A
 //   suggestion is drawn already: the press lands on it.
 //
 // Several edits of one block in a row are one change, from the text before
-// the first to the text after the last. `states` holds what was decided
-// about each change this tab has heard of ("open", "kept", "undone"), for
-// the reply's rows; one not known yet is read in a batch (`useChangeState`).
-import { useEffect, useSyncExternalStore } from "react";
+// the first to the text after the last, naming every author whose steps it
+// holds. `states` holds what was decided about each change this tab has
+// heard of ("open", "kept", "undone"), for the reply's rows; one not known
+// yet is read in a batch (`useChangeState`).
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { normalizePicture, turnedBox } from "../markup/picture.js";
+import { normalizeTextBox } from "../markup/textBox.js";
 
 const OPEN = "open";
 const KEPT = "kept";
@@ -109,73 +122,139 @@ function hearHides(on) {
 // it shown: spread on its element (none for a suggestion).
 export const shownMark = (change) => (change?.shown ? { [SHOWN_ATTR]: "" } : null);
 
-// The tools that put something on a page as one new block (a drawing, a
-// text box, a picture, a page of paper, a highlight): their change is the
-// block itself, drawn as it is, not a text.
+// The tools whose changes the notes draw, each with the kind its action
+// is (a note written, added, moved or deleted), and those that put
+// something on a page as a block of its own (a drawing, a text box, a
+// picture, a page of paper, a highlight), whose change is the block itself,
+// drawn as it is, not a text. A person's tracked edit names its block's
+// tool alike (gamma/change_tracking.py): a text box's text edited is
+// add_text_box's `edit`, a picture moved place_picture's `props`.
+const NOTE_TOOLS = { edit_block: "edit", create_block: "create", move_block: "move", delete_block: "delete" };
 const OBJECT_TOOLS = new Set(["draw", "add_text_box", "place_picture", "add_sheet", "highlight"]);
+// The kinds a journal row is taken back by (gamma/agent_changes.py KINDS)
+// that draw: `props` a change of an existing block's properties
+// ({before, after}: each key's value before and after).
+const DRAWN_KINDS = new Set(["edit", "create", "move", "delete", "props"]);
+// A change's kind: its journal row's, else (a reply's action, which names
+// its tool's own: a highlight's "highlight") its tool's; "" for a tool no
+// note draws.
+export function changeKind(a) {
+  if (!a || (!NOTE_TOOLS[a.tool] && !OBJECT_TOOLS.has(a.tool))) return "";
+  return DRAWN_KINDS.has(a.kind) ? a.kind : NOTE_TOOLS[a.tool] || "create";
+}
 // A block row of a revert record (create_block's paste, delete_block's
-// subtree: gamma/ai_tools/notes.py): [id, parent_id, position, content,
-// properties], a parent before its children.
+// subtree: gamma/ai_tools/notes.py; a person's new block with what was
+// made under it, gamma/change_tracking.py): [id, parent_id, position,
+// content, properties], a parent before its children.
 const blockRows = (rows) => (Array.isArray(rows) ? rows.filter((b) => Array.isArray(b) && typeof b[0] === "string") : EMPTY);
+const isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+// A block row's properties (JSON as the record keeps them), {} for none.
+function recordProps(row) {
+  const raw = row?.[4];
+  if (isObject(raw)) return raw;
+  if (typeof raw !== "string" || !raw) return {};
+  try {
+    const props = JSON.parse(raw);
+    return isObject(props) ? props : {};
+  } catch {
+    return {};
+  }
+}
+// Whether properties are a placed block's: a drawing (its file), a text
+// box, a picture, a page of paper, a highlight (its place on a PDF page).
+const isPlaced = (p) => typeof p?.ink_url === "string" || isObject(p?.text_box) || isObject(p?.picture)
+  || isObject(p?.sheet) || isObject(p?.pdf_position);
 
 // What a change made to the notes, block by block, as a note draws it:
 // [{blockId, pageId, type, before, after}], `type` "edit" (a text before and
-// after), "add" (a new note's text), "move", "object" (a placed block) or
-// "delete" (the note that went, its text `before`, with its `parentId`, its
-// sibling key `position`, how many notes went with it, `count`, and their
-// ids, `under`); none for a read, a failure, a change that changed nothing,
-// a deletion too large to record or a change of the library.
+// after), "add" (a new note's text), "move", "object" (a placed block made,
+// or a block's properties changed: `placed` unless it is a note's) or
+// "delete" (the note that went, its
+// text `before`, with its `parentId`, its sibling key `position`, how many
+// notes went with it, `count`, and their ids, `under`); none for a read, a
+// failure, a change that changed nothing, a deletion too large to record or
+// a change of the library. Each row's is worked out once.
+const partsOf = new WeakMap();
 export function noteChanges(a) {
-  if (!a || a.error || a.noop || a.reverted || !a.block_id || !a.revert) return EMPTY;
+  if (!a || typeof a !== "object") return EMPTY;
+  if (!partsOf.has(a)) partsOf.set(a, changesOf(a));
+  return partsOf.get(a);
+}
+function changesOf(a) {
+  const kind = changeKind(a);
+  if (!kind || a.error || a.noop || a.reverted || !a.block_id || !isObject(a.revert)) return EMPTY;
   const at = { pageId: a.page_id || "" };
   const r = a.revert;
-  if (a.tool === "edit_block") {
-    if (typeof r.before !== "string" || typeof r.after !== "string" || r.before === r.after) return EMPTY;
-    return [{ ...at, blockId: a.block_id, type: "edit", before: r.before, after: r.after }];
-  }
-  if (a.tool === "create_block") {
-    if (Array.isArray(r.blocks)) {
-      return blockRows(r.blocks).map(([id, , , content]) => ({ ...at, blockId: id, type: "add", before: "", after: content || "" }));
+  const placed = OBJECT_TOOLS.has(a.tool);
+  switch (kind) {
+    case "edit":
+      if (typeof r.before !== "string" || typeof r.after !== "string" || r.before === r.after) return EMPTY;
+      return [{ ...at, blockId: a.block_id, type: "edit", before: r.before, after: r.after }];
+    case "create":
+      if (Array.isArray(r.blocks)) {
+        // a paste, or a new block with what was made under it (a page of
+        // paper and its drawings): each block it made, a placed one as itself
+        return blockRows(r.blocks).map((row, i) => ({ ...at, blockId: row[0], before: "", after: row[3] || "",
+          ...((i === 0 && placed) || isPlaced(recordProps(row)) ? { type: "object", placed: true } : { type: "add" }) }));
+      }
+      if (placed) return [{ ...at, blockId: a.block_id, type: "object", placed: true, before: "", after: "" }];
+      return typeof r.after === "string" ? [{ ...at, blockId: a.block_id, type: "add", before: "", after: r.after }] : EMPTY;
+    case "delete": {
+      const [top, ...under] = blockRows(r.blocks);
+      if (!top) return EMPTY;
+      return [{ ...at, blockId: top[0], type: "delete", before: top[3] || "", after: "", parentId: top[1] || "",
+        position: typeof top[2] === "string" ? top[2] : "", count: under.length, under: under.map((b) => b[0]) }];
     }
-    return typeof r.after === "string" ? [{ ...at, blockId: a.block_id, type: "add", before: "", after: r.after }] : EMPTY;
+    case "move":
+      return [{ ...at, blockId: a.block_id, type: "move", before: "", after: "" }];
+    default: // props
+      return isObject(r.after) || isObject(r.before)
+        ? [{ ...at, blockId: a.block_id, type: "object", placed, before: "", after: "" }] : EMPTY;
   }
-  if (a.tool === "delete_block") {
-    const [top, ...under] = blockRows(r.blocks);
-    if (!top) return EMPTY;
-    return [{ ...at, blockId: top[0], type: "delete", before: top[3] || "", after: "", parentId: top[1] || "",
-      position: typeof top[2] === "string" ? top[2] : "", count: under.length, under: under.map((b) => b[0]) }];
-  }
-  if (a.tool === "move_block") return [{ ...at, blockId: a.block_id, type: "move", before: "", after: "" }];
-  if (OBJECT_TOOLS.has(a.tool)) return [{ ...at, blockId: a.block_id, type: "object", before: "", after: "" }];
-  return EMPTY;
 }
 
 // Whether a change of a note is a text, drawn as one (`noteChanges`'s
 // type: an edit, a new note's text).
-export const isTextChange = (type) => type === "edit" || type === "add";
+const isTextChange = (type) => type === "edit" || type === "add";
+// Whether a change draws a text in its note (a diff, or a new note's text
+// all new): an edit, a new note, or a placed block's change a text step
+// joined (`text`: a highlight's note typed in), from `before` to `after`.
+export const drawsText = (change) => !!change && (isTextChange(change.type) || !!change.text);
 
 const byAt = (x, y) => (x.at > y.at ? 1 : x.at < y.at ? -1 : 0);
+// Who made a step: a person by username (`source` "person", `author`: ""
+// for an account deleted since), {person}, else an agent by its stamp
+// (gamma/agents.py stamp, which chat/agents.js stampLabel words; null when
+// the step carries none), {stamp}.
+const authorOf = (row) => (row.source === "person" ? { person: String(row.author || "") }
+  : { stamp: row.agent?.name ? row.agent : null });
+const authorKey = (author) => ("person" in author ? `person\n${author.person}` : `agent\n${JSON.stringify(author.stamp)}`);
 // A change with its `steps` (the rows, oldest first) summed up: `ids`
 // (their change ids), its `state` (open while one step waits for review,
-// else kept), `at` (when its latest step was made) and the `agent` that
-// made its latest step, by name, with its `stamp` (gamma/agents.py stamp:
-// chat/agents.js stampLabel words it).
-function summed(change, row) {
-  const name = row.agent?.name || "";
-  return { ...change, ids: [...new Set(change.steps.map((s) => s.change_id))], agent: name || change.agent || "",
-    stamp: name ? row.agent : change.stamp || null, state: change.steps.some((s) => s.state === OPEN) ? OPEN : KEPT,
-    at: change.steps[change.steps.length - 1]?.at || "" };
+// else kept), `at` (when its latest step was made) and its `authors`
+// (`authorOf` each step's, each once, in the order they first acted:
+// chat/agents.js authorLabel words one).
+function summed(change) {
+  const authors = [], seen = new Set();
+  for (const s of change.steps) {
+    const author = authorOf(s), key = authorKey(author);
+    if (!seen.has(key)) { seen.add(key); authors.push(author); }
+  }
+  return { ...change, ids: [...new Set(change.steps.map((s) => s.change_id))], authors,
+    state: change.steps.some((s) => s.state === OPEN) ? OPEN : KEPT, at: change.steps[change.steps.length - 1]?.at || "" };
 }
 
 // `changes` with the row's changes added. A text change chains onto the
 // block's change when it starts from the text that change left; a move or
 // a placed block joins the block's change (its ids, so Reject takes it back
-// too), as an edit of a placed block does (it stays that block); an edit
-// after a move is drawn as the edit, the move's id kept. An edit that
-// chains onto nothing (the block was typed in since) is drawn alone, the
-// earlier steps that still wait for review kept in it, so Accept and
-// Reject reach them. A deletion takes the block's change into it, and the
-// changes of the notes that went with it, which no row draws now.
+// too), as an edit of a placed block does: it stays that block, its text
+// drawn with it (`text`), whichever came first. An edit after a move, or
+// after a change of a note's properties, is drawn as the edit, the earlier
+// ids kept. An edit that chains onto nothing (the block was typed in
+// since) is drawn alone, the earlier steps that still wait for review kept
+// in it, so Accept and Reject reach them. A deletion takes the block's
+// change into it, and the changes of the notes that went with it, which no
+// row draws now.
 export function withChange(changes, row) {
   const parts = noteChanges(row);
   if (!parts.length) return changes;
@@ -183,24 +262,29 @@ export function withChange(changes, row) {
   for (const c of parts) {
     const prev = next.get(c.blockId);
     next.delete(c.blockId);
-    const step = (base, extra = {}) => summed({ ...base, ...extra, steps: [...base.steps, row] }, row);
+    const step = (base, extra = {}) => summed({ ...base, ...extra, steps: [...base.steps, row] });
     if (c.type === "delete") {
       const inner = (c.under || EMPTY).flatMap((id) => {
         const gone = next.get(id);
         next.delete(id);
         return gone ? gone.steps : EMPTY;
       });
-      next.set(c.blockId, summed({ ...prev, ...c, steps: [...(prev?.steps || EMPTY), ...inner, row].sort(byAt) }, row));
+      next.set(c.blockId, summed({ ...prev, ...c, steps: [...(prev?.steps || EMPTY), ...inner, row].sort(byAt) }));
     } else if (prev && isTextChange(c.type) && isTextChange(prev.type) && prev.after === c.before) {
       // back where it started: nothing to draw, unless a step still waits
       const joined = step(prev, { after: c.after });
       if (prev.before !== c.after || joined.state === OPEN) next.set(c.blockId, joined);
-    } else if (prev && (!isTextChange(c.type) || prev.type === "object")) {
-      next.set(c.blockId, step(prev));
-    } else if (prev && prev.type === "move") {
+    } else if (prev?.placed && isTextChange(c.type)) {
+      const before = prev.text && prev.after === c.before ? prev.before : c.before;
+      next.set(c.blockId, step(prev, { text: true, before, after: c.after }));
+    } else if (prev && c.placed && isTextChange(prev.type)) {
+      next.set(c.blockId, step(prev, { type: "object", placed: true, text: true }));
+    } else if (prev && !isTextChange(c.type)) {
+      next.set(c.blockId, step(prev, c.placed && prev.type === "object" ? { placed: true } : {}));
+    } else if (prev && (prev.type === "move" || prev.type === "object")) {
       next.set(c.blockId, step(prev, { type: c.type, before: c.before, after: c.after }));
     } else {
-      next.set(c.blockId, step({ ...c, steps: prev ? prev.steps.filter((s) => s.state === OPEN) : [], agent: "", stamp: null }));
+      next.set(c.blockId, step({ ...c, steps: prev ? prev.steps.filter((s) => s.state === OPEN) : [] }));
     }
   }
   return next;
@@ -208,7 +292,11 @@ export function withChange(changes, row) {
 
 // Every page's suggestions as the blocks draw them, then the change shown
 // from a reply's row (`shown: true`) on each block it changed (every note
-// of a paste) that draws no suggestion.
+// of a paste) that draws no suggestion. A block made under another in the
+// same step (a paste's notes, an outline typed under a new note, a page of
+// paper's drawings) whose change is all the other's names it (`topId`):
+// that block carries their buttons, whose Reject takes them all back, and
+// this one is drawn without.
 function chains(pages, shown) {
   let changes = new Map();
   for (const rows of pages.values()) for (const row of rows) changes = withChange(changes, row);
@@ -216,6 +304,12 @@ function chains(pages, shown) {
     let own = new Map();
     for (const row of shown.rows) own = withChange(own, row);
     for (const [blockId, change] of own) if (!changes.has(blockId)) changes.set(blockId, { ...change, shown: true });
+  }
+  for (const [blockId, change] of changes) {
+    const tops = new Set(change.steps.map((s) => s.block_id));
+    const [top] = tops;
+    const head = tops.size === 1 && top !== blockId ? changes.get(top) : null;
+    if (head && change.ids.every((id) => head.ids.includes(id))) changes.set(blockId, { ...change, topId: top });
   }
   return changes;
 }
@@ -304,12 +398,30 @@ function hearNudges(on) {
   target?.addEventListener("gamma:ai-changes", onNudge);
   nudges = target;
 }
-// The newest load sent (all pages), and the newest applied for each page:
-// an answer older than one applied already is left (a burst of nudges
-// sends several reads, whose answers can come in any order), as is one
-// sent before its page was dropped.
-let loadSeq = 0;
-const applied = new Map();
+// The page reads on their way, one at a time per page: page id → {merges
+// (the batches' rows `merge` took while it was out, laid over its answer,
+// which may have been read before them), again (a nudge came meanwhile:
+// one more read follows the answer, however many came), done (resolves
+// once it and the read after it are in)}. A page dropped meanwhile leaves
+// its answer.
+const loads = new Map();
+// The journal's rows as the store holds them: open, `change_id` their id.
+const heldRows = (rows) => (Array.isArray(rows) ? rows : EMPTY).filter((r) => r?.id && (r.state || OPEN) === OPEN)
+  .map((r) => ({ ...r, change_id: r.id, state: OPEN }));
+// The ids a batch's `changes` took off the page: those it dropped (a step
+// taken back to where it started, a block made and removed by its author)
+// and those it closed ({id: "kept" | "undone"}).
+const goneIn = (changes) => [...(Array.isArray(changes?.dropped) ? changes.dropped : EMPTY),
+  ...Object.keys(isObject(changes?.closed) ? changes.closed : {})];
+// A page's rows (oldest first) with a batch's `changes` laid over them:
+// each row it made or changed in its place by `at` (a step folded into a
+// row keeps the row's `at`), those it took off gone.
+function mergedRows(rows, changes, pageId) {
+  const off = new Set(goneIn(changes));
+  const fresh = heldRows(changes?.rows).filter((r) => (r.page_id || pageId) === pageId && !off.has(r.change_id));
+  const replaced = new Set(fresh.map((r) => r.change_id));
+  return [...rows.filter((r) => !off.has(r.change_id) && !replaced.has(r.change_id)), ...fresh].sort(byAt);
+}
 // The mode's reads and writes: the newest read sent, the newest write sent
 // and how many writes are on their way. A read's answer is left when a
 // newer read was sent, or when a write was on its way as it was sent or
@@ -324,26 +436,64 @@ const MODE_PATH = "/prefs/ai-review";
 // Where a surface is: a PDF page by its page and number, a page of paper
 // by its id.
 export const surfaceKey = (pageId, surface) => (typeof surface === "number" ? `${pageId}:${surface}` : String(surface || ""));
-// Where a placed block an agent made (a change of kind "object") sits on
-// its surface, from the properties its revert record keeps: {surface (a
-// `surfaceKey`), frame ([width, height] the box is measured in; null: the
-// surface's own points), box ([x0, y0, x1, y1])}. A highlight and a drawing
-// on a PDF page by their position, a text box and a picture by their frame,
-// on a PDF page or on the page of paper they were made under; null for one
-// that cannot be told so (a drawing on a page of paper: its strokes are in
-// its file), which its row in the notes draws alone.
-export function objectFrame(row) {
-  const props = row?.revert?.props;
-  if (!props || typeof props !== "object") return null;
+// The box a text box's or a picture's properties put it in on its surface,
+// in the surface's points ([x0, y0, x1, y1]): a text box by its frame as
+// stored, a picture by its frame turned (markup/picture.js turnedBox), each
+// as its layer reads it (normalized); null for neither.
+export function placedBox(props) {
+  const box = normalizeTextBox(props?.text_box);
+  if (box) return [box.x, box.y, box.x + box.w, box.y + box.h];
+  const pic = normalizePicture(props?.picture);
+  return pic ? turnedBox(pic) : null;
+}
+// Where a placed block sits on its surface, by its properties (`props`) on
+// the page `pageId`, under `parent` (the page of paper one made on it is
+// under, "" when not known): {surface (a `surfaceKey`), frame ([width,
+// height] the box is measured in; null: the surface's own points), box
+// ([x0, y0, x1, y1])}, and for a drawing `ink`, its file's URL. A
+// highlight and a drawing on a PDF page by their position, a text box and
+// a picture by `placedBox`, on a PDF page or on the page of paper they are
+// under; a drawing on a page of paper by its file alone, `box` null (its
+// strokes are in it); null for one that cannot be told so.
+export function placedFrame(pageId, props, parent = "") {
+  if (!isObject(props)) return null;
+  const ink = typeof props.ink_url === "string" && props.ink_url ? { ink: props.ink_url } : null;
   const pos = props.pdf_position;
   const r = pos?.boundingRect;
   if (r && pos.pageNumber && pos.width && pos.height) {
-    return { surface: surfaceKey(row.page_id || "", pos.pageNumber), frame: [pos.width, pos.height], box: [r.x1, r.y1, r.x2, r.y2] };
+    return { surface: surfaceKey(pageId, pos.pageNumber), frame: [pos.width, pos.height], box: [r.x1, r.y1, r.x2, r.y2], ...ink };
   }
-  const placed = props.text_box || props.picture;
-  if (!placed || ![placed.x, placed.y, placed.w, placed.h].every(Number.isFinite)) return null;
-  const surface = props.pdf_page ? surfaceKey(row.page_id || "", props.pdf_page) : String(row.revert.parent || "");
-  return surface ? { surface, frame: null, box: [placed.x, placed.y, placed.x + placed.w, placed.y + placed.h] } : null;
+  const surface = props.pdf_page ? surfaceKey(pageId, props.pdf_page) : String(parent || "");
+  if (!surface) return null;
+  if (typeof props.ink_url === "string") return ink ? { surface, frame: null, box: null, ...ink } : null;
+  const box = placedBox(props);
+  return box ? { surface, frame: null, box } : null;
+}
+// The properties a step left a placed block with, as its record keeps
+// them: a new block's, a change of its properties' `after`.
+const leftProps = (row) => (row?.kind === "props" ? row.revert?.after : row?.revert?.props);
+// Where a placed block made or changed (a change of type "object") sits on
+// its surface, from its revert record (`placedFrame`): a new block's
+// properties and parent, a change of its properties' after, where that
+// names its place (a highlight moved, a drawing redrawn on a PDF page).
+// One whose record does not say (a text box moved: its frame names no
+// surface; a recolour), and a drawing on a page of paper, are drawn from
+// their blocks (markup/ReviewLayer.jsx): null.
+export function objectFrame(row) {
+  const r = row?.revert;
+  if (!isObject(r)) return null;
+  const at = row.kind === "props" ? placedFrame(row.page_id || "", r.after) : placedFrame(row.page_id || "", r.props, r.parent);
+  return at?.box ? at : null;
+}
+// Where a placed block deleted sat (a change of type "delete" whose block
+// was a drawing, a text box, a picture or a highlight), from the record of
+// its subtree: `placedFrame` of its own row, under its parent; null for a
+// note, or a page of paper (whose surface went with it).
+function goneFrame(change) {
+  const step = [...change.steps].reverse().find((s) => changeKind(s) === "delete" && s.block_id === change.blockId);
+  const top = blockRows(step?.revert?.blocks)[0];
+  const props = top ? recordProps(top) : null;
+  return props && isPlaced(props) && !isObject(props.sheet) ? placedFrame(change.pageId, props, top[1]) : null;
 }
 
 // Where a deleted note's row goes among its parent's notes now (`list`, in
@@ -366,7 +516,7 @@ export function changeLanding(change) {
   const c = change?.steps ? change : { ...(noteChanges({ ...change, reverted: false })[0]
     || { pageId: change?.page_id || "", blockId: change?.block_id || "" }), steps: [change] };
   if (c.type === "delete") return { pageId: c.pageId, blockId: c.parentId || c.pageId, struck: c.blockId, pdfPage: 0 };
-  const props = c.type === "object" ? c.steps[0]?.revert?.props : null;
+  const props = c.type === "object" ? leftProps(c.steps[0]) : null;
   const placed = props && !props.pdf_position && (props.text_box || props.picture);
   return { pageId: c.pageId, blockId: c.blockId, struck: "", pdfPage: placed ? Number(props.pdf_page) || 0 : 0 };
 }
@@ -377,6 +527,11 @@ export const noteReview = {
     return () => listeners.delete(listener);
   },
   getSnapshot: () => snapshot,
+  // What the surface `key` (a `surfaceKey`) draws by the changes' records
+  // (useSurfaceChanges).
+  onSurface: (key) => drawIndex().bySurface.get(key) || EMPTY,
+  // The changes of the page's highlights (useHighlightChanges).
+  highlightsOn: (pageId) => drawIndex().highlights.get(pageId) || EMPTY,
   // How the store reaches the server: `fn(path, init)` (app/App.jsx; tests).
   setRequest(fn) { request = fn; },
   // The clock a failed read waits by: {now} (tests); none, the system's again.
@@ -406,45 +561,86 @@ export const noteReview = {
       });
     };
   },
-  // The page's suggestions, read again (GET /api/ai/changes?page_id: the
-  // account's open changes on it, oldest first). Those that went since were
-  // decided elsewhere: their states are read again too.
-  async load(pageId) {
-    if (!pageId) return;
-    const seq = ++loadSeq;
-    let answer;
-    try {
-      answer = await request(`/ai/changes?page_id=${encodeURIComponent(pageId)}`);
-    } catch {
-      return; // a viewer, the server away: nothing to draw
+  // The page's suggestions, read again (GET /api/ai/changes?page_id: its
+  // open changes, anyone's, oldest first), one read at a time: asked while
+  // one is out, one more follows its answer. Those that went since were
+  // decided elsewhere: their states are read again too. Resolves once the
+  // page's reads asked so far are in.
+  load(pageId) {
+    if (!pageId) return Promise.resolve();
+    const out = loads.get(pageId);
+    if (out) {
+      out.again = true;
+      return out.done;
     }
-    if (seq <= (applied.get(pageId) || 0)) return;
-    applied.set(pageId, seq);
-    const rows = (answer?.changes || []).filter((r) => r?.id && (r.state || OPEN) === OPEN)
-      .map((r) => ({ ...r, change_id: r.id, state: OPEN }));
-    const before = snapshot.pages.get(pageId) || [];
-    const ids = new Set(rows.map((r) => r.change_id));
-    const pages = new Map(snapshot.pages);
-    if (rows.length) pages.set(pageId, rows); else pages.delete(pageId);
-    const states = new Map(snapshot.states);
-    for (const r of rows) states.set(r.change_id, OPEN);
-    for (const r of before) if (!ids.has(r.change_id)) states.delete(r.change_id);
-    set(rebuilt({ ...snapshot, pages, states }));
+    const read = { merges: [], again: false, done: null };
+    loads.set(pageId, read);
+    read.done = (async () => {
+      let answer = null;
+      try {
+        answer = await request(`/ai/changes?page_id=${encodeURIComponent(pageId)}`);
+      } catch {
+        // a viewer, the server away: nothing to draw
+      }
+      if (loads.get(pageId) !== read) return; // dropped meanwhile
+      loads.delete(pageId);
+      if (answer) {
+        const rows = read.merges.reduce((held, changes) => mergedRows(held, changes, pageId), heldRows(answer.changes));
+        const before = snapshot.pages.get(pageId) || [];
+        const ids = new Set(rows.map((r) => r.change_id));
+        const pages = new Map(snapshot.pages);
+        if (rows.length) pages.set(pageId, rows); else pages.delete(pageId);
+        const states = new Map(snapshot.states);
+        for (const r of rows) states.set(r.change_id, OPEN);
+        for (const r of before) if (!ids.has(r.change_id)) states.delete(r.change_id);
+        set(rebuilt({ ...snapshot, pages, states }));
+      }
+      if (read.again) await noteReview.load(pageId);
+    })();
+    return read.done;
   },
   // A page left the screen: its suggestions are read again when it comes
   // back (a read on its way is left).
   drop(pageId) {
-    applied.set(pageId, loadSeq);
+    loads.delete(pageId);
     if (!snapshot.pages.has(pageId)) return;
     const pages = new Map(snapshot.pages);
     pages.delete(pageId);
     set(rebuilt({ ...snapshot, pages }));
   },
+  // A batch of edits on the page was answered or fanned out
+  // (collaboration/collabSession.js onChanges, before its text lands):
+  // `changes` the journal's rows it made or changed
+  // (gamma/change_tracking.py: {rows, dropped, closed}), each drawn at once
+  // on a page on screen, in its place by when it was made; those it
+  // dropped go, and those it closed go as decided ({id: "kept" |
+  // "undone"}). A read of the page on its way lays them over its answer.
+  merge(pageId, changes) {
+    if (!pageId || !isObject(changes)) return;
+    const gone = goneIn(changes);
+    const fresh = heldRows(changes.rows);
+    if (!gone.length && !fresh.length) return;
+    for (const read of loads.values()) read.merges.push(changes);
+    const states = new Map(snapshot.states);
+    for (const r of fresh) states.set(r.change_id, OPEN);
+    for (const id of Array.isArray(changes.dropped) ? changes.dropped : EMPTY) states.delete(id);
+    for (const [id, state] of Object.entries(isObject(changes.closed) ? changes.closed : {})) states.set(id, state === UNDONE ? UNDONE : KEPT);
+    const pages = new Map(snapshot.pages);
+    for (const page of new Set([...snapshot.pages.keys(), ...fresh.map((r) => r.page_id || pageId)])) {
+      if (!watching.has(page) && !snapshot.pages.has(page)) continue; // off screen: read when it comes
+      const rows = mergedRows(snapshot.pages.get(page) || EMPTY, changes, page);
+      if (rows.length) pages.set(page, rows); else pages.delete(page);
+    }
+    const off = new Set(gone);
+    const shown = snapshot.shown?.ids.some((id) => off.has(id)) ? null : snapshot.shown;
+    set(rebuilt({ ...snapshot, pages, states, shown }));
+  },
   // An action of a reply streaming in this tab landed (ChatDock): its state
   // is the journal's (`change_state`: "open" for a suggestion, else kept),
   // and a suggestion on a page on screen is drawn at once, before the
-  // server's word comes. One on a page off screen has its state alone: the
-  // page reads its suggestions when it comes.
+  // server's word comes, named by the stamp the action carries (Gamma AI's
+  // when it carries none). One on a page off screen has its state alone:
+  // the page reads its suggestions when it comes.
   landed(action) {
     const id = action?.change_id;
     if (!id) return;
@@ -457,7 +653,8 @@ export const noteReview = {
       return;
     }
     const pages = new Map(snapshot.pages);
-    pages.set(page, [...rows, { ...action, id, change_id: id, state, at: new Date().toISOString(), agent: { name: "" } }]);
+    pages.set(page, [...rows, { ...action, id, change_id: id, state, at: new Date().toISOString(), source: "chat",
+      agent: action.agent?.name ? action.agent : {} }]);
     set(rebuilt({ ...snapshot, pages, states }));
   },
   // A reply's row was pressed: show the change it names where it landed,
@@ -601,8 +798,9 @@ export const noteReview = {
 // The server keeps only those that wait, and one sent that it did not keep
 // would be read again as if its state were unknown.
 const waitingIds = (change) => change.steps.filter((s) => s.state === OPEN).map((s) => s.change_id);
-// A page's suggestions (the change shown from a reply's row is none).
-const pageChanges = (pageId) => [...snapshot.changes.values()].filter((c) => c.pageId === pageId && c.state === OPEN);
+// A page's suggestions (the change shown from a reply's row is none), each
+// once: a block whose buttons another carries (`topId`) is that one's.
+const pageChanges = (pageId) => [...snapshot.changes.values()].filter((c) => c.pageId === pageId && c.state === OPEN && !c.topId);
 // Why a block's Accept or Reject stopped, as its buttons show it: the
 // error's words, nothing to force; held for the block, and returned.
 const failure = (err) => ({ text: err?.message || String(err), force: "", diff: null });
@@ -621,38 +819,73 @@ export function useWatchPage(pageId, enabled = true) {
 // nothing here.
 const useSelect = (fn) => useSyncExternalStore(noteReview.subscribe, fn);
 // The change a block draws ({blockId, pageId, type, before, after, steps,
-// ids, state, agent, stamp, at}, and `shown` for the one shown from a
-// reply's row), and the refusal its Reject or Accept met.
+// ids, state, authors, at}, and `shown` for the one shown from a reply's
+// row), and the refusal its Reject or Accept met.
 export const useNoteChange = (blockId) => useSelect(() => snapshot.changes.get(blockId) || null);
 export const useRefusal = (blockId) => useSelect(() => snapshot.refusals.get(blockId) || null);
+// The changes of the blocks `ids` (null for one with none), in their
+// order, for a surface that draws those blocks (markup/ReviewLayer.jsx,
+// ink/InkLayer.jsx): the same array while each entry is the same.
+export function useChangesOf(ids) {
+  const last = useRef(EMPTY);
+  return useSelect(() => {
+    const next = ids.map((id) => snapshot.changes.get(id) || null);
+    const was = last.current;
+    if (was.length === next.length && was.every((c, i) => c === next[i])) return was;
+    last.current = next;
+    return next;
+  });
+}
 // The account's mode (true: Reviewing).
 export const useReviewing = () => useSelect(() => snapshot.reviewing);
+// Where a placed block made or changed sits by its record (`objectFrame`):
+// its latest step that tells, a block made in a paste (a page of paper's
+// drawing) by its own row of it.
+function recordFrame(change) {
+  for (const step of [...change.steps].reverse()) {
+    const pasted = blockRows(step.revert?.blocks).find((b) => b[0] === change.blockId);
+    const at = pasted ? placedFrame(change.pageId, recordProps(pasted), pasted[1]) : objectFrame(step);
+    if (at?.box) return at;
+  }
+  return null;
+}
 // The changes by where they draw, built once per change of `changes`: the
-// deleted notes by their parent, in their sibling keys' order, and the
-// placed blocks on each surface with where they sit.
-let drawCache = { changes: null, byParent: new Map(), bySurface: new Map() };
+// deleted notes by their parent, in their sibling keys' order; on each
+// surface the placed blocks made or changed, and those deleted, with where
+// their records say they sit; and by page its highlights made or changed,
+// which the PDF draws where they are now.
+let drawCache = { changes: null, byParent: new Map(), bySurface: new Map(), highlights: new Map() };
 function drawIndex() {
   if (drawCache.changes === snapshot.changes) return drawCache;
-  const byParent = new Map(), bySurface = new Map();
+  const byParent = new Map(), bySurface = new Map(), highlights = new Map();
+  const onSurface = (change, at) => {
+    if (at) bySurface.set(at.surface, [...(bySurface.get(at.surface) || []), { change, ...at }]);
+  };
   for (const change of snapshot.changes.values()) {
     if (change.type === "delete") {
       byParent.set(change.parentId, [...(byParent.get(change.parentId) || []), change]);
+      onSurface(change, goneFrame(change));
     } else if (change.type === "object") {
-      const at = objectFrame(change.steps[0]);
-      if (at) bySurface.set(at.surface, [...(bySurface.get(at.surface) || []), { change, ...at }]);
+      onSurface(change, recordFrame(change));
+      if (change.steps.some((s) => s.tool === "highlight")) highlights.set(change.pageId, [...(highlights.get(change.pageId) || []), change]);
     }
   }
   for (const list of byParent.values()) list.sort((a, b) => (a.position > b.position ? 1 : a.position < b.position ? -1 : 0));
-  drawCache = { changes: snapshot.changes, byParent, bySurface };
+  drawCache = { changes: snapshot.changes, byParent, bySurface, highlights };
   return drawCache;
 }
 // The deleted notes drawn under each parent (struck through at their
 // places): a map of parent id → its list.
 export const useDeletedByParent = () => useSelect(() => drawIndex().byParent);
-// The placed blocks agents made on a surface that are drawn there (the
-// suggestions, and the change shown from a reply's row): [{change, frame,
-// box}].
-export const useSurfaceChanges = (key) => useSelect(() => drawIndex().bySurface.get(key) || EMPTY);
+// The changes a surface draws by their records (the suggestions, and the
+// change shown from a reply's row): [{change, frame, box, ink?}], a placed
+// block made or changed where its record puts it, one deleted where it sat
+// (`box` null for a drawing on a page of paper, `ink` its file). A block
+// the surface holds now is framed from itself instead (useChangesOf).
+export const useSurfaceChanges = (key) => useSelect(() => noteReview.onSurface(key));
+// The changes of a page's highlights (made, recoloured, a passage moved),
+// for a PDF page to frame each where it draws it now.
+export const useHighlightChanges = (pageId) => useSelect(() => noteReview.highlightsOn(pageId));
 // The block ids of a page's suggestions and how many there are (an object
 // stable until they change), for the header's Editing / Reviewing menu.
 let pageCache = new Map();

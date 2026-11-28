@@ -357,17 +357,17 @@ export const filesWindow = {
     title: T("Your folders and synced folders in one tree; {key:app.quickOpen} finds a file by name too.") }],
 };
 
-// The first suggestion drawn where it landed, made while the account
-// reviews the AI's edits (docs/dev/ai.md "Reviewing an agent's changes"):
-// its ✓ and ✗ decide it. The approvals hint has the asking kind.
+// The first suggestion drawn where it landed with its buttons, a person's
+// edit or an AI's made in Reviewing (docs/dev/ai.md "Reviewing
+// changes"): its ✓ and ✗ decide it. The approvals hint has the asking kind.
 export const noteReview = {
   id: "note-review",
-  version: 3,
+  version: 4,
   hint: true,
   requires: { editable: true },
   trigger: { event: "note.aiChange" },
   steps: [{ id: "note-review", anchor: "notes.review", placement: "bottom",
-    title: T("In Reviewing mode the AI's edits are suggestions: **✓** accepts one, **✗** rejects it.") }],
+    title: T("In Reviewing mode edits are suggestions, yours, a collaborator's or the AI's: **✓** accepts one, **✗** rejects it.") }],
 };
 
 // A picture put on a PDF page or a sheet (docs/dev/pictures.md "Adding a

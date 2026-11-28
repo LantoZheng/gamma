@@ -244,6 +244,16 @@ annotations inside its exported PDFs) send the strip preference above.
 Markdown, Notability & GoodNotes, Notion, Obsidian, Logseq and Gamma open the
 file picker directly, with their preparation notes under the selected card.
 `resolveImport` in `transfers/transferFormats.js` decides both.
+On a read-only page (a viewer's, a page set to Reading) the dialog offers
+no import of the open PDF's annotations (`hasPdf` false), so its source
+starts at Zotero, and `runImport` refuses one asked for before the lock
+("This page is set to Reading, so nothing was imported into it."). An
+upload that lands on a library page set to Reading imports none of its
+embedded annotations. The server refuses the same: the PDF annotations
+import and Logseq's answer 423 `page_reading` for a page the account set
+to Reading, and a Zotero library import skips an item that would merge
+into one, with the reason "You set this page to Reading." and goes on
+with the others ([ai.md](ai.md#reading-a-page)).
 A source with a `folderLabel` (Zotero, Obsidian) picks its folder first
 where the browser can (`folderZip.js` `canPickFolder`: not Safari on an
 iPhone or iPad, not the Android app), the `.zip` a link beside it, and a

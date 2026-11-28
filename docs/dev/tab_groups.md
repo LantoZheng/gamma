@@ -243,7 +243,11 @@ notes. Unlike the live page, a closed PDF is not mounted here.
   around `BlockTree` in its `preview`: the editable tree's look (the
   handle column, the delete button in the flow, task boxes, sheets with
   their buttons) with nothing that edits; for an account that may not
-  edit, the read-only tree its live notes are too. Every handler a row may call is
+  edit, or a page the account set to Reading (`PagePane`'s `canWrite` is
+  `shared.canWrite && !useReading(pageId)`, its tree's `reading` known to
+  the store, [ai.md](ai.md#reading-a-page)), the read-only tree its live
+  notes are too. The view watches the page's suggestions and draws none of
+  them. Every handler a row may call is
   a function that does nothing or makes the page live; the tree's view is
   the pane's own (folds toggle there, and go with a press, below). It
   lands where the page was left (`notesPlace`, App's `notesPlaceRef`,
