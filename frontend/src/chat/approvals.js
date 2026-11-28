@@ -29,7 +29,7 @@ export function toolAnswers({ tool = "", permission = "", kind = "" } = {}) {
     { decision: "chat", label: t("Allow in this chat"),
       title: t("Don't ask again for “{permission}” in this conversation", { permission }) },
     { decision: "always", label: t("Always allow"),
-      title: t("Set “{permission}” to Allow for all chats of this kind ({kind}). You can change it in Settings → AI → Tool usage.", { permission, kind }) },
+      title: t("Set “{permission}” to Allow for all chats of this kind ({kind}). You can change it in Settings → AI → Tools & permissions.", { permission, kind }) },
   ];
 }
 

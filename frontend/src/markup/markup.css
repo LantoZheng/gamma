@@ -99,6 +99,7 @@
 .textBoxText :is(ul, ol) { padding-left: 1.5em; }
 .textBoxText ul { list-style-type: disc; }
 .textBoxText li:has(> .mdTaskCheckbox) { list-style: none; }
+/* ui-allow inherit-size: a checkbox input, which the control reset does not zoom */
 .textBoxText .mdTaskCheckbox { font-size: inherit; width: 0.9em; height: 0.9em; margin: 0 0.3em 0 -1.2em; vertical-align: -0.1em; }
 .textBoxText blockquote { font-style: italic; }
 .textBoxText :is(code, pre) { font-family: "Courier New", Courier, "Liberation Mono", monospace; font-size: 1em; } /* ds-allow: the PDF export's Courier (text_boxes.md) */
@@ -145,6 +146,7 @@
 .textBox:not(.auto) .mdImg:not([width]) { width: 100%; height: auto; }
 /* The block editor in the box's own type, not the notes'. */
 .textBoxEditor.blockEditorCm { min-height: 0; }
+/* ui-allow inherit-size: CodeMirror's scroller, not a control */
 .textBoxEditor.blockEditorCm .cm-scroller { font-size: inherit; line-height: inherit; }
 .textBoxEditor.blockEditorCm .cm-content { color: inherit; caret-color: currentColor; }
 .textBoxEditor.blockEditorCm .cm-line.cmHeadLine { line-height: inherit; }

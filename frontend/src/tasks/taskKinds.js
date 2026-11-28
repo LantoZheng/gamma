@@ -91,7 +91,7 @@ export const TASK_KINDS = {
       ? ["workspace-copy", { ws: params.ws, ...(params.new ? { name: params.to_name } : { to: params.to }) }] : null),
   },
   // Several copies in backup destinations, each restored as a new
-  // workspace (Settings → Backups › Cloud copies' Restore all…, admins).
+  // workspace (Settings → Backups › Saved snapshots' Restore all…, admins).
   "copies-restore": {
     icon: "import", open: "settings:backups",
     title: ({ params }) => tn("Restore {n} workspace from the cloud", "Restore {n} workspaces from the cloud", params.count || 0),

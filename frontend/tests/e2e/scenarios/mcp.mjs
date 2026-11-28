@@ -350,9 +350,11 @@ export async function mcpScenarios(env) {
       await tab.getByRole("menuitem", { name: "Settings…", exact: true }).click();
       await tab.getByRole("navigation", { name: "Settings categories" }).getByRole("button", { name: "Integrations", exact: true }).click();
       await tab.locator('.settingsPane [data-setting="Reviewed agent"]').getByRole("button", { name: "Changes", exact: true }).click();
-      const changeRows = tab.locator('.settingsPane [data-setting="Added a note in “Reviewed paper”"]');
+      const changeRows = tab.getByRole("option", { name: /Added a note in “Reviewed paper”/ });
       await until(async () => (await changeRows.count()) === 2, { what: "both notes among its changes" });
-      await changeRows.first().getByRole("button", { name: "Open", exact: true }).click();
+      // the newest (the note asked about) is selected: Open in its detail
+      assertEq(await changeRows.first().getAttribute("aria-selected"), "true", "the newest change is selected");
+      await tab.getByRole("region", { name: "Selected change", exact: true }).getByRole("button", { name: "Open", exact: true }).click();
       await tab.getByRole("dialog", { name: "Settings", exact: true }).waitFor({ state: "detached" });
       await kept.locator(".mdDiffView.mdDiffNew").waitFor();
       await kept.getByRole("button", { name: "Hide the change", exact: true }).click();

@@ -1,0 +1,114 @@
+/* Toolbars › Text highlighters (settings/TextHighlighters.jsx), in the
+   card the bar configurators draw (barConfigurator.css .barCfg, one
+   grammar for the three): the tiles On the strip unframed at its top, its
+   Hidden highlighters as the dashed tray (a bar's .barTray, headed with
+   the eye: a menu, not the strip), each tile a highlighter's look, name and key
+   with its ⋯; the selected tile ringed, its editor under a hairline, in
+   a bar card's rows (.barCardRow); a zone a drag would land in ringed
+   too, one that refuses it dimmed and saying why. On the grid as a bar's
+   card is: the zones' words on S1 (the tray's on its own, 12 block and 16
+   inline from its edge), the tiles 8 apart and their line 8 under them
+   (a bar's .barCfgStage), then the tray and the editor a text block's pad
+   apart, the editor an inspector form
+   whose head is a media row's (the look's 32 px tile on S1, the name on
+   S2m). */
+.hlStripOff { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-4); margin: 0; line-height: var(--lh-caption); }
+.hlStripOff > span { flex: 1 1 14rem; min-width: 0; }
+.hlZone { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; border-radius: var(--radius-md); transition: box-shadow var(--dur-fast); }
+/* unframed, with room for the ring a drag over it draws */
+.hlZone[data-zone="shown"] { margin: calc(-1 * var(--space-3)); padding: var(--space-3); }
+/* the tray: dashed, as a bar configurator's (barConfigurator.css .barTray) */
+.hlZone[data-zone="hidden"] { padding: calc(var(--layout-block-pad) - 1px) calc(var(--layout-inset) - 1px); border: 1px dashed var(--border-hover); }
+.hlZone.dropping { box-shadow: inset 0 0 0 1px var(--accent); }
+.hlZone.refused { box-shadow: inset 0 0 0 1px var(--border-hover); }
+.hlZone.refused .hlTiles { opacity: 0.6; }
+.hlZoneHead { display: flex; align-items: center; gap: var(--space-2) var(--space-3); font-size: var(--fs-xs); line-height: var(--lh-caption); font-weight: 600; color: var(--text-hint); } /* the sub-group caption's voice */
+/* its glyph follows the interface size with the words, as a bar tray's does */
+.hlZoneHead > svg { flex: none; width: var(--glyph-sm); height: var(--glyph-sm); margin-inline-end: calc(-1 * var(--space-1)); }
+.hlZoneCount { font-weight: 400; color: var(--text-hint); font-variant-numeric: tabular-nums; }
+.hlZoneCount.why { color: var(--warn-text); }
+.hlTiles { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); min-height: calc(36px * var(--ui-scale, 1)); }
+.hlZoneEmpty { font-size: var(--fs-xs); line-height: var(--lh-caption); color: var(--text-hint); }
+.hlTile {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  transition: opacity var(--dur-fast), box-shadow var(--dur-fast), background var(--dur-fast);
+}
+.hlTile.selected { border-color: var(--accent); background: var(--bg-selected); box-shadow: 0 0 0 1px var(--accent); }
+.hlTile.off .hlTileGlyph, .hlTile.off .hlTileName { opacity: 0.6; }
+.hlTile.lifted { opacity: 0.35; }
+.hlTile > .rowMenuBtn { margin-inline-end: var(--space-1); }
+.hlTileFace {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-block: var(--space-3);
+  padding-inline: var(--space-4) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.hlTileGlyph { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; }
+.hlTileGlyph .inkToolInk { inset-inline: 15%; bottom: 0; height: 3px; } /* the glyph's own ink line, a share of it */
+.hlTileName { min-width: 0; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A tile's key: a badge's words, raised to the secondary ink on the
+   selected tile's fill. */
+.hlKey {
+  min-width: 18px;
+  height: 18px;
+  padding-inline: var(--space-2);
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  color: var(--text-hint);
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.hlTile.selected .hlKey { color: var(--text-secondary); }
+.dragGhost.hlGhost {
+  transform: translate(-6px, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-5);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+/* The editor: the card goes on under a hairline, as a bar's card does —
+   the selected highlighter's look in the card head's tile, its name (and
+   key) beside it, Style, Color and Position as a bar card's rows, and the
+   menu's actions on its last line, 8 apart, Remove at the end. */
+.hlEditor {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-4);
+  min-width: 0;
+  padding-top: var(--layout-block-pad);
+  border-top: 1px solid var(--border-subtle);
+}
+.hlEditorHead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--layout-gutter); min-width: 0; }
+.hlEditorHead .hlName { flex: 1 1 10em; min-width: 6em; max-width: var(--layout-field); font-weight: 500; }
+.hlEditorWhere { flex: none; margin-inline-start: auto; font-size: var(--fs-2xs); line-height: var(--lh-caption); font-weight: 500; color: var(--text-hint); }
+.hlEditor .paletteEditor { margin: 0; }
+.hlEditorActions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.hlEditorActions .hlEditorRemove { margin-inline-start: auto; }

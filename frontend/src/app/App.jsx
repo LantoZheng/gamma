@@ -32,7 +32,7 @@ import { HighlighterMenu, HighlighterRows, HighlighterStrip } from "../pdf/Highl
 import { useTextHighlighter } from "../pdf/useTextHighlighter.js";
 import { clampZoom } from "../shared/model/zoom.js";
 import { fmtDate, getLocale, resolveLocale, t, T, tn } from "../shared/i18n/i18n.js";
-import { REOPEN_SETTINGS_KEY, resolveSettingsPane } from "../settings/settingsNavigation.js";
+import { REOPEN_SETTINGS_KEY, resolveSettingsPane, settingsItem } from "../settings/settingsNavigation.js";
 import { useTasks } from "../tasks/useTasks";
 import { useAppJobs } from "../tasks/useAppJobs";
 import { TaskBadge, TasksButton, TasksPanel } from "../tasks/TasksTray";
@@ -75,6 +75,8 @@ import { CardLabels, KindToggle, ListFindBox, ListSearchElsewhere, PageCard, Sel
 import { createChatSession } from "../chat/chatSession";
 import { useAiModels } from "../ai/useAiModels.js";
 import { connectionsInUse, modelName, probeModel, removalNotice } from "../ai/aiModels.js";
+import { useModelInfo } from "../ai/modelInfo.js";
+import { sentEffort } from "../chat/modelPrefs.js";
 import { addPictures, isPdfPicture, pictureUrl, regionBox, regionPicture, round4 } from "../chat/chatPictures.js";
 import { MAX_CHAT_PASSAGES, MAX_INK_SELECTIONS, MAX_INK_SELECTION_BYTES } from "../chat/passageBudget.js";
 // Agent tools whose applied action changes the open page's block tree
@@ -194,7 +196,7 @@ import { applyTheme } from "./theme.js";
 import { useNotices } from "./useNotices";
 import { useReminders } from "./useReminders";
 import { ReminderAlerts } from "./ReminderAlerts";
-import { dotTone, noticeAction, noticeText } from "./notices";
+import { dotTone, noticeAction, noticeTarget, noticeText } from "./notices";
 import { useBlockHistory } from "../editor/blockHistory.js";
 import { useMarks } from "../markup/MarkupLayers";
 import { MarkupToolbar } from "../markup/MarkupToolbar";
@@ -2377,7 +2379,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // question below, on a channel of its own) stays over a spinner, and a
   // newer final message shows over it for its second, then goes.
   const [status, setStatusRaw] = useState(t("Ready."));
-  // System log (Settings → Diagnostics): status messages, PDF load activity,
+  // This browser's log (Settings → Help & diagnostics): status messages, PDF load activity,
   // and uncaught errors from this session. In-memory only.
   const [sysLog, setSysLog] = useState([]); // [{t, msg, tone}], capped
   const logSys = useCallback((msg, tone = "") => {
@@ -2396,7 +2398,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
       window.removeEventListener("gamma-api-log", onApi);
     };
   }, [logSys]);
-  // Debug log level (Settings → Diagnostics): when on, position-tracking and
+  // Debug log level (Settings → Help & diagnostics): when on, position-tracking and
   // sync events go to the system log (and the console), so a lost reading
   // position can be traced from any device — the log pane has a Copy button.
   const [debugLog, setDebugLog] = usePersistedFlag("gamma-debug-log", false);
@@ -2453,7 +2455,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     const rank = (e) => (e.error ? 3 : e.final || e.question ? 2 : 1);
     return Object.values(pillChannels).sort((a, b) => rank(b) - rank(a) || b.seq - a.seq)[0] || null;
   }, [pillChannels]);
-  // Status messages: logged (Settings → Diagnostics), mirrored into the
+  // Status messages: logged (Settings → Help & diagnostics), mirrored into the
   // optional debug status bar, and posted to the pill. Messages ending in
   // "…"/"..." are in-progress; anything else is final. An `action`
   // ({label, run}) puts its button on the pill, which stays to be pressed.
@@ -3461,7 +3463,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     translateLang, setTranslateLang,
     translateEffort, setTranslateEffort, translateParallel, setTranslateParallel,
     translateSpeed, setTranslateSpeed, translateKeep, setTranslateKeep,
-    searchDetailsHome, setSearchDetailsHome, searchDetailsPaper, setSearchDetailsPaper,
+    searchDetailsPaper, setSearchDetailsPaper,
     enterNewBlock, setEnterNewBlock, backlinksVisible, setBacklinksVisible,
     keybindings, setKeybindings,
     statusBarVisible, setStatusBarVisible, suggestTours, setSuggestTours, tourProgress, setTourProgress,
@@ -3494,7 +3496,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   const chatModel = modelFor("chat");
   const [agentPromptDraft, setAgentPromptDraft] = useState("");
   const [promptDraft, setPromptDraft] = useState("");
-  // AI providers (Settings → AI providers): a user-managed list of API keys,
+  // AI connections (Settings → AI → Models › Connections): a user-managed list of API keys,
   // OpenAI-platform style. Keys are stored server-side per user; the server
   // only ever returns a masked hint, so key fields here start empty and an
   // empty key on edit means "keep the stored one".
@@ -3508,19 +3510,27 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // Login connection check (POST /ai/health, Settings → AI → Models): each
   // checked connection's answer by its id. The first failure renders the
   // chat panel's warning strip (the chat error card's headline for the
-  // failure's kind) until fixed or dismissed (`dismissed`), and each its
-  // connection's red dot in Settings.
+  // failure's kind) until fixed or dismissed (`dismissed`), and the status
+  // on its connection's card in Settings → AI → Models (a shared one's
+  // under Shared with everyone for an admin). A passing Test clears it.
   const [aiHealth, setAiHealth] = useState({});
+  const clearAiHealth = (id) => setAiHealth(({ [id]: _passed, ...rest }) => rest);
   const aiHealthStrip = Object.values(aiHealth).find((r) => !r.ok && !r.dismissed) || null;
   // The connect dialog (settings/SettingsAi.jsx useProviderEditor, the path
-  // Settings → Server's shared entries take too). A saved change refreshes
+  // Settings → AI → Models › Shared with everyone takes too). A saved change refreshes
   // the model switchers and, while the chat shows the login check's warning
   // strip, re-runs the check (the edit may have fixed or removed its
-  // credential); a connection the dialog made is tested at once.
+  // credential), and reads each subscription's plan again (the edit may
+  // have signed it in again: the card's plan line is its only reading
+  // until Usage's Refresh); a connection the dialog made is tested at once.
   const aiEditor = useProviderEditor({
     info: aiKeysInfo, setInfo: setAiKeysInfo,
     base: `${API}/ai/providers`, signIn: `${API}/ai/oauth`,
-    onSaved: () => { refreshAiModels(); if (Object.values(aiHealth).some((r) => !r.ok)) checkAiHealth(); },
+    onSaved: (list) => {
+      refreshAiModels();
+      if (Object.values(aiHealth).some((r) => !r.ok)) checkAiHealth();
+      (list?.providers || []).filter((provider) => provider.quota && !provider.shared).forEach((provider) => queryAiProviderUsage(provider));
+    },
     onConnected: (entry, form) => finishNewConnection(entry, !!form.fromChat),
   });
 
@@ -3536,7 +3546,11 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   });
   // Settings on one pane, closing the popover that led there (the account
   // menu, a notice, the sync pill, the Share popover's cloud row, the chat).
+  // Opened without naming one (the account menu's Settings… with no notice,
+  // Ctrl+,): the `home` entry point, Account & sync, where a phone shows the
+  // category index first (settingsNavigation.js).
   const openSettingsPane = (pane) => { setOpenPopover(null); setSettingsOpen(pane); };
+  const openSettingsHome = () => { setOpenPopover(null); setSettingsOpen((cur) => cur || "home"); };
   // The first settings sync with Gamma Cloud found two different copies:
   // Settings → Account & sync asks which to keep, opened once per page load.
   const askedCloudChoice = useRef(false);
@@ -3561,7 +3575,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // the dot on the account button and on the Settings panes that resolve it;
   // "Settings…" lands on the strongest one.
   const notices = useNotices(!!authUser?.user && !authUser.is_guest && !shareMode);
-  // "Report a problem" (account menu, Settings → Diagnostics): support/ReportProblem.jsx.
+  // "Report a problem" (account menu, Settings → Help & diagnostics): support/ReportProblem.jsx.
   const [reportOpen, setReportOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   // The import review dialog: {source, file, strip, folder} for a file just
@@ -3634,7 +3648,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
       // Opened by the chat on a service or an entry (openAiKeysEditor).
       openAiForm(pendingAiFormRef.current, info);
       pendingAiFormRef.current = null;
-      // The server's shared entries may have changed (Settings → Server).
+      // The server's shared entries may have changed (Settings → AI → Models › Shared with everyone).
       refreshAiModels();
       // Usage is account status, not an edit action: fetch it as soon as the
       // pane opens, for the connections that can say what is left of their
@@ -3665,13 +3679,19 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     }
     setAiKeyTests((t) => ({ ...t, [p.id]: result }));
     // A passing test clears this connection's login-check result.
-    if (result.ok) setAiHealth(({ [p.id]: _passed, ...rest }) => rest);
+    if (result.ok) clearAiHealth(p.id);
     if (result.tools) {
       refreshAiModels();
-      // Not loadAiKeys, which would clear the other rows' results.
-      if (aiKeysInfo) apiJson(`${API}/ai/settings`).then(setAiKeysInfo).catch(() => {});
+      if (aiKeysInfo) reloadAiKeys();
     }
     return result;
+  }
+  // The masked list read again in place — not loadAiKeys, which would clear
+  // the rows' Test and plan results: after a tool check, and after a change
+  // under Models › Shared with everyone, whose entries an admin's list holds
+  // too (the first one ends the pane's first run).
+  function reloadAiKeys() {
+    apiJson(`${API}/ai/settings`).then(setAiKeysInfo).catch(() => {});
   }
   async function queryAiProviderUsage(p) {
     setAiKeyUsage((u) => ({ ...u, [p.id]: { busy: true } }));
@@ -3684,9 +3704,9 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     setAiKeyUsage((u) => ({ ...u, [p.id]: result }));
   }
   // Connection check of the connections the tasks use (Settings → AI →
-  // Models › "Check at login", aiModels.js connectionsInUse), one
+  // Models › Connections › "Check connections when Gamma opens", aiModels.js connectionsInUse), one
   // /ai/health each: a broken credential surfaces as the chat panel's
-  // warning strip and the connection's red dot at login instead of as a
+  // warning strip and the status on its card at login instead of as a
   // failed chat later. The default "ping" mode spends no tokens; network
   // failures reaching our own server stay silent — every other request
   // would be failing too.
@@ -3725,19 +3745,24 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // chat's setup card) also opens the connect dialog set to that service;
   // `entry` (a chat error card's "Update key" / "Edit connection", the login
   // check's Fix…) opens that entry's form. A shared entry is the admin's to
-  // edit (Settings → Server), so it gets the pane alone. The form opens at
-  // once when the pane has the key list, else when loadAiKeys lands.
+  // edit (Models › Shared with everyone), so it gets the pane alone: an
+  // admin lands on that section, where its card shows the failure and its
+  // fix, a member on the pane, where it is a read-only card. The form opens
+  // at once when the pane has the key list, else when loadAiKeys lands.
   const pendingAiFormRef = useRef(null); // {service} | {entry} | null
   function openAiKeysEditor({ service = "", entry = "" } = {}) {
     const target = service ? { service } : entry ? { entry } : null;
     if (isAiPane(settingsOpen) && aiKeysInfo) openAiForm(target, aiKeysInfo);
     else pendingAiFormRef.current = target;
-    openSettingsPane("ai");
+    const shared = !!entry && !!authUser?.is_admin && (aiInfo?.models || []).some((m) => m.provider === entry && m.shared);
+    openSettingsPane(shared ? "shared-ai" : "ai");
   }
   function openAiForm(target, info) {
     if (target?.service) aiEditor.startAdd(target.service, { list: info, fromChat: true });
     const own = target?.entry && info.providers?.find((p) => p.id === target.entry && !p.shared);
-    if (own) aiEditor.startEdit(own);
+    // A failure's fix (the chat's error card, the login check's strip): the
+    // form opens on the key or the sign-in it is about.
+    if (own) aiEditor.startEdit(own, { open: "credential" });
   }
 
   // A connection the dialog just made: test it right away, and when the
@@ -3769,7 +3794,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     });
   }
 
-  // User management moved into Settings → Users (settings/SettingsDialog.jsx UsersSettings,
+  // User management moved into Settings → Users (settings/SettingsUsers.jsx UsersSettings,
   // admins only) — App just opens that pane and lends it the shared pieces
   // (confirm dialog, status pill, session re-key after a self-rename).
   // PDF passages the next chat question focuses on, as {text, page, box}
@@ -4420,7 +4445,8 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // Ctrl+select APPENDS another passage, plain select replaces the set, and
   // a plain click in the PDF clears it. Clicking into the chat keeps it.
   // Optionally the clearing click drops the PDF snapshots pending in the
-  // chat too (Settings → AI chat). Pasted images are never touched.
+  // chat too (Settings → AI → Chat › Sending's Clear area pictures on
+  // click). Pasted images are never touched.
   function clearPdfSelections() {
     setPdfSelections([]);
     if (chatImgAutoClearRef.current && pdfImagesRef.current.size) {
@@ -7309,7 +7335,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // with sheets {place} (notebook/sheetPlace.js), whichever view shows them.
   const tabScrollRef = useRef({});
   // A PDF's exact place is measured in the layout its pages ran in (`flow`,
-  // Settings → Reading › PDFs › Page direction): once they run the other
+  // Settings → Reading & editing › Viewing PDFs › Page direction): once they run the other
   // way it is no place, and the page falls back to its last-read page (the
   // open one's viewer keeps its page itself). Its notebook {place} is any.
   const inThisFlow = (entry) => !!entry && (entry.top == null || (entry.flow || "down") === pdfFlow);
@@ -8439,8 +8465,8 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // pane's word for the View menu and the phone tab ("PDF" before a PDF has
   // its address).
   const ownPane = !!docView.viewer && !docView.spec?.host;
-  // A PDF whose pages run across (Settings → Reading › PDFs › Page
-  // direction) fits a whole page into the viewer, not its width.
+  // A PDF whose pages run across (Settings → Reading & editing › Viewing
+  // PDFs › Page direction) fits a whole page into the viewer, not its width.
   const fitsPage = pdfFlow === "across" && docView.viewer === "pdf" && !docView.notebook;
   const paneWord = docView.spec ? t(docView.spec.word) : "PDF";
 
@@ -8597,7 +8623,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   const shellBar = useShellBar();
   // The eraser tool lifted (never the pen's eraser end or barrel, whose
   // lift is the switch): a held E (noteInkEraseHold) learns a pass was made; with
-  // "Eraser returns to the last tool" on, back to the tool armed before it,
+  // the eraser's Back to last tool on, back to the tool armed before it,
   // the options row closed — except while a held squeeze is open, whose
   // end goes back instead (noteSqueezeUse; the pass marks it used). A squeeze
   // that toggles the eraser (pencilActions.js) still toggles it: with the
@@ -8918,11 +8944,21 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     [translateNoChatModel, pdfTransFile, translateRecall, recallRead]); // eslint-disable-line react-hooks/exhaustive-deps
   const paperKey = (translateNoChatModel && openKey(recalledKey, translateKey, { noChatModel: true })) || translateKey;
   const paperModel = modelOfKey(paperKey);
+  // The effort each request sends: the account's pick as the model it goes
+  // to takes it (chat/modelPrefs.js sentEffort: the nearest of its levels),
+  // the level Settings › Language & translation shows. A model's info is
+  // read only once a level is picked: Automatic sends none, and the server
+  // asks for the model's lowest.
+  const effortModel = (id) => (translateEffort && id && !String(id).startsWith("engine:") ? id : "");
+  const paperModelInfo = useModelInfo(effortModel(paperModel));
+  const sendModelInfo = useModelInfo(effortModel(translateSendModel));
+  const paperEffort = sentEffort(translateEffort, paperModelInfo, aiInfo);
+  const sendEffort = sentEffort(translateEffort, sendModelInfo, aiInfo);
   const [translateChunk, translateBrief, translateLookup, translateSelection] = useMemo(() => {
-    const settings = { lang: translateLang, model: paperModel, effort: translateEffort, speed: translateSpeed, keep: translateKeep };
-    const own = paperModel === translateSendModel ? null : chunkRequest({ ...settings, model: translateSendModel });
+    const settings = { lang: translateLang, model: paperModel, effort: paperEffort, speed: translateSpeed, keep: translateKeep };
+    const own = paperModel === translateSendModel ? null : chunkRequest({ ...settings, model: translateSendModel, effort: sendEffort });
     return [chunkRequest(settings), briefRequest(settings), lookupRequest(settings), own];
-  }, [translateLang, paperModel, translateSendModel, translateEffort, translateSpeed, translateKeep]);
+  }, [translateLang, paperModel, translateSendModel, paperEffort, sendEffort, translateSpeed, translateKeep]);
   // The translation the viewer shows over the page's PDF, which the page's
   // annotated PDF writes in place of the original text
   // (pdf/translateExport.js): only for the page's own stored file, the one
@@ -9622,7 +9658,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
       if (files.hidden) guideEvents.emit("window.shown", { id: "files" });
       files.toggle();
     },
-    openSettings: (pane) => { setOpenPopover(null); setSettingsOpen((cur) => pane || cur || "account"); },
+    openSettings: (pane) => { if (pane) openSettingsPane(pane); else openSettingsHome(); },
     exportAs,
     downloadPdf: () => exportRawPdf(),
     importDialog: () => { setOpenPopover(null); setImportOpen(true); },
@@ -9872,7 +9908,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
         || (shareTarget?.kind === "folder" && homeMode && shareTarget.id === folderFilter)) ? shareSettings.audience : "",
       onPage: !!focusedBlockId,
       editable: !readOnly,
-      // which Enter starts a new note (Settings → Keyboard): the Shift+Enter
+      // which Enter starts a new note (Settings → Reading & editing › Notes): the Shift+Enter
       // hint is for an account whose Enter breaks the line
       enterNewBlock: !!enterNewBlock,
       // the open paper's details are unverified (the ⓘ button's red "!"),
@@ -9915,7 +9951,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   });
   useEffect(() => { if (openPopover) guideEvents.emit("popover.opened", { name: openPopover }); }, [openPopover]);
   useEffect(() => { if (quickOpen) guideEvents.emit("palette.opened"); }, [quickOpen]);
-  useEffect(() => { if (settingsOpen) guideEvents.emit("settings.opened", { pane: settingsOpen }); }, [settingsOpen]);
+  useEffect(() => { if (settingsOpen) guideEvents.emit("settings.opened", { pane: resolveSettingsPane(settingsOpen) }); }, [settingsOpen]);
   useEffect(() => { if (inkUi.options === true) guideEvents.emit("ink.options"); }, [inkUi.options]);
   // Someone ELSE: another account or a link visitor, not this account's own
   // second tab or the desktop app beside the browser.
@@ -11757,7 +11793,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
                                 <i className="setDot" />{!pdfTextInfo || pdfTextInfo.checking ? "checking" : pdfTextInfo.error ? t("text ?") : !pdfTextInfo.found ? t("no file") : pdfTextInfo.ok ? "text" : t("no text")}
                               </span>
                               <span className={`metaCell ${!pdfTextInfo || pdfTextInfo.checking || pdfTextInfo.error || pdfTextInfo.indexed === undefined ? "muted" : pdfTextInfo.indexed ? "ok" : "muted"}`}
-                                title={t("Whether library-wide search can find text in this paper. Papers index automatically in the background; Settings → Library maintenance → Rebuild forces a full re-index.")}>
+                                title={t("Whether library-wide search can find text in this paper. Papers index automatically in the background; Settings → Maintenance → ⋯ → Rebuild the whole index forces a full re-index.")}>
                                 <i className="setDot" />{!pdfTextInfo || pdfTextInfo.checking ? "…" : pdfTextInfo.error || pdfTextInfo.indexed === undefined ? t("index ?")
                                   : pdfTextInfo.indexed ? "indexed" : pdfTextInfo.index_stale ? t("stale index") : t("not indexed")}
                               </span>
@@ -13420,7 +13456,10 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
         open={openPopover === "search"}
         onOpenChange={(v) => setOpenPopover(v ? "search" : null)}
         button={hasButton("search")}
-        detailsDefault={focusedBlockId ? searchDetailsPaper : searchDetailsHome}
+        // Home always opens the full panel (the compact bar steps an open
+        // PDF's matches); on a page the panel's own toggle is remembered.
+        detailsDefault={focusedBlockId ? searchDetailsPaper : true}
+        onDetailsChange={focusedBlockId ? setSearchDetailsPaper : undefined}
         focusedBlockId={focusedBlockId}
         homeBlocks={homeBlocks}
         tree={libTree}
@@ -13490,7 +13529,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
         onToggle={() => setOpenPopover(openPopover === "mirror" ? null : "mirror")}
         jumpTo={(pageId, blockId) => jumpToRef.current?.(pageId, blockId)}
         onOpenSettings={() => openSettingsPane(workspace.mirror_of || workspace.mirror_detached || syncKind === "zotero" ? "workspaces" : "account")}
-        onOpenAccount={() => openSettingsPane("account")}
+        onOpenAccount={() => openSettingsPane("zotero")}
         onLinkMoved={(path) => {
           // detached or reattached here: the session row says so (zotero_of,
           // mirror_of, …), and the page's PDF card follows; the pill that
@@ -13593,7 +13632,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
                     <span className="accountNoticeText" id={`account-notice-${notice.id}`}>{noticeText(notice)}</span>
                     <button type="button" role="menuitem" className="accountNoticeAction"
                       aria-describedby={`account-notice-${notice.id}`}
-                      onClick={() => openSettingsPane(notice.pane)}>
+                      onClick={() => openSettingsPane(noticeTarget(notice))}>
                       {noticeAction(notice)} →
                     </button>
                   </span>
@@ -13632,7 +13671,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
             >{t("Workspaces…")}</MenuItem>
           ) : null}
           <MenuDivider />
-          <MenuItem icon={SettingsIcon} onClick={() => openSettingsPane(notices.firstPane || "account")}
+          <MenuItem icon={SettingsIcon} onClick={() => (notices.firstPane ? openSettingsPane(notices.firstPane) : openSettingsHome())}
             trailing={notices.tone ? <span className={`noticeDot inline ${dotTone(notices.tone)}`} aria-hidden="true" /> : null}>
             {t("Settings…")}
           </MenuItem>
@@ -14077,12 +14116,14 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // being selected by a finger.
   // On the top bar (and a pane's strip) the press may be on an item's
   // button, whose place the menu then offers to change (barItemAt; a held
-  // finger's press names the bar, so the item is the one at its point).
+  // finger's press names the bar, so the item is the one at its point); on
+  // the viewer's strip on a tool's (stripItemAt). Customize… then opens
+  // Settings at that item's chip.
   const customizePress = (pane, space = () => true) => {
     const { "data-press": _, ...press } = menuPress((e) => {
       e.preventDefault();
-      const at = pane === "topbar" ? document.elementFromPoint(e.clientX, e.clientY) || e.target : null;
-      setBarMenu({ pane, x: e.clientX, y: e.clientY, item: at ? barItemAt(at) : null });
+      const at = document.elementFromPoint(e.clientX, e.clientY) || e.target;
+      setBarMenu({ pane, x: e.clientX, y: e.clientY, item: pane === "topbar" ? barItemAt(at) : stripItemAt(at) });
     });
     const mine = (e) => !e.defaultPrevented && e.currentTarget.contains(e.target) && space(e.target);
     return {
@@ -14098,6 +14139,13 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     if (standIn) return standIn.dataset.barItem;
     const anchor = el.closest("[data-popover]");
     return (anchor && TOPBAR_ITEMS.find((x) => x.popover === anchor.dataset.popover)?.id) || null;
+  };
+  // The strip tool a press is on, by its anchor: Zoom's group, the pen's
+  // button, the others' `viewer.<id>`.
+  const stripItemAt = (el) => {
+    const guide = el.closest("[data-guide]")?.dataset.guide || "";
+    const id = guide === "pdf.inkButton" ? "ink" : guide.startsWith("viewer.") ? guide.slice(7) : "";
+    return VIEWER_TOOLS.item(id) ? id : null;
   };
   const topbarSpace = (el) => !!barItemAt(el) || !el.closest("button, a, input, [role='tab'], [data-popover]");
   // The strip's ⋯ opens its menu on the press, so the strip leaves that
@@ -14392,7 +14440,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
         // while pages are side by side; on the top bar or a pane's strip,
         // the split itself; then Customize….
         <ContextMenu x={barMenu.x} y={barMenu.y} onClose={() => setBarMenu(null)}>
-          {TOPBAR.item(barMenu.item)?.places ? (
+          {barMenu.pane === "topbar" && TOPBAR.item(barMenu.item)?.places ? (
             <>
               {BAR_PLACES.map((where) => {
                 const on = topbarLayout.places[barMenu.item] === where;
@@ -14419,7 +14467,8 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
               <MenuDivider />
             </>
           ) : null}
-          <MenuItem icon={SettingsIcon} onClick={() => { setBarMenu(null); openSettingsPane(barMenu.pane); }}>
+          <MenuItem icon={SettingsIcon}
+            onClick={() => { setBarMenu(null); openSettingsPane(barMenu.item ? settingsItem(barMenu.pane, barMenu.item) : barMenu.pane); }}>
             {barMenu.pane === "topbar" ? t("Customize top bar…") : t("Customize viewer tools…")}
           </MenuItem>
         </ContextMenu>
@@ -15095,10 +15144,6 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
           setInkDrawHold,
           inkScribbleErase,
           setInkScribbleErase: setScribbleErase,
-          inkEraserReturn,
-          setInkEraserReturn,
-          inkEraserFilter,
-          setInkEraserFilter,
           inkTools,
           setInkTools,
           confirm: setConfirmBox,
@@ -15141,16 +15186,18 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
           setViewerTools,
           pageExportButton,
           setPageExportButton,
+          enterNewBlock, // Reading & editing › Notes › Enter makes
+          setEnterNewBlock,
           backlinksVisible,
           setBacklinksVisible,
           inboxSystemNotifications,
           setInboxSystemNotifications,
           hasInbox: !!authUser?.user && !authUser.is_guest, // a guest has none
-          isAdmin: !!authUser?.is_admin,
+          statusBarVisible,
+          setStatusBarVisible,
           setStatus,
-          refreshQuota, // keep the storage meters in sync without a re-login
         }}
-        keyboard={{ keybindings, setKeybindings, enterNewBlock, setEnterNewBlock }}
+        keyboard={{ keybindings, setKeybindings, enterNewBlock /* the Built-in keys' Enter rows follow it */ }}
         library={{
           // the batch metadata lookup (a background job) uses the same
           // prompt and context prefs as the per-paper fetch in the
@@ -15163,19 +15210,17 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
           tasks,
           wakeTasks: tasks.wake,
           setStatus,
-          // status-table row click: jump to the paper (closing the dialog)
+          confirm: setConfirmBox, // Look up every paper again… says how many first
+          workspace, // the one Maintenance acts on, which its head names
+          // status-table title click: jump to the paper (closing the dialog)
           openPaper: (id) => { setSettingsOpen(null); openPage(id); },
         }}
         ai={{
           ...aiEditor,
           models: aiModels, // the models for each task
           aiHealth, // the login check's answer per connection
-          chatEffort,
-          setChatEffort,
-          chatSpeed,
-          setChatSpeed,
-          chatFollowUpMode,
-          setChatFollowUpMode,
+          clearAiHealth, // a shared connection's Test passed (Models › Shared with everyone)
+          reloadAiKeys, // a shared connection changed: the account's list holds it too
           deleteAiProvider,
           aiKeyTests,
           testAiProvider,
@@ -15215,6 +15260,11 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
           },
         }}
         context={{
+          // Chat › Sending and What a message reads, Tools & permissions.
+          // The chat's reasoning effort and Fast are the composer's model
+          // chip's alone (ChatDock above).
+          chatFollowUpMode,
+          setChatFollowUpMode,
           chatImgAutoClear,
           setChatImgAutoClear,
           chatPictures,
@@ -15239,14 +15289,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
           setFetchInBackground,
           delegateReads,
           setDelegateReads,
-          reset: () => {
-            setChatContextChars(60000);
-            setMetaContextChars(6000);
-            setMultiContextChars(120000);
-            setStatus(t("AI context limits reset."));
-          },
         }}
-        search={{ searchDetailsHome, setSearchDetailsHome, searchDetailsPaper, setSearchDetailsPaper, indexing, setStatus }}
         workspace={authUser?.user && !authUser.is_guest ? {
           workspace,
           me: authUser.user,
@@ -15271,23 +15314,19 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
           confirm: setConfirmBox,
         } : null}
         server={authUser?.is_admin ? {
-          me: authUser.user,
-          workspaces,
-          switchWorkspace,
-          refreshSession: checkSession,
+          // Server (the plan's sync reads the quota again) and Network proxy
           refreshQuota,
           tasks,
           setStatus,
           confirm: setConfirmBox,
-          closeSettings: () => setSettingsOpen(null),
         } : null}
         users={authUser?.user ? {
-          // Everyone gets this pane; only admins see the other accounts, the
-          // account editor and each account's personal workspaces.
+          // Account & sync for everyone (a guest's says when it goes), Users
+          // for admins: the accounts, their editor and personal workspaces.
           isAdmin: !!authUser?.is_admin,
           me: authUser.user,
           isGuest: !!authUser?.is_guest,
-          quotaInfo,
+          guestExpiresAt: authUser?.guest_expires_at || "",
           workspaces,
           switchWorkspace,
           refreshSession: checkSession,
@@ -15298,7 +15337,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
           onSelfRenamed: checkSession, // self-rename re-keys the whole app
           refreshQuota,
         } : null}
-        diagnostics={{ statusBarVisible, setStatusBarVisible, sysLog, setStatus, debugLog, setDebugLog,
+        diagnostics={{ sysLog, setStatus, debugLog, setDebugLog,
           openReport: () => { setSettingsOpen(null); setReportOpen(true); } }}
       /></LazyBoundary> : null}
       <ReportContentHost setStatus={setStatus} />

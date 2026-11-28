@@ -307,7 +307,9 @@ export async function localAgentScenarios(env) {
     // Settings → AI → Local agents (SettingsAgents.jsx) on the server that
     // runs this computer's agents (GET /api/local-agents says `here`): the
     // rail offers it first in the AI group, in a plain browser too, whose
-    // rows say to change them in Gamma on this computer.
+    // one notice says what it can change (turn off an agent of its own, take
+    // a person off it) and that the rest changes in Gamma on this computer;
+    // what may run is said as a tag, not a disabled control.
     await step("local-agents: Settings offers Local agents first in the AI group on this computer's server, and a browser lists Codex on, to change in Gamma on this computer", async () => {
       const ctx = await user.context(browser);
       const page = await openPage(ctx, `${server.base}/?settings=appearance`);
@@ -321,7 +323,10 @@ export async function localAgentScenarios(env) {
         await pane.click();
         await dialog.locator('.setSection[data-setting^="This computer"]').waitFor();
         assertEq(await dialog.getByRole("checkbox", { name: "Codex", exact: true }).isChecked(), true, "Codex is on");
-        await dialog.getByText(/^Change these in Gamma on /).first().waitFor();
+        await dialog.getByText(/Change the rest in Gamma on /).first().waitFor();
+        const runs = dialog.locator('.settingsPane .setRow[data-setting="What Codex may run"]');
+        assertEq((await runs.locator(".uiTag").innerText()).trim(), "Sandbox only", "what it may run, said as it stands");
+        assertEq(await runs.getByRole("button").count(), 0, "no control this window cannot use");
         assertNoProblems(page);
       } finally { await ctx.close(); }
     });

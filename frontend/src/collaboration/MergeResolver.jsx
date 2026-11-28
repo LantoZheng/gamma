@@ -4,8 +4,8 @@
 // synced vault, whose sides are this file and Gamma. One card —
 // ConflictCard — serves every surface: the chip on a block row or on the
 // page's record (its popover walks the page's conflicts one by one), the
-// sync pill's list and Settings (Workspaces → Clones and Zotero links,
-// Account & sync → Publishing).
+// sync pill's list and Settings (a synced workspace's Conflicts in
+// Workspaces, Account & sync → Publishing).
 // A block both sides edited shows what each side changed as a word diff
 // against the text before either edit (removed words struck through, added
 // words in the side's colour), and under them the text that is in the block
@@ -289,7 +289,7 @@ function Decision({ conflict }) {
 }
 
 // A link's open conflicts and their resolution, for the lists (the sync
-// pill's review view, Settings → Workspaces → Clones and Zotero links):
+// pill's review view, a synced workspace's Conflicts in Settings → Workspaces):
 // `[items, busy, resolve, keepAll]` — `items` null while loading;
 // `resolve(conflict, choice)` posts the choice, drops the row and raises
 // `gamma:mirror` so the page's chips and the pill follow; `keepAll()` marks

@@ -1840,7 +1840,7 @@ export async function noteScenarios({ server, browser, alice, step, until, sleep
     }
   });
 
-  // Ctrl+F on a page opens the compact find bar (Settings → Search). With no
+  // Ctrl+F on a page opens the compact find bar (until its toggle is left expanded). With no
   // PDF to step through it still counts what the details would list, and
   // says when the notes search stopped early.
   await step("notes: the compact find bar on a notes page counts the results and says when the search stopped early", async () => {

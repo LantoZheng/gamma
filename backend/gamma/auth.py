@@ -801,7 +801,7 @@ def actor_names(actors) -> dict[str, str]:
 def link_ratelimit(request: Request, what: str, max_hits: int, window_seconds: int) -> None:
     """Per-IP fixed-window limit that applies to link visitors only — an
     account is accountable, a link is not. Crossing it is one warning in
-    the server log per window (Settings → Server → Dashboard)."""
+    the server log per window (Settings → Server › Log)."""
     if is_link_visitor(request):
         from . import ratelimit
         ip = ratelimit.client_ip(request)

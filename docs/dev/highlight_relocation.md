@@ -65,7 +65,7 @@ In the web app:
 - `app/App.jsx`: Accept, Use closest match, Discard and a step's undo, the
   notes following the card, move mode, the Document menu's rows, the
   replacement's message.
-- `app/prefDefs.js`, `settings/SettingsDialog.jsx`: the thresholds.
+- `app/prefDefs.js`, `settings/SettingsReading.jsx`: the thresholds.
 - `tasks/taskKinds.js`, `tasks/useAppJobs.js`: the task row and the summary
   when a run ends.
 
@@ -762,15 +762,17 @@ Two numbers, set by hand and not calibrated, decide what the rough search
 may apply. `ROUGH_APPLY` (0.8) is the confidence from which the best place
 is applied. `ROUGH_MIN_CHARS` (12) is the folded length of a needle or
 piece under which only an exact copy counts. They are the defaults. An
-account sets its own in Settings → Reading & editing › Replacing a PDF
-([settings.md](settings.md) "The Settings dialog"):
+account sets its own in Settings → Reading & editing › Opening & replacing PDFs
+([settings.md](settings.md) "The Settings dialog"), where *Highlight
+matching* offers them as three words, Strictly (100% and 20 characters),
+Balanced (80% and 12, the defaults) and Loosely (65% and 6), or Custom,
+which unfolds the two numbers (`settings/highlightMatching.js`):
 
 - **Apply a rough match from** (`relocateMinMatch`): 50 to 100% in steps of
   5, default 80, a `Stepper` with Reset. At 100% only an exact copy moves a
   highlight.
-- **Passages shorter than this must match exactly** (`relocateExactChars`):
-  0 to 60 characters, default 12, a `UnitInput` committed on blur. At 0
-  every passage may match roughly.
+- **Match exactly below** (`relocateExactChars`): 0 to 60 characters,
+  default 12, a `Stepper` with Reset. At 0 every passage may match roughly.
 
 Both are account preferences in `PREFS`, kept in the profile and synced.
 Their codecs, `stepClamped(50, 100, 5)` and `intClamped(0, 60)`, read a

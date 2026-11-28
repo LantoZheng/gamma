@@ -88,11 +88,18 @@
   .pageActionBtn,
   .uiBtn,
   .chatMsgActionBtn,
-  .loadMoreBtn,
-  .settingsNavBtn
+  .loadMoreBtn
 ):hover:not(:disabled) {
   background: var(--bg-hover);
   color: var(--text-primary);
+}
+/* The Settings rail, where only a pointer hovers: a phone's category
+   index would keep the row last tapped filled, as if it were chosen. */
+@media (hover: hover) {
+  .settingsNavBtn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
 }
 
 /* Keyboard focus (docs/dev/ui-design.md): one ring on every interactive
@@ -155,7 +162,7 @@
     scroll-behavior: auto !important;
   }
   :is(.guideSpinner, .pillSpin, .transferSpin, .mirrorPill.busy svg, .mirrorSpin svg,
-    .mirrorState.busy > svg, .mirrorAvatar.busy svg, #splash .spin) {
+    .mirrorState.busy > svg, .syncRow[data-tone="busy"] > .setIcon svg, #splash .spin) {
     animation-duration: 2400ms !important;
     animation-iteration-count: infinite !important;
   }
@@ -164,9 +171,15 @@
 /* Section and panel labels (docs/dev/ui-design.md): sentence case at a
    readable size in --text-secondary, like the Settings rail. The text keeps
    its own case, so only real acronyms are uppercase. Each class's own rule
-   holds its layout (dock titles also a size step up). */
-:is(.dockGrip, .homeListLabel, .pinnedLabel, .carouselLabel, .popoverLabel, .popoverSection,
-  .searchSection, .ctxMenuLabel, .slashMenuTitle, .refPopupHead, .keyGroupLabel, .quickOpenSection, .inkOptCaption) {
+   holds its layout (dock titles also a size step up). Defaults (:where, no
+   weight in the cascade): a component's own rule on the label wins
+   wherever it stands. A colour or weight set on the label's parent does
+   not reach it; style the label itself. A Settings section's label (an
+   h3; the search results' pane names are sections too) and the rail's
+   group captions are ones too. */
+:where(.dockGrip, .homeListLabel, .pinnedLabel, .carouselLabel, .popoverLabel, .popoverSection,
+  .searchSection, .ctxMenuLabel, .slashMenuTitle, .refPopupHead, .keyGroupLabel, .quickOpenSection, .inkOptCaption, .tlHead,
+  .setSectionLabel, .settingsNavGroup) {
   font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0;
@@ -344,29 +357,6 @@ html[data-shell] .app { padding-bottom: env(safe-area-inset-bottom); }
   font-size: var(--fs-md);
   min-height: 38px;
 }
-
-/* Settings → Diagnostics: session system log — scrolls in place, text is
-   selectable for copying into bug reports. Fixed height (not max-height):
-   the boxes are flex children of the scrolling settingsPane column, and a
-   shrinkable box gets squished to a sliver when the other log is long. */
-.sysLogBox {
-  margin-top: 4px;
-  height: 200px;
-  flex-shrink: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 6px 10px;
-  font-size: var(--fs-xs);
-  user-select: text;
-  -webkit-user-select: text;
-  cursor: text;
-}
-.sysLogRow { display: flex; gap: 10px; padding: 2px 0; }
-.sysLogTime { color: var(--text-tertiary); flex: none; font-variant-numeric: tabular-nums; }
-.sysLogMsg { color: var(--text-muted); word-break: break-word; white-space: pre-wrap; } /* pre-wrap: server tracebacks are multi-line */
-.sysLogEmpty { color: var(--text-tertiary); padding: 4px 0; }
 
 @media (max-width: 680px) {
 
@@ -3099,14 +3089,10 @@ mark.merge-del { background: color-mix(in srgb, var(--danger) 16%, transparent);
 /* Lists of cards (the pill's conflicts view, Settings' conflicts). */
 .mirrorCards { display: flex; flex-direction: column; gap: 10px; }
 .mirrorCards .mergeCard { padding: 8px; border-radius: var(--radius-lg); border: 1px solid var(--border-subtle); }
-/* A clone row's avatar in Settings carries its state. */
-.mirrorAvatar.ok { color: var(--ok); }
-.mirrorAvatar.warn { color: var(--warn); }
-.mirrorAvatar.busy svg { animation: mirrorSpin 1.2s linear infinite; }
-.uiTag.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
-.uiTag.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.uiTag.warn { color: var(--warn-text); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.uiTag.ok { color: var(--ok-text); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
 .uiTag.failed { color: var(--danger); border-color: currentColor; }
-.uiTag.pending { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.uiTag.pending { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .mirrorPopLog { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; }
 /* out-specifies the topbar's popoverItem rule, which centres its content */
 .mirrorPopover .mirrorPopLog .popoverItem.mirrorPopItem { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 1px; width: 100%; }
@@ -3165,8 +3151,8 @@ mark.merge-del { background: color-mix(in srgb, var(--danger) 16%, transparent);
 .publishState .mirrorStateLine .iconBtn { margin-left: auto; }
 .uiBtn .mirrorSpin { display: inline-flex; }
 .settingsPaneHint.shareSummary { display: flex; align-items: flex-start; gap: 6px; padding: 0 8px 2px; }
-.settingsPaneHint.shareWarn { color: var(--warn); }
-.shareWarn svg { flex-shrink: 0; margin-top: 2px; }
+.settingsPaneHint.shareWarn { color: var(--warn-text); }
+.shareWarn svg { flex-shrink: 0; margin-top: 2px; color: var(--warn); } /* the glyph keeps the tone, the words its text colour */
 .sharePopover .aiProvActions { display: inline-flex; align-items: center; gap: 6px; }
 /* The invite box on top of who has access: the picker (its matches open
    under the box) beside the Invite button. */
@@ -3309,7 +3295,7 @@ mark.merge-del { background: color-mix(in srgb, var(--danger) 16%, transparent);
 }
 .settingRow:hover { background: var(--bg-hover); }
 .settingLabel { font-size: var(--fs-sm); color: var(--text-primary); }
-.settingDesc { font-size: var(--fs-2xs); color: var(--text-muted); line-height: 1.35; }
+.settingDesc { font-size: var(--fs-2xs); color: var(--text-hint); line-height: 1.35; } /* 4.5:1 on a card: tokens.css --text-hint */
 
 /* A settingRow that isn't itself a control (a label + <select>), and one whose
    switch the current choice can't honour — shown disabled, not hidden, so the
@@ -4688,7 +4674,7 @@ html.appFocusFullscreen, html.appFocusFullscreen body { overflow: hidden; oversc
    muted hint class that is declared later (.settingsPaneHint, .aiProvDesc,
    .aiKeyCheck), so the pair outranks it. */
 .aiKeysError, :is(.settingsPaneHint, .aiProvDesc, .aiKeyCheck).aiKeysError { color: var(--danger); }
-.aiTestOk, :is(.settingsPaneHint, .aiProvDesc, .aiKeyCheck).aiTestOk { color: var(--ok); }
+.aiTestOk, :is(.settingsPaneHint, .aiProvDesc, .aiKeyCheck).aiTestOk { color: var(--ok-text); }
 /* --- Interface size (Settings → Appearance) ----------------------------
    Text uses --ui-font-scale; controls zoom their box, text and icon together.
    Reset the text multiplier inside controls to scale exactly once. Include
@@ -4703,6 +4689,7 @@ html.appFocusFullscreen, html.appFocusFullscreen body { overflow: hidden; oversc
 }
 :where(button, summary, [role="button"], .uiBtn, .ctlBtn, .uiClose, .switch) :where(button, summary, [role="button"], .uiBtn, .ctlBtn, .uiClose, .switch) {
   zoom: 1;
+  /* ui-allow inherit-size: a control inside a control, unzoomed here, takes its parent's size once */
   font-size: inherit;
 }
 
@@ -4757,6 +4744,7 @@ html.appFocusFullscreen, html.appFocusFullscreen body { overflow: hidden; oversc
   font-family: inherit;
   line-height: var(--lh-ui);
   white-space: nowrap;
+  text-decoration: none; /* a link drawn as a button (Help's privacy policy, the standby page's update) */
   box-shadow: var(--shadow-1);
   transition: background var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast), box-shadow var(--dur-fast);
 }
@@ -4766,7 +4754,9 @@ html.appFocusFullscreen, html.appFocusFullscreen body { overflow: hidden; oversc
 .uiBtn.iconSq { width: var(--ctl-btn); height: var(--ctl-btn); padding: 0; flex-shrink: 0; }
 .uiBtn.sm.iconSq { width: var(--ctl-btn-sm); height: var(--ctl-btn-sm); }
 /* Dropdown trigger (Codex-style select): a uiBtn whose content is the
-   current choice plus a chevron. `.block` stretches it into a form field. */
+   current choice plus a chevron. `.block` stretches it into a form field:
+   the choice's icon and words from its start, as a field reads, the
+   chevron at its end (the label takes the room between them). */
 .uiSelectBtn { gap: 7px; }
 .uiSelectBtn .uiSelectLabel {
   max-width: 220px;
@@ -4776,7 +4766,7 @@ html.appFocusFullscreen, html.appFocusFullscreen body { overflow: hidden; oversc
 }
 .uiSelectBtn .uiSelectChev { color: var(--text-dim); flex-shrink: 0; }
 .uiSelectBtn.block { width: 100%; justify-content: space-between; }
-.uiSelectBtn.block .uiSelectLabel { max-width: none; }
+.uiSelectBtn.block .uiSelectLabel { flex: 1 1 auto; min-width: 0; max-width: none; text-align: start; }
 /* Selected state for a button that is a choice rather than an action —
    segmented groups (Settings) light the active option this way. */
 .uiBtn.on {
@@ -4865,20 +4855,25 @@ html.appFocusFullscreen, html.appFocusFullscreen body { overflow: hidden; oversc
 .aiProvPwForm { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
 .aiProvPwForm .aiKeyInput { margin-bottom: 0; width: auto; flex: 1; }
 .ctxMenu.uiSelectMenu { max-height: min(360px, calc(100dvh - 16px)); max-width: calc(100vw - 16px); overflow-y: auto; overscroll-behavior: contain; }
-/* small badge chips (admin / guest / you) */
+/* small badge chips (admin / guest / you): one line, never wrapped inside
+   the pill (a narrow row wraps around the tag instead). The tag role
+   (docs/dev/ui-design.md "Type"): 11/16 medium in the hint colour, which
+   holds 4.5:1 on its fill; a toned tag in its tone's text colour. */
 .uiTag {
   display: inline-block;
-  margin-left: 6px;
+  margin-inline-start: var(--space-3);
   padding: 1px 7px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-full);
   background: var(--bg-block);
-  color: var(--text-muted);
+  color: var(--text-hint);
   font-size: var(--fs-2xs);
+  line-height: var(--lh-caption);
   font-weight: 500;
+  white-space: nowrap;
   vertical-align: 1px;
 }
-.uiTag.admin { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.uiTag.admin { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 /* A tag whose state changes in place (StateTag): its spinner beside the words while work is under way. */
 .uiTag.stateTag { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .uiTag.stateTag .transferSpin.inline, .uiTag.stateTag > svg { flex: none; }
@@ -4889,7 +4884,7 @@ html.appFocusFullscreen, html.appFocusFullscreen body { overflow: hidden; oversc
 .stateDetail { font-size: var(--fs-xs); line-height: var(--lh-ui); color: var(--text-muted); overflow-wrap: anywhere; }
 .stateDetail.failed { color: var(--danger); }
 /* An agent that cannot run (not signed in, not found): amber, as a warning, wherever it is said. */
-.agentProblem { color: var(--warn); }
+.agentProblem { color: var(--warn-text); }
 /* Text for screen readers only: the sentence behind an icon, a table header without a visible word. */
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* The share view's "as <name>" tag (an editing visitor without an account) and
@@ -5015,24 +5010,31 @@ a.shareBrand:hover { background: var(--bg-hover); }
 /* Sub-dialogs opened from inside the settings modal (edit key, edit account,
    add user): above the settings overlay, still below the confirm box. */
 .reportOverlay.subDialog { z-index: var(--z-subdialog); }
+/* A dialog on the layout grid (docs/dev/ui-design.md "Dialogs"): 24
+   around its content (16 on a phone), 12 between its title, its blocks
+   and its buttons; its title a dialog title's 15/20, a hint line the hint
+   role (12/16, --text-hint). A SubDialog, a confirm box and a plain modal
+   are the one geometry. */
 .reportModal {
   border-radius: var(--radius-lg);
-  padding: 16px;
+  padding: var(--layout-section-gap);
   width: min(440px, calc(100vw - 32px));
   max-height: 80vh;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--layout-gutter);
 }
+@media (max-width: 36rem) { .reportModal { padding: var(--layout-inset); } }
 .reportModalTitle {
-  font-size: var(--fs-md);
+  font-size: var(--fs-body);
+  line-height: var(--lh-label);
   font-weight: 600;
   color: var(--text-primary);
 }
 .reportModalHint {
-  font-size: var(--fs-2xs);
-  color: var(--text-muted);
-  line-height: 1.45;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-caption);
+  color: var(--text-hint);
 }
 .reportPageList {
   overflow-y: auto;
@@ -5552,7 +5554,6 @@ a.shareBrand:hover { background: var(--bg-hover); }
    a line under each action, and the server's own words (steps, technical
    details) in the small sizes. Layout only. */
 .loginCard.standbyCard { max-width: 460px; }
-.standbyCard a.uiBtn { text-decoration: none; } /* the update button is a link */
 .standbyCard .setRow { padding-left: 0; padding-right: 0; }
 .standbyHint {
   margin: 0 0 20px;
@@ -6854,6 +6855,7 @@ a.shareBrand:hover { background: var(--bg-hover); }
 }
 .pdfTransMath.bare { z-index: auto; width: auto; height: auto; margin-block: 0; vertical-align: baseline; background: none; }
 .pdfTransMath.bare > canvas { display: none; }
+/* ui-allow inherit-size: a span of a translated passage, not a control */
 .pdfTransMath.bare > .pdfTransMathText { position: static; color: inherit; font-size: inherit; }
 /* Translation still arriving (pdf/TransOverlay.jsx TransPending / TransPara
    streaming): queued paragraphs get a faint accent wash over their original
@@ -7342,7 +7344,7 @@ a.shareBrand:hover { background: var(--bg-hover); }
   color: var(--text-dim);
   white-space: nowrap;
 }
-.ctxMenuHint.agentProblem { color: var(--warn); }
+.ctxMenuHint.agentProblem { color: var(--warn-text); }
 .ctxMenuDivider { height: 1px; margin: 4px 0; background: var(--border-subtle); }
 /* A name typed inside a menu (the page menu's "New label…"). */
 .ctxMenuInput {
@@ -7629,7 +7631,7 @@ a.shareBrand:hover { background: var(--bg-hover); }
 /* --- confirm / link dialogs --- */
 /* Same shape as a settings PaneHead: an icon chip leading a title + one line
    of explanation, over a right-aligned action row. */
-.confirmModal { width: min(420px, calc(100vw - 32px)); padding: 18px; gap: 14px; }
+.confirmModal { width: min(420px, calc(100vw - 32px)); }
 .confirmHead { display: flex; align-items: flex-start; gap: 11px; }
 .confirmIcon {
   display: inline-flex;

@@ -67,8 +67,8 @@ in the PDF zoom column does everything by state:
   any page.
 - The button is one of the strip's tools (`translate` in the `viewerTools`
   preference, [settings.md](settings.md#bars-order-and-modes)): its place
-  is the user's order, and hidden (Settings → Language & translation ›
-  Translation button off, or Toolbars › Viewer tools) it is a Translate
+  is the user's order, and hidden (Settings → Toolbars › Viewer tools ›
+  Translate, its one control) it is a Translate
   row of the strip's ⋯ menu that opens the option menu beside the row, as a
   flyout would (a `SubMenuItem` cannot hold the language flyout: a menu's
   flyouts share one open state). While it translates or a translation is
@@ -1540,9 +1540,11 @@ translation service takes none.
   empty, logged; it never fails a translation.
 
 The client: Settings → Language & translation › Glossary
-([settings.md](settings.md)) lists the terms of the language Translate into
-names, with Add term, Edit and delete for a writer of the workspace and the
-rows alone for a reader. The selection translator's Add to glossary
+([settings.md](settings.md)) lists the terms of one language, the one
+Translate into names until its language menu picks another, filtered past
+eight terms, with Add term, Edit and delete for a writer of the workspace
+and the rows alone for a reader; while a translation service translates it
+says that a service ignores the glossary. The selection translator's Add to glossary
 ("Selection translation") adds one. `app/translateClient.js` `addTerm`,
 `editTerm`, `removeTerm`; a write the server refuses throws the reader's
 words for it (`termRefusal`: the term there already, the language full, the
@@ -1584,13 +1586,21 @@ and the kept translations in `gamma/translate.py` over
   language's conventions follow for Chinese (full-width punctuation, a space
   between Chinese and Latin text), Japanese (である調) and Korean. The brief
   closes it.
-- **Effort**: the user's pick in Settings → Language & translation, else the model's
+- **Effort**: the user's pick in Settings → Language & translation (Reasoning
+  effort under Translate with, a choice among the levels that model takes,
+  read from `/api/ai/model-info`). The client sends the level that row
+  shows: the pick when the model takes it, else the nearest level it does
+  (`sentEffort` in `chat/modelPrefs.js`, the chat's `effortFor`, over the
+  model's info App reads once a level is picked; the pick as it is while
+  that info is unknown). The server keeps any `EFFORT_ORDER` level it is
+  sent. With no pick it asks for the model's
   lowest level (`_translate_effort`: `ai_catalog.reasoning_efforts`, then
   `translate_context.default_effort` — on the Anthropic wire the first level
   after `none`, which would leave the parameter out). A model whose levels are
   unknown, or that takes none, gets no effort parameter.
-- **Speed**: the separate account preference `translateSpeed` in Settings →
-  Language & translation → Speed sends `speed` (`""`, `flex`, or `fast`).
+- **Speed**: the separate account preference `translateSpeed` (Settings →
+  Language & translation, Speed under Translate with, offering Default and
+  the tiers the model has) sends `speed` (`""`, `flex`, or `fast`).
   `_translate_speed` checks the resolved model's `ai_catalog.speed_tiers`;
   Default, an unsupported tier, or a failed lookup uses the provider's usual
   routing. The same tier applies to the paper's brief, streamed and plain
@@ -1751,7 +1761,7 @@ a writer clears it):
   keeps nothing: every text is `null`.
 - `GET /api/translations/stats` → `{documents, paragraphs, bytes}`, the
   bytes being the kept text's UTF-8 size, translations and briefs. Settings
-  → Language & translation › Service shows it under "Keep translations"
+  → Language & translation › Kept translations shows it under "Keep translations"
   (`translateKeep`, account, default on), with Clear
   ([settings.md](settings.md)). Clear sends the next route, then drops
   every document's entries in the viewer (`clearTranslations`,
@@ -1781,8 +1791,8 @@ a writer clears it):
 The text-selection popup (`PlainTip` in `pdf/PdfViewer.jsx`: the highlight
 style row, a line, the colors and their fold, a line, then Copy (in the iPad app, whose system menu is off over
 the PDF), Comment and the link) carries a 文A button, last, when
-Settings → Language & translation › "Translate a selection" is on
-(`selTranslate`, account pref, default on), and the selection is not in a
+Settings → Language & translation › Translating PDFs › "Translate a selection" is
+With a button or As soon as selected (`selTranslate`, account pref, default on), and the selection is not in a
 translation, which is translated already ("Selecting translated text").
 Its buttons act on the mouse's press, which keeps the PDF's selection, and
 on a click no press led to: Enter or Space on a focused button, an
@@ -1813,8 +1823,8 @@ region that is `aria-busy` while it streams, so it is read once, whole.
   the focus and the keys; the PDF's selection is the popup's snapshot, so
   the colours still highlight it. Nothing on screen changes ("The
   glossary").
-- "Translate on select" (`selTranslateAuto`, default off) starts it as soon
-  as the popup opens.
+- As soon as selected (`selTranslateAuto`, default off, the third state of
+  the same choice) starts it as soon as the popup opens.
 - The popup is keyed by the selection, so a new selection starts over and
   aborts the previous request. A click or selection inside the popup keeps
   it open and where it is (the viewer's selection sync ignores a mouse

@@ -171,7 +171,7 @@ export async function chatSkillScenarios(env) {
       await editor.waitFor({ state: "detached" });
       await settings.locator('.settingsPane [data-setting="/journal-club"]').waitFor();
       // How a built-in is offered follows the server's answer: Off leaves the
-      // menu, Only from / keeps it there and takes it from the assistant.
+      // menu, Only when typed keeps it there and takes it from the assistant.
       const stored = async (id) => (await user.api("/api/ai/skills")).skills.find((s) => s.id === id);
       const offered = (name) => settings.getByRole("button", { name: `How /${name} is offered`, exact: true });
       await offered("explain").click();
@@ -179,7 +179,7 @@ export async function chatSkillScenarios(env) {
       await until(async () => (await stored("builtin:explain"))?.off, { what: "the built-in stored as off" });
       await until(async () => (await offered("explain").innerText()).includes("Off"), { what: "the row reads Off" });
       await offered("summarize").click();
-      await page.getByRole("menuitemradio", { name: "Only from /", exact: true }).click();
+      await page.getByRole("menuitemradio", { name: "Only when typed", exact: true }).click();
       await until(async () => (await stored("builtin:summarize"))?.model === false,
         { what: "the built-in stored as run from / only" });
       assert(!(await stored("builtin:summarize"))?.off, "still offered in the menu");

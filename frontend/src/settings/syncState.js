@@ -24,17 +24,31 @@ const syncedLine = (at, clock) => {
   return when ? t("Synced with Gamma Cloud at {when}", { when }) : t("Synced with Gamma Cloud");
 };
 
+// The word a tag shows beside its icon: only for a state worth reading.
+const WORDS = { browser: () => t("browser"), syncing: () => t("saving"), choose: () => t("not synced") };
 const tag = (state, icon, title, extra = {}) => ({
-  state, icon, title, label: state === "browser" ? t("browser") : t("account"), tone: "", spin: false, ...extra,
+  state, icon, title, label: WORDS[state]?.() || "", tone: "", spin: false, ...extra,
 });
+// An account section at rest (before the first answer, saved here, synced
+// with Gamma Cloud) shows no tag at all: every account section would say
+// the same, and Account & sync's Settings sync row says it once.
+const quiet = (state) => tag(state, null, "");
 
 // The tag of a section in scope "browser" — and of an account section for
 // the signed out, the guest account and share views.
 export const BROWSER_TAG = tag("browser", "monitor", t("Kept in this browser only."));
 
+// A save under way: the tag spins and says so.
+const saving = () => tag("syncing", "refresh", t("Saving these settings to your account."), { spin: true });
+
+// A save shown spinning a little longer than it took (SettingsKit's
+// ScopeTag holds the spinner at least 700 ms): the tag it reads meanwhile.
+export const spinningTag = (read) => ({ ...read, ...saving() });
+
 // The tag of an account section holding the preferences `names`:
 // {state, icon, label, title, tone, spin}; `icon` names a glyph (monitor,
-// check, cloudCheck, refresh, alert) or is null, `label` is one word.
+// refresh, alert), `label` is the word shown beside it; at rest (account,
+// saved, synced) both are empty and the tag is not drawn.
 // - one of `names` settling or on its way to this server → syncing;
 // - one of them failed to save here → not synced;
 // - the server's first sync with Gamma Cloud waits for the person's choice
@@ -45,26 +59,20 @@ export const BROWSER_TAG = tag("browser", "monitor", t("Kept in this browser onl
 //   when not. The server's acceptance is the commit: it delivers the change
 //   to the cloud on its own schedule (coalesced, retried), so the tag never
 //   waits on that hop — only a failure of it is shown.
-export function profileSyncState(local, cloud, names = [], clock = fmtMoment) {
+export function profileSyncState(local, cloud, names = []) {
   const at = local?.state || "loading";
   if (at === "signed-out") return BROWSER_TAG;
   const holds = (set) => !!set && names.some((name) => set.has(name));
-  if (holds(local?.pending) || holds(local?.inflight)) {
-    return tag("syncing", "refresh", t("Saving these settings to your account."), { spin: true });
-  }
+  if (holds(local?.pending) || holds(local?.inflight)) return saving();
   if (holds(local?.failed)) {
     return tag("error", "alert",
       t("Not saved on this server: {answer} Tried again with your next change.", { answer: sentence(local?.error || t("the server did not answer")) }),
-      { tone: "error" });
+      { tone: "error", label: t("not saved") });
   }
-  if (at === "loading" || !cloud) return tag("account", null, t("Saved with your account on this server."));
+  if (at === "loading" || !cloud) return quiet("account");
   const profile = cloud.profile || {};
   const linked = Boolean(cloud.identity?.linked);
-  if (!linked || profile.state === "off" || !profile.state) {
-    return tag("saved", "check", linked
-      ? t("Saved on this server. Sign in with Gamma Cloud again to carry these settings to other servers.")
-      : t("Saved on this server. Link a Gamma Cloud account to carry these settings to other servers."));
-  }
+  if (!linked || profile.state === "off" || !profile.state) return quiet("saved");
   if (profile.state === "choose") {
     return tag("choose", "alert",
       t("Saved on this server. Not synced with Gamma Cloud until you choose which settings to keep, in Account & sync."));
@@ -72,9 +80,9 @@ export function profileSyncState(local, cloud, names = [], clock = fmtMoment) {
   if (holds(local?.awaitingCloud) && cloudFailed(profile)) {
     return tag("error", "alert",
       t("Saved on this server, not synced with Gamma Cloud: {error} Tried again at the next check.", { error: sentence(profile.error || t("unknown error")) }),
-      { tone: "error" });
+      { tone: "error", label: t("not synced") });
   }
-  return tag("synced", "cloudCheck", syncedLine(profile.state === "synced" ? profile.at : "", clock));
+  return quiet("synced");
 }
 
 // The Account pane's Settings sync row hint when an identity is linked:

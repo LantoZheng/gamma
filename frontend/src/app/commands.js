@@ -29,7 +29,7 @@ export const GROUPS = Object.freeze([GROUP_NAVIGATION, GROUP_PAGE, GROUP_VIEW, G
 // Keys the outliner and its popups own outright — no command, no rebinding —
 // listed so the pane and the cheat sheet can show the whole picture. Each
 // is [chords, what it does, id] (the id names its icon in
-// app/commandIcons.jsx); `enterNewBlock` (Settings → Keyboard) swaps the
+// app/commandIcons.jsx); `enterNewBlock` (Settings → Reading & editing › Notes) swaps the
 // two Enter rows, so the caller picks with `fixedKeys(enterNewBlock)`.
 export function fixedKeys(enterNewBlock) {
   return [

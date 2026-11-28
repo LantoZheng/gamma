@@ -275,7 +275,7 @@ export function commentAgents(agents) {
 // still name, from the workspaces its owner edits with others (`places`, GET
 // /api/local-agents/people: [{server, workspace_id, name, origin, people:
 // [{id, username, role}], error}]): {named: [{key, server, workspace_id,
-// account, username, where}], offered: [{key, place, person, label}]},
+// account, username, where}], offered: [{key, place, person, where}]},
 // `where` the workspace's name ("Lab", "Group on https://nas.example"),
 // a place not read yet named by its server alone.
 export function agentPeople(people, places) {
@@ -290,8 +290,7 @@ export function agentPeople(people, places) {
   const taken = new Set(named.map((p) => p.key));
   const offered = (places || []).flatMap((place) => (place.people || [])
     .filter((person) => !taken.has(key(place.server, place.workspace_id, person.id)))
-    .map((person) => ({ key: key(place.server, place.workspace_id, person.id), place, person,
-      label: t("{person} in {workspace}", { person: person.username, workspace: placeWords(place) }) })));
+    .map((person) => ({ key: key(place.server, place.workspace_id, person.id), place, person, where: placeWords(place) })));
   return { named, offered };
 }
 

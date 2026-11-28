@@ -656,8 +656,8 @@ function PdfViewer({ url, citation = null, highlights, pdfScaleValue, scrollRef,
   citeQuote = null, labelsRef = null, selectable = false }) {
   const tools = usePageTools(), { ink, text } = tools;
   const viewerRef = useRef(null);
-  // Which way the pages run (pdf/pageLayout.js; Settings → Reading › PDFs ›
-  // Page direction): down, one under another, or across, side by side.
+  // Which way the pages run (pdf/pageLayout.js; Settings → Reading & editing ›
+  // Viewing PDFs › Page direction): down, one under another, or across, side by side.
   const across = pageFlow === ACROSS;
   const acrossRef = useRef(across);
   acrossRef.current = across;
@@ -832,7 +832,7 @@ function PdfViewer({ url, citation = null, highlights, pdfScaleValue, scrollRef,
   }, []);
 
   // A notched mouse wheel glides instead of jumping while the setting is on
-  // (shared/lib/smoothWheel.js; Settings → Reading › PDFs). While the pages
+  // (shared/lib/smoothWheel.js; Settings → Reading & editing › Viewing PDFs). While the pages
   // run across and fit the view's height, a wheel turned down moves them
   // across, gliding or not.
   useEffect(() => {
@@ -1695,8 +1695,8 @@ function PdfViewer({ url, citation = null, highlights, pdfScaleValue, scrollRef,
     const at = runs ? v.scrollLeft + v.clientWidth / 3 : v.scrollTop + v.clientHeight / 3;
     setCurPage(Math.min(numPages, pageAt(runSizes(), scale, at, runs ? FALLBACK_W : FALLBACK_H).idx + 1));
   };
-  // The pages turned the other way (Settings → Reading › PDFs › Page
-  // direction): the page being read is the one in view again, laid out the
+  // The pages turned the other way (Settings → Reading & editing › Viewing
+  // PDFs › Page direction): the page being read is the one in view again, laid out the
   // new way before paint. At a fit, the fit of the new way (a whole page
   // across, the width down) comes in the commit after, which this one's
   // fit effect asks for: that page waits in flowPageRef for it, and the

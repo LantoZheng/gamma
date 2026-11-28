@@ -1,6 +1,6 @@
-// Settings → Workspaces → Clones and Zotero links → "Link a Zotero
-// library…" (docs/dev/zotero_sync.md, POST /api/zotero/links), and a
-// link's own settings from its row. The dialog connects first when the
+// Settings → Workspaces → Zotero → "Link a Zotero library…"
+// (docs/dev/zotero_sync.md, POST /api/zotero/links), and a link's own
+// settings from its row's "more" menu. The dialog connects first when the
 // account has no Zotero key yet, in place (the sign-in at zotero.org or a
 // pasted key, SettingsZotero.jsx's pieces; it asks the account again every
 // few seconds, so a connection made elsewhere carries it on too), then
@@ -74,7 +74,7 @@ export function ZoteroLinkDialog({ busy, error, onSubmit, onClose, candidates = 
   const connection = account?.connected ? `${account.connected_at || ""}|${account.hint || ""}` : "";
   const [refused, setRefused] = React.useState("");
   const connected = Boolean(connection) && refused !== connection;
-  // a connection made elsewhere (the Account row, another tab) carries the
+  // a connection made elsewhere (the Zotero account row, another tab) carries the
   // dialog on; an account read that failed is asked again the same way
   React.useEffect(() => {
     if (connected) return undefined;

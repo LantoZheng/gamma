@@ -58,7 +58,7 @@
   "settings/SettingsKit.jsx": {
     "double-click": 1
   },
-  "settings/settings.css": {
+  "settings/settingsDialog.css": {
     "field-focus": 1
   },
   "shared/illustrations/FormatIllustration.jsx": {

@@ -71,6 +71,7 @@ from ..ai_settings import (
     MAX_TOOL_REASON,
     ai_runtime,
     billing_of,
+    chat_connection,
     clear_refresh_backoff,
     entry_base_url,
     entry_models,
@@ -198,7 +199,7 @@ class AIChatRequest(BaseModel):
     # focused page — read tools + note editors). "" = plain chat (page_id
     # still names the context page). Every tool call comes back as an
     # {"action": …} NDJSON line alongside the text deltas.
-    # `permissions` is the Settings → AI → Tool usage → Tools map, one state per
+    # `permissions` is the Settings → AI → Tools & permissions → Tools map, one state per
     # permission ({list, read, …, rename, move, block_edit} → "allow" /
     # "ask" / "off", gamma/ai_permissions.py; a key left out allows reading
     # and asks before a change) — everything off degrades to a plain chat.
@@ -208,7 +209,7 @@ class AIChatRequest(BaseModel):
     # scope/permission lines are always appended); tool_rounds overrides the
     # agent round budget and read_char_limit the per-read_page-call document
     # text cap (both 0 = server default). tool_rounds_unlimited (Settings →
-    # AI → Tool usage → Tool limits → Unlimited rounds) lifts the round limit
+    # AI → Tools & permissions › Replies, Tool rounds' Unlimited) lifts the round limit
     # and the per-message change limit (ai_agent.AgentLoop ``unbounded``), for
     # a streamed reply only — Stop is what ends it — and on a shared AI
     # connection only under a daily allowance or for an administrator.
@@ -235,7 +236,7 @@ class AIChatRequest(BaseModel):
     shows_pages: bool = False
     # Whether read_paper is offered: a long document is read by a helper on
     # the same connection, and the chat carries its answer instead of the
-    # document (Settings → AI → Tool usage → "Read long papers with a helper").
+    # document (Settings → AI → Tools & permissions → "Read long papers with a helper").
     delegate_reads: bool = True
     context_char_limit: int = Field(default=60000, ge=100, le=1_000_000)
     multi_context_char_limit: int = Field(default=120000, ge=100, le=1_000_000)
@@ -602,7 +603,7 @@ def ai_models(request: Request):
         "transcribe": any(ai_protocols.of(conf).transcription(conf) for conf in rt["providers"].values()),
         # The connection dictation goes through with the chat model as the
         # hint (ai_settings.transcriber_of), null when none can take it:
-        # the Dictation row of Settings → AI → Models names it.
+        # the Speech to text row of Settings → AI → Models names it.
         "transcriber": _transcriber(rt),
         "default_prompt": _SYSTEM_PROMPT,   # shown in the prompt editor
         "metadata_prompt": METADATA_PROMPT,  # AI metadata-extraction fallback
@@ -1386,7 +1387,7 @@ class WatchedStream(StreamingResponse):
             self.gone.set()
 
 
-# --- Online search services (Settings → AI → Tool usage → Online search) -----
+# --- Online search services (Settings → AI → Tools & permissions → Web) -----
 # Which service searches the general web, and the keys (write-only like the
 # AI keys: GET masks them) — gamma/search_services.py.
 
@@ -1398,31 +1399,40 @@ class SearchEngineRequest(BaseModel):
     engine: str
 
 
+def _search_view(user_id: str, can_edit: bool) -> dict:
+    """The settings view every search-services route answers with: the
+    masked settings and ``now``, the engine a chat on the account's chat
+    model searches the web with ("" for none: the choice is Off, or nothing
+    it names is ready) — what Settings says Automatic uses."""
+    runtime, entry = chat_connection(user_id)
+    return {**search_services.masked(user_id, can_edit), "now": search_services.web_engine(user_id, runtime, entry)}
+
+
 @router.get("/ai/search-services")
 def search_services_get(request: Request):
     user_id = require_user_id(request)
-    return search_services.masked(user_id, can_edit=not request.state.is_guest)
+    return _search_view(user_id, can_edit=not request.state.is_guest)
 
 
 @router.put("/ai/search-services/engine")
 def search_engine_set(payload: SearchEngineRequest, request: Request):
     user_id = require_key_owner(request)
     search_services.set_engine(user_id, payload.engine)
-    return search_services.masked(user_id, can_edit=True)
+    return _search_view(user_id, can_edit=True)
 
 
 @router.put("/ai/search-services/{service}")
 def search_service_save(service: str, payload: SearchServiceRequest, request: Request):
     user_id = require_key_owner(request)
     search_services.save(user_id, service, payload.fields)
-    return search_services.masked(user_id, can_edit=True)
+    return _search_view(user_id, can_edit=True)
 
 
 @router.delete("/ai/search-services/{service}")
 def search_service_remove(service: str, request: Request):
     user_id = require_key_owner(request)
     search_services.remove(user_id, service)
-    return search_services.masked(user_id, can_edit=True)
+    return _search_view(user_id, can_edit=True)
 
 
 # Sync def: the service call runs in the threadpool.
@@ -1452,7 +1462,8 @@ def ai_transcribe(request: Request, file: UploadFile = File(...),
     OpenAI transcriptions API with the user's own key — `model_hint` is the
     chat's current model-registry id, so dictation billing follows the chat's
     provider when that entry speaks the OpenAI protocol. `model` and
-    `language` (ISO-639-1, "" = auto-detect) come from Settings → AI chat."""
+    `language` (ISO-639-1, "" = auto-detect) come from Settings → AI → Models'
+    Speech to text and Spoken language rows."""
     user_id = require_user_id(request)
     proto, conf = transcriber_for(user_id, model_hint)
     # Transcription is billed on the entry's key but reports no tokens: it is
