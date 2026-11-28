@@ -149,10 +149,11 @@ export function useGroupFolds(closed = []) {
   return { isOpen, toggle, moved };
 }
 
-// A group: its heading (a button that folds it, the chevron, the name, how
-// many it holds or "3 of 12" while the list is narrowed, a `note`), then
-// its rows in one card. While `forced` (the list narrowed) it shows open
-// and the heading folds nothing; `still` opens or folds it at once.
+// A group: its heading (a button that folds it, a section's header line:
+// the name, how many it holds or "3 of 12" while the list is narrowed, a
+// `note`, the chevron at the line's end), then its rows in one card, a
+// compact list's. While `forced` (the list narrowed) it shows open and the
+// heading folds nothing; `still` opens or folds it at once.
 export function ShortcutGroup({ label, count, total, note, open, forced, still, onToggle, children }) {
   const id = React.useId();
   const shown = forced || open;
@@ -160,13 +161,13 @@ export function ShortcutGroup({ label, count, total, note, open, forced, still, 
     <div className="keyGroup" role="group" aria-labelledby={`${id}-h`}>
       <button type="button" id={`${id}-h`} className="keyGroupHead" aria-expanded={shown} aria-controls={id}
         disabled={forced} onClick={onToggle}>
-        <Chevron open={shown} dir="right" />
         <span className="keyGroupLabel">{label}</span>
         <span className="keyGroupCount">{count < total ? t("{shown} of {total}", { shown: count, total }) : total}</span>
         {note ? <span className="keyGroupNote">{note}</span> : null}
+        <Chevron open={shown} dir="right" />
       </button>
       <Collapse open={shown} still={still}>
-        <div className="keyCard setRows" id={id}>{children}</div>
+        <div className="keyCard setRows compact" id={id}>{children}</div>
       </Collapse>
     </div>
   );

@@ -56,10 +56,11 @@ const ANDROID = { platform: "android", version: "0.1.0", ink: true, hold: true, 
 
 const esc = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // What becomes a data-setting: a Row's or Toggle's label, a Section's,
-// PaneHead's or LogBox's (its section's) title, an explicit data-setting.
+// PaneHead's, LogBox's or UsageTable's (its section's) title, an explicit
+// data-setting.
 function rendersSetting(files, target) {
   const key = `t\\("${esc(target)}"\\)`;
-  const pattern = new RegExp(`<(?:Row|Toggle)\\b[^>]*?\\blabel=\\{${key}\\}|<(?:Section|BarConfigurator|PaneHead|LogBox)\\b[^>]*?\\btitle=\\{${key}\\}|data-setting=\\{${key}\\}`);
+  const pattern = new RegExp(`<(?:Row|Toggle)\\b[^>]*?\\blabel=\\{${key}\\}|<(?:Section|BarConfigurator|PaneHead|LogBox|UsageTable)\\b[^>]*?\\btitle=\\{${key}\\}|data-setting=\\{${key}\\}`);
   return files.some((file) => pattern.test(source(file))
     || (FROM_TABLES.has(target) && (source(file).includes(`t("${target}")`) || source(file).includes(`T("${target}")`))));
 }

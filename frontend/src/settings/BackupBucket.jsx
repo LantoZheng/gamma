@@ -232,15 +232,18 @@ export function BucketRow({ shown, asked, onAsked, held, onReload, setStatus }) 
             <button type="button" className="uiBtn sm" onClick={onReload}>{t("Try again")}</button>
           </FormNotice>
         ) : null}
-        {managed && (round?.enabled || round?.last_round_at) ? <div className="setSubRows">
-          <Row icon={RefreshIcon} label={t("Off-site rounds")} hint={roundHint(round)}
-            title={t("Set by the server's environment: every database and uploaded file, copied each round.")}>
-            <button className="uiBtn sm" disabled={running || starting || !round.enabled} onClick={copyNow}>
-              <MorphText>{running ? t("Copying…") : t("Copy now")}</MorphText>
-            </button>
-          </Row>
+        {managed && (round?.enabled || round?.last_round_at) ? <>
+          <div className="setSubRows">
+            <Row icon={RefreshIcon} label={t("Off-site rounds")} hint={roundHint(round)}
+              title={t("Set by the server's environment: every database and uploaded file, copied each round.")}>
+              <button className="uiBtn sm" disabled={running || starting || !round.enabled} onClick={copyNow}>
+                <MorphText>{running ? t("Copying…") : t("Copy now")}</MorphText>
+              </button>
+            </Row>
+          </div>
+          {/* a note of the card's, on its S1 as every note in a card is */}
           {round.error ? <FormNotice>{round.error}</FormNotice> : null}
-        </div> : null}
+        </> : null}
         {errorLine}
       </> : null}
     {editing ? (

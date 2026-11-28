@@ -1,10 +1,13 @@
+// The dialog's own styles first, so every pane's stylesheet (imported
+// with its pane below) comes after them in the chunk's CSS.
+import "./settingsDialog.css";
 import React from "react";
 import { stepList } from "../shared/ui/listKeys.js";
 import { composing } from "../shared/lib/hotkeys.js";
 import { backdropPress } from "../shared/ui/press.js";
 import { API, apiJson, getCurrentWorkspace } from "../shared/lib/utils";
 import { T, localeTag, t, tn } from "../shared/i18n/i18n.js";
-import { PaneHead, Empty, NavAccountCard, SectionLookContext, SettingsDraftContext, SettingsSyncContext } from "./SettingsKit";
+import { PaneHead, Empty, NavAccountCard, Section, SectionLookContext, SettingsDraftContext, SettingsSyncContext } from "./SettingsKit";
 import { SettingsNavContext, landOn } from "./settingsNav.js";
 import { nativeHost } from "../shared/lib/host.js";
 import { IS_DESKTOP } from "../shared/lib/connector.js";
@@ -114,23 +117,24 @@ function MarkedText({ text, words }) {
 
 // Search results that explain themselves: per match the pane's icon, the
 // label with the query marked, the row's hint, and "Pane › Section" on the
-// right. More than six results fall into one caption per pane (the right
-// side then names only the section).
+// right, the matches one card of rows. More than six results fall into one
+// card per pane under its caption (the right side then names only the
+// section).
 function SearchResults({ results, query, nav, onPick }) {
   const words = query.trim().split(/\s+/).filter(Boolean);
   const paneOf = (id) => nav.find(([key]) => key === id);
   const grouped = results.length > 6;
   const panes = grouped ? [...new Set(results.map((r) => r.pane))] : [null];
-  return panes.map((group) => {
+  return <SectionLookContext.Provider value="card">{panes.map((group) => {
     const [, paneLabel] = group ? paneOf(group) : [];
     return (
-      <React.Fragment key={group || "all"}>
-        {group ? <div className="settingsSearchGroup">{t(paneLabel)}</div> : null}
+      <Section key={group || "all"} title={group ? t(paneLabel) : undefined}>
         {results.filter((r) => !group || r.pane === group).map((r) => {
           const [, label, Icon] = paneOf(r.pane);
           const where = grouped ? r.section || "" : [t(label), r.section].filter(Boolean).join(" › ");
           return (
-            <button key={`${r.pane}:${r.label}`} type="button" className="uiBtn settingsSearchResult" onClick={() => onPick(r.pane, r.target)}>
+            <button key={`${r.pane}:${r.label}`} type="button" className={`uiBtn settingsSearchResult${r.hint ? " hasHint" : ""}`}
+              onClick={() => onPick(r.pane, r.target)}>
               <span className="setIcon"><Icon size={16} /></span>
               <span className="settingText">
                 <span className="settingLabel"><MarkedText text={r.label} words={words} /></span>
@@ -140,9 +144,9 @@ function SearchResults({ results, query, nav, onPick }) {
             </button>
           );
         })}
-      </React.Fragment>
+      </Section>
     );
-  });
+  })}</SectionLookContext.Provider>;
 }
 
 // What the unsaved-edits question says: the drafts by name when every one
@@ -350,7 +354,9 @@ export default function SettingsDialog({
         .find((element) => element.dataset.setting === jump.label);
       if (!target) return false;
       landOn(target);
-      target.scrollIntoView({ block: "center", behavior: "instant" });
+      // A section's header lands at the pane's top inset (under a PaneIndex,
+      // under its bar: its scroll margin, settings.css); a row, in view's middle.
+      target.scrollIntoView({ block: target.classList.contains("setSection") ? "start" : "center", behavior: "instant" });
       return true;
     };
     if (focusTarget() || !paneRef.current) return;

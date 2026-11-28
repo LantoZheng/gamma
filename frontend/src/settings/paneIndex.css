@@ -5,15 +5,17 @@
    padding then covers that strip), over the pane's own surface. The chips
    scroll sideways on a narrow pane, never wrapping, their edges fading
    where more chips hide; the lit chip's pill slides to the next one lit
-   (useSlidingPill). */
+   (useSlidingPill). It spans the pane's column; the head gap from its
+   chips to the first block, whose header follows it as it would the pane
+   head (settings.css). */
 .paneIndex {
   position: sticky;
-  top: calc(-1 * var(--set-pane-pad-top, 24px) - 1px);
+  top: calc(-1 * var(--set-pane-pad-top) - 1px);
   z-index: 3;
   flex-shrink: 0;
   min-width: 0;
-  margin-bottom: var(--space-3);
-  padding: calc(var(--space-3) + 1px) 0 var(--space-3);
+  margin-bottom: calc(var(--layout-head-gap) - var(--space-2));
+  padding: calc(var(--space-2) + 1px) 0 var(--space-2);
   background: var(--bg-surface);
   box-shadow: inset 0 -1px 0 transparent;
   transition: box-shadow var(--dur-base);
@@ -31,7 +33,10 @@
 .paneIndexStrip::-webkit-scrollbar { display: none; }
 .paneIndexStrip[data-more~="start"] { --fade-start: var(--space-7); }
 .paneIndexStrip[data-more~="end"] { --fade-end: var(--space-7); }
-.paneIndexChips { position: relative; display: inline-flex; gap: var(--space-1); padding: var(--space-1); white-space: nowrap; }
+/* The first chip's words on S1, over the section labels (a chip is a
+   button, its padding zoomed with the interface: so is the room taken
+   back for it); the chips 8 apart, as any two targets. */
+.paneIndexChips { position: relative; display: inline-flex; gap: var(--space-4); padding-block: var(--space-1); padding-inline: calc(var(--layout-inset) - var(--space-4) * var(--ui-scale, 1)) var(--space-1); white-space: nowrap; }
 .paneIndexChips > .slidePill { z-index: 0; background: var(--accent-bg); }
 .paneIndexChip {
   position: relative;
@@ -55,12 +60,10 @@
 }
 .paneIndexChip:hover { color: var(--text-primary); background: var(--bg-hover); }
 .paneIndexChip:focus-visible { outline-offset: -2px; }
-.paneIndexChip[aria-current="true"] { color: var(--accent); }
+.paneIndexChip[aria-current="true"] { color: var(--accent-text); }
 .paneIndexChips[data-pill] > .paneIndexChip[aria-current="true"] { background: none; }
 .paneIndexChips:not([data-pill]) > .paneIndexChip[aria-current="true"] { background: var(--accent-bg); }
 .paneIndexCount { font-weight: 400; color: var(--text-hint); font-variant-numeric: tabular-nums; }
-.paneIndexCount[data-tone="warn"] { color: var(--warn); }
+.paneIndexChip:is(:hover, [aria-current="true"]) > .paneIndexCount:not([data-tone]) { color: var(--text-secondary); } /* on a fill, a step brighter */
+.paneIndexCount[data-tone="warn"] { color: var(--warn-text); }
 .paneIndexCount[data-tone="danger"] { color: var(--danger); }
-/* A row of tiles right under the bar (Server's overview) stands as far
-   from it in every pane, whatever the tiles' own margins (.setStats.fit). */
-.paneIndex + .setStats { margin-top: var(--space-3); }

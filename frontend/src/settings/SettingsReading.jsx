@@ -13,7 +13,7 @@ import { IS_DESKTOP } from "../shared/lib/connector.js";
 import { PREFS } from "../app/prefDefs.js";
 import {
   ArrowUpDownIcon, BookIcon, ChevronRightIcon, CloudDownloadIcon, CornerDownLeftIcon, FolderPlusIcon, HardDriveIcon, HighlightIcon,
-  HistoryIcon, LinkIcon, MicIcon, MoveHorizontalIcon, MoveVerticalIcon, PagesIcon, PaperIcon, TextSearchIcon,
+  HistoryIcon, LinkIcon, MicIcon, MoveHorizontalIcon, MoveVerticalIcon, PagesIcon, PaperIcon, RulerIcon, SlidersIcon, TextSearchIcon,
 } from "../shared/ui/Icons";
 import "./reading.css";
 
@@ -23,7 +23,9 @@ const MATCHING_DETAILS = [T("Apply a rough match from"), T("Match exactly below"
 
 // Highlight matching: a word for how closely a replaced PDF's text must
 // match for a highlight to move (MATCHING_PRESETS), or Custom, which
-// unfolds the two numbers it stands for. Custom shows while the stored pair
+// unfolds the two numbers it stands for, rows nested under it, each with
+// its icon as Translate with's Reasoning effort has, so they read as its
+// own and not as the card's next rows. Custom shows while the stored pair
 // is no preset's, or once picked (a preset picked folds it again); the
 // server reads the two from the profile as a run starts.
 function HighlightMatching({ value }) {
@@ -56,6 +58,7 @@ function HighlightMatching({ value }) {
     <Collapse open={open} still={still} className="matchingDetails">
       <div className="setSubRows">
         <Row
+          icon={SlidersIcon}
           label={t("Apply a rough match from")}
           hint={t("How alike a changed passage must read to move")}
           title={t("A passage that changed moves when it reads at least this alike, drawn dashed until you accept it. At 100% only a passage found exactly moves.")}
@@ -64,6 +67,7 @@ function HighlightMatching({ value }) {
             format={(v) => `${v}%`} reset={PREFS.relocateMinMatch.default} />
         </Row>
         <Row
+          icon={RulerIcon}
           label={t("Match exactly below")}
           hint={t("A shorter passage moves only where it is found unchanged")}
           title={t("A short passage that changed could pass for many places in the new file, so a highlight's text shorter than this many characters moves only where it is found exactly as it was. 0 lets every passage match roughly.")}

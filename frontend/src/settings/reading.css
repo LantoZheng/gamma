@@ -1,21 +1,21 @@
 /* Settings › Reading & editing (SettingsReading.jsx), lazy with the
    Settings chunk: Custom's two numbers unfold under the Highlight matching
-   row, inside its card, lined up with the row's text; on a narrow pane each
-   stepper takes the line under its words. */
+   row, inside its card, as rows nested under it (docs/dev/ui-design.md
+   "Grid and alignment"; the kit's nested rows look through the Collapse
+   that unfolds them): their icons on the parent's S2, their words on 80.
+   On a narrow pane each stepper takes the line under its words, its Reset
+   wrapping under it 8 below. */
 .settingsPane .setGroup > div.matchingDetails { margin: 0; }
-.matchingDetails .setSubRows { padding: 0 var(--set-pad-x) var(--space-3) calc(var(--set-pad-x) + 39px); }
-.matchingDetails .setSubRows > .setRow { padding-inline: 0; }
-.matchingDetails .settingRow:hover { background: none; }
 @container settings-pane (max-width: 36rem) {
-  .matchingDetails .setRow > .stepper { grid-column: 1 / -1; flex-wrap: wrap; row-gap: var(--space-2); }
+  .matchingDetails .setRow > .stepper { flex-wrap: wrap; row-gap: var(--space-4); }
 }
 
 /* Transcribe recordings' line leads to Models › Speech to text: a link in
    the line's own words and size (a button keeps the size it zooms from),
-   the accent its only mark. */
+   the accent's text colour its only mark. */
 .readingLink {
   display: inline-flex; align-items: center; gap: var(--space-1);
   padding: 0; border: 0; background: none; cursor: pointer;
-  font-family: inherit; font-weight: 500; line-height: inherit; color: var(--accent);
+  font-family: inherit; font-weight: 500; line-height: inherit; color: var(--accent-text);
 }
 .readingLink:hover { text-decoration: underline; }

@@ -54,6 +54,7 @@ import { useActiveJobs, useJobEnd } from "../tasks/useTasks";
 import { T, t, tn } from "../shared/i18n/i18n.js";
 import { composing } from "../shared/lib/hotkeys.js";
 import "./users.css";
+import "./workspaceList.css"; // the accounts list head's search and sort (listTools), as Workspaces' list has them
 
 export function UsersSettings({ value }) {
   const { setStatus, confirm } = value;
@@ -110,7 +111,7 @@ function UsersSummary({ waiting }) {
   const guestLogins = settings?.guest_logins_available !== false && !!settings?.guest_logins;
   const guestTile = !(settings?.guest_logins_available === false && !guests);
   return (
-    <div className="setStats fit usersStats" data-tiles={2 + (waiting ? 1 : 0) + (guestTile ? 1 : 0)}>
+    <div className="setStats usersStats" data-tiles={2 + (waiting ? 1 : 0) + (guestTile ? 1 : 0)}>
       <StatText icon={UsersIcon} label={t("Accounts")} value={String(people.length)}
         hint={[tn("{n} admin", "{n} admins", admins), t("{used} stored", { used: fmtBytes(stored) })].join(" · ")}
         actionLabel={t("Show the accounts")} onClick={go(t("Accounts"), { facet: "people" })} />
@@ -127,7 +128,7 @@ function UsersSummary({ waiting }) {
       ) : null}
       <StatText icon={FlagIcon} label={t("Open reports")} value={reports ? String(reports.open || 0) : "–"}
         tone={reports?.open ? "warn" : ""}
-        hint={reports?.open ? t("Waiting for a look") : t("Nothing to review")}
+        hint={!reports ? null : reports.open ? t("Waiting for a look") : t("Nothing to review")}
         actionLabel={t("Review the reports")} onClick={go(t("Reports"), { shown: "open" })} />
     </div>
   );
@@ -519,7 +520,7 @@ function Accounts({ value }) {
                   return (
                     <React.Fragment key={w.id}>
                       <div className="aiProvSubRow">
-                        <span className="aiProvSubIcon"><BookIcon size={14} /></span>
+                        <span className="aiProvSubIcon"><BookIcon size={16} /></span>
                         <span className="aiProvSubMeta">
                           <span className="aiProvSubName">
                             {w.name}
@@ -559,7 +560,7 @@ function Accounts({ value }) {
   // invitations need it), rather than sit greyed out with the reason in a
   // hover a touch screen never shows.
   const accountActions = info ? (
-    <span className="aiProvActions">
+    <span className="setHeadAction">
       <button className="uiBtn sm" onClick={() => { setError(""); setEdit(null); setAddForm({ username: "", password: "", is_admin: false }); }}>
         <PlusIcon size={14} />{t("Add user")}
       </button>
@@ -589,22 +590,24 @@ function Accounts({ value }) {
   const shown = matched.slice(0, limit);
   const more = matched.length - shown.length;
   const sortWords = t(SORTS.find(([value]) => value === sort)[1]);
+  // the facets first, the search and the sort together at the head's end
+  // (under the facets on a narrow pane), as Workspaces' list has them
   const head = <>
-    <FilterField value={query} onChange={setQuery} label={t("Find an account")} />
     <Segmented value={facet} onChange={setFacet} options={[
       ["people", T("People"), null, T("Every account but the guests"), counts.people],
       ["admins", T("Admins"), null, null, counts.admins],
       ["guests", T("Guests"), null, null, counts.guests],
     ]} />
-    {/* the order, with the sort glyph, so it does not read as a fourth filter */}
-    <span className="usersSort">
+    <span className="listTools">
+      <FilterField value={query} onChange={setQuery} label={t("Find an account")} />
+      {/* the order, with the sort glyph, so it does not read as a fourth filter */}
       <MenuSelect value={sort} onChange={setSort} options={SORTS} label={t("Sort accounts")}
         display={<><ArrowUpDownIcon size={14} />{sortWords}</>} />
     </span>
   </>;
   return (
     <>
-      <Section title={t("Accounts")} action={accountActions}>
+      <Section title={t("Accounts")} action={accountActions} density="media">
         <DefaultQuotaRow setStatus={setStatus} refreshQuota={refreshQuota} />
         {paneError}
         {!info ? (listing.error ? null : <Empty icon={UsersIcon} loading>{t("Loading…")}</Empty>) : (

@@ -533,9 +533,9 @@ The pane (`settings/SettingsCitations.jsx`, [settings.md](settings.md)):
   as the US and Britain write it, the interface's), then All languages.
 - **Your styles**, the styles the account added, in a box that filters
   past eight and counts them against the account's limit, each with its
-  class, Use (or the In use tag) and remove; **Add style…** at the end of
-  the box's head, after the filter, the one way to add (the Style menu has
-  no Add of its own), and the CSL credit.
+  class, Use (or the In use tag) and remove; **Add style…** on the
+  section's header line, the one way to add (the Style menu has no Add of
+  its own), and the CSL credit.
 
 A long menu opens scrolled to its checked row (`MenuSelect`).
 `citations/CitationChoices.jsx` holds what the pane, the share popover and

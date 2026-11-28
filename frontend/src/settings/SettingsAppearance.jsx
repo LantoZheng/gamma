@@ -7,8 +7,8 @@ import { MenuSelect } from "../shared/ui/Menus";
 import { SECTION_PREFS } from "./sectionPrefs.js";
 import { LibraryDisplaySettings } from "./SettingsLibraryDisplay";
 import {
-  BellIcon, ContrastIcon, DuplicateIcon, HighlightIcon, LayoutIcon, MaximizeIcon, PenIcon, PlusIcon, TextCursorIcon, TrashIcon,
-  TypeIcon, XIcon,
+  BellIcon, ContrastIcon, DuplicateIcon, HighlightIcon, LayoutIcon, MaximizeIcon, PaletteIcon, PenIcon, PlusIcon, TextCursorIcon,
+  TrashIcon, TypeIcon, XIcon,
 } from "../shared/ui/Icons";
 import { ThemePreview, PdfPreview } from "../shared/illustrations";
 import { UI_SCALE, themeScheme } from "../app/prefs";
@@ -42,12 +42,14 @@ function GroupSelect({ label, value, palette, onPick }) {
   );
 }
 
-// One colour group of the palette (Appearance › Colors, under the rows): its name,
-// how many colors it holds, "Not used" when no picker shows it (`used`;
-// the rows above say which group each picker shows), Duplicate
-// and Delete, its swatches (each drawn at its alpha), a "+" swatch, and,
-// under the swatch open in the editor (`editing`, its index, or null; one
-// editor in the whole pane), the editor: the colour picker, its name,
+// One colour group of the palette (Appearance › Colors, under the rows),
+// a row of the card as the pickers' are: its name (a field at a row
+// label's size) over how many colors it holds and "Not used" when no
+// picker shows it (`used`; the rows above say which group each picker
+// shows), Duplicate and Delete at the row's end, and on a second line
+// under its words its swatches (each drawn at its alpha), a "+" swatch,
+// and, under the swatch open in the editor (`editing`, its index, or null;
+// one editor in the whole pane), the editor: the colour picker, its name,
 // Remove. onChange(group) replaces the group; onEdit(index | null) opens
 // or closes the editor; onDelete / onDuplicate act on the group.
 function PaletteGroup({ group, used, editing, onEdit, canAdd, canDelete, onChange, onDelete, onDuplicate }) {
@@ -62,42 +64,41 @@ function PaletteGroup({ group, used, editing, onEdit, canAdd, canDelete, onChang
   const remove = (i) => { onChange({ ...group, colors: group.colors.filter((_, k) => k !== i) }); onEdit(null); };
   const name = (c) => t(colorName(c));
   return (
-    <div className="paletteGroup appearanceGroup" data-setting={group.name}>
-      <div className="paletteGroupHead">
-        <NameInput className="paletteGroupName" value={group.name} maxLength={MAX_GROUP_NAME} aria-label={t("Group name")}
-          onCommit={(name) => onChange({ ...group, name })} />
+    <Row icon={PaletteIcon} wide className="appearanceGroup" data-setting={group.name}
+      label={<NameInput className="paletteGroupName" value={group.name} maxLength={MAX_GROUP_NAME} aria-label={t("Group name")}
+        onCommit={(name) => onChange({ ...group, name })} />}
+      hint={<>{tn("{n} color", "{n} colors", group.colors.length)}{used ? null : <>{" · "}<span className="unused">{t("Not used")}</span></>}</>}>
+      <span className="setRowControls">
         <button type="button" className="uiClose uiCloseSm" title={t("Duplicate group")} aria-label={t("Duplicate group {name}", { name: group.name })}
           disabled={!canAdd} onClick={onDuplicate}><DuplicateIcon size={14} /></button>
         <button type="button" className="uiClose uiCloseSm" title={t("Delete group")} aria-label={t("Delete group {name}", { name: group.name })}
           disabled={!canDelete} onClick={onDelete}><TrashIcon size={14} /></button>
-      </div>
-      <div className="appearanceGroupMeta">
-        {tn("{n} color", "{n} colors", group.colors.length)}
-        {used ? null : <>{" · "}<span className="unused">{t("Not used")}</span></>}
-      </div>
-      <div className="paletteSwatches" role="group" aria-label={t("Colors of {name}", { name: group.name })}>
-        {group.colors.map((c, i) => (
-          <button key={i} type="button" className={"colorBtn inkSwatch paletteSwatch" + (editing === i ? " selected" : "")}
-            style={{ background: swatchCss(c) }} title={`${name(c)} · ${Math.round(c.alpha * 100)}%`}
-            aria-label={t("{name}, {pct}% opaque", { name: name(c), pct: Math.round(c.alpha * 100) })} aria-pressed={editing === i}
-            onClick={() => onEdit(editing === i ? null : i)} />
-        ))}
-        <button type="button" className="colorBtn inkSwatch paletteSwatch paletteAdd" title={t("Add color")} aria-label={t("Add color to {name}", { name: group.name })}
-          disabled={group.colors.length >= MAX_GROUP_COLORS} onClick={add}><PlusIcon size={14} /></button>
-      </div>
-      {open ? (
-        <div className="paletteEditor" role="group" aria-label={t("Edit color")}>
-          <ColorPicker value={open} onChange={(c) => setColor(editing, c)} />
-          <div className="paletteEditorSide">
-            <span className="paletteEditorName">{name(open)}</span>
-            <span className="settingDesc">{t("Text highlights use the opacity; pens take it as their stroke opacity.")}</span>
-            <span className="settingDesc">{t("Highlights and strokes made already keep their colors.")}</span>
-            <button type="button" className="uiBtn sm" onClick={() => remove(editing)}>{t("Remove")}</button>
-          </div>
-          <button type="button" className="uiClose uiCloseSm" aria-label={t("Close color editor")} onClick={() => onEdit(null)}><XIcon size={14} /></button>
+      </span>
+      <div className="appearanceGroupBody">
+        <div className="paletteSwatches" role="group" aria-label={t("Colors of {name}", { name: group.name })}>
+          {group.colors.map((c, i) => (
+            <button key={i} type="button" className={"colorBtn inkSwatch paletteSwatch" + (editing === i ? " selected" : "")}
+              style={{ background: swatchCss(c) }} title={`${name(c)} · ${Math.round(c.alpha * 100)}%`}
+              aria-label={t("{name}, {pct}% opaque", { name: name(c), pct: Math.round(c.alpha * 100) })} aria-pressed={editing === i}
+              onClick={() => onEdit(editing === i ? null : i)} />
+          ))}
+          <button type="button" className="colorBtn inkSwatch paletteSwatch paletteAdd" title={t("Add color")} aria-label={t("Add color to {name}", { name: group.name })}
+            disabled={group.colors.length >= MAX_GROUP_COLORS} onClick={add}><PlusIcon size={14} /></button>
         </div>
-      ) : null}
-    </div>
+        {open ? (
+          <div className="paletteEditor" role="group" aria-label={t("Edit color")}>
+            <ColorPicker value={open} onChange={(c) => setColor(editing, c)} />
+            <div className="paletteEditorSide">
+              <span className="paletteEditorName">{name(open)}</span>
+              <span className="settingDesc">{t("Text highlights use the opacity; pens take it as their stroke opacity.")}</span>
+              <span className="settingDesc">{t("Highlights and strokes made already keep their colors.")}</span>
+              <button type="button" className="uiBtn sm" onClick={() => remove(editing)}>{t("Remove")}</button>
+            </div>
+            <button type="button" className="uiClose uiCloseSm" aria-label={t("Close color editor")} onClick={() => onEdit(null)}><XIcon size={14} /></button>
+          </div>
+        ) : null}
+      </div>
+    </Row>
   );
 }
 
@@ -176,7 +177,7 @@ export function AppearanceSettings({ value }) {
       <PaneHead icon={ContrastIcon} title={t("Appearance")} />
 
       <Section title={t("Theme")} scope="account" prefs={SECTION_PREFS.appearance["Theme"]}>
-        <div className="themeGallery">
+        <div className="themeGallery setMedia">
           <PictureChoices label={t("Theme")} value={value.theme} onChange={value.setTheme} columns={4}
             options={THEME_CHOICES.map(([id, label, hint]) => ({ value: id, label, hint, preview: <ThemePreview theme={id} scheme={themeScheme(id)} /> }))} />
         </div>
@@ -187,10 +188,12 @@ export function AppearanceSettings({ value }) {
       </Section>
 
       {/* One card for the one palette: which group each picker shows
-          first, then the groups themselves, so what the colors are for
-          reads before the swatches; Reset colors and Add group, which act
-          on the groups, both on its rule (one under the other where the
-          line has no room for both: a small phone at a large size). */}
+          first, then, under their own caption, the groups themselves, so
+          what the colors are for reads before the swatches and a group's
+          name ("Ink highlight") is not taken for a picker's ("Ink
+          highlights"); Reset colors and Add group, which act on the
+          groups, both on its rule (one under the other where the line has
+          no room for both: a small phone at a large size). */}
       <Section title={t("Colors")} scope="account" prefs={SECTION_PREFS.appearance["Colors"]}
         action={(
           <span className="appearanceColorActions">
@@ -220,6 +223,7 @@ export function AppearanceSettings({ value }) {
           title={t("The colors a text box's menu offers; boxes are opaque.")}>
           <GroupSelect label={t("Text boxes")} value={palette.pickers.text} palette={palette} onPick={setPicker("text")} />
         </Row>
+        <div className="setSubCaption">{t("Color groups")}</div>
         {palette.groups.map((g) => (
           <PaletteGroup key={g.id} group={g} used={isUsed(g)} canAdd={palette.groups.length < MAX_GROUPS} canDelete={palette.groups.length > 1}
             editing={editing?.id === g.id ? editing.index : null} onEdit={(index) => setEditing(index === null ? null : { id: g.id, index })}

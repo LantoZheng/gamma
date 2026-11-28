@@ -47,7 +47,7 @@ export function WorkspaceList({ label, items, renderRow, view, onView, onIntent 
         options={["all", ...kinds].map((k) => [k, KIND_WORDS[k], null, null, counts[k]])} />
     ) : null}
     {searching ? (
-      <span className="wsListTools">
+      <span className="listTools">
         <FilterField value={query} onChange={(next) => onView({ query: next })} label={t("Filter workspaces")} placeholder={t("Filter workspaces…")} />
         <MenuSelect label={t("Sort workspaces")} value={sort} onChange={(next) => onView({ sort: next })} options={SORT_OPTIONS}
           display={<><ArrowUpDownIcon size={14} />{t(SORT_OPTIONS.find(([v]) => v === sort)[1])}</>} />

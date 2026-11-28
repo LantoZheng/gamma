@@ -772,9 +772,12 @@ retries, presence, the caret throttle), `sessionState`, `settings`
 above), `mdMarks` (the formatting hotkeys' toggle), `logseqPdfModel` (tree
 ops), `blockHistory` (the undo classifier), `menuAim` (the safe-triangle
 geometry), `themes` (the design tokens: the desktop copy, the pre-paint's
-theme lists, every theme resolving, the contrast ratchet),
-`designTokens` (the raw-value ratchet on the stylesheets, and no
-`(pointer: coarse)` rule sizing a control but the text box's handle),
+theme lists, every theme resolving, the contrast ratchet and the hint's
+and the tone words' 4.5:1 floor),
+`designTokens` (the raw-value ratchet on the stylesheets, spacing
+included and none of it raw under `settings/`; the scaled tokens declared
+again on the control reset; and no `(pointer: coarse)` rule sizing a
+control but the text box's handle),
 `inert` (no string given to the `inert` prop in `src`, and React writing
 the attribute for true and removing it for false), `uiConventions` (the
 conventions ratchet over `src/`: the press helpers, pointer.js,

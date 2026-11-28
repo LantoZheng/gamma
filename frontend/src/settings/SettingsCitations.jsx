@@ -52,10 +52,12 @@ const SAMPLE = [
 
 // The sample in `style` and `locale`: its citation (a note style's note)
 // and its bibliography, a block of the card of its own under the two rows
-// that make it, between hairlines from the rows' text column, level with
-// that text and set off by a rule at its left, not a box (the card holds
-// it already). The last render stays on screen while the next one is made,
-// so changing the style does not make the preview jump.
+// that make it, between hairlines from the rows' text column: a rule on
+// the rows' icon line sets it off, not a box (the card holds it already),
+// and its words stand on their text line. Its class is its own: the
+// viewer's floating citation tip is `.citePreview`. The last render stays
+// on screen while the next one is made, so changing the style does not
+// make the preview jump.
 function StylePreview({ style, locale }) {
   const [shown, setShown] = React.useState(null);  // {citation, bibliography, note} | {error}
   React.useEffect(() => {
@@ -67,7 +69,7 @@ function StylePreview({ style, locale }) {
   }, [style, locale]);
   if (shown?.error) return <FormNotice>{t("Could not show this style: {message}", { message: shown.error })}</FormNotice>;
   return (
-    <div className="citePreview">
+    <div className="citeStylePreview">
       <div className={`citeSample${shown ? "" : " loadingHint"}`} aria-label={t("Preview of the style")} role="group">
         {shown ? <>
           <span className="citeLabel">{shown.note ? t("In a note") : t("In the text")}</span>
@@ -148,9 +150,10 @@ export function CitationSettings({ value, keybindings, setStatus }) {
   // Add style… waits for the list, which says whether the repository may
   // be asked here and how many styles the account may still add. It is the
   // one way in: the Style menu lists what is added, Your styles adds, from
-  // its box's head, beside the filter.
+  // its header line, as Colors' Add group does, so the box's head shows
+  // only once there is a filter to hold.
   const addButton = added.own ? (
-    <button type="button" className="uiBtn sm citeAdd" disabled={!added.loaded} onClick={() => setAdding(true)}><PlusIcon size={14} />{t("Add style…")}</button>
+    <button type="button" className="uiBtn sm" disabled={!added.loaded} onClick={() => setAdding(true)}><PlusIcon size={14} />{t("Add style…")}</button>
   ) : null;
   const mine = added.styles;
   // The filter shows past eight styles, and stays while it holds words, so
@@ -186,19 +189,12 @@ export function CitationSettings({ value, keybindings, setStatus }) {
       </Row>
     </Section>
 
-    <Section title={t("Your styles")} plain>
-      {added.error ? (
-        <FormNotice className="citeNotice">
-          {t("Could not read your styles: {message}", { message: added.error })}{" "}
-          <button type="button" className="uiBtn sm" onClick={() => loadStyles({ force: true })}>{t("Try again")}</button>
-        </FormNotice>
-      ) : null}
-      {error ? <FormNotice className="citeNotice">{error}</FormNotice> : null}
+    {/* The box of styles under its label, Add style… on the label's
+        line, then what went wrong with it and the credit, each a line of
+        the pane's flow on S1. */}
+    <Section title={t("Your styles")} plain action={addButton}>
       <ScrollBox className="citeStyleList" label={t("Your styles")}
-        head={filtering || addButton ? <>
-          {filtering ? <FilterField value={query} onChange={setQuery} label={t("Filter styles")} /> : null}
-          {addButton}
-        </> : null}
+        head={filtering ? <FilterField value={query} onChange={setQuery} label={t("Filter styles")} /> : null}
         count={mine.length ? { shown: shown.length, total: mine.length,
           label: tn("{n} of {max} style", "{n} of {max} styles", mine.length, { max: added.limit }) } : null}>
         {!added.loaded ? <Empty icon={QuoteMarkIcon} loading>{t("Loading…")}</Empty>
@@ -220,6 +216,13 @@ export function CitationSettings({ value, keybindings, setStatus }) {
           </Row>
         ))}
       </ScrollBox>
+      {added.error ? (
+        <FormNotice className="citeNotice">
+          {t("Could not read your styles: {message}", { message: added.error })}{" "}
+          <button type="button" className="uiBtn sm" onClick={() => loadStyles({ force: true })}>{t("Try again")}</button>
+        </FormNotice>
+      ) : null}
+      {error ? <FormNotice className="citeNotice">{error}</FormNotice> : null}
       {/* The styles' and locales' license (CC BY-SA 3.0) asks for the
           credit; citations/styles/README.md says this is where it is. */}
       <p className="settingsPaneHint citeCredit">{t("The styles and their languages come from the {project} project, under {license}.", {

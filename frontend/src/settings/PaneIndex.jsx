@@ -113,7 +113,10 @@ export function PaneIndex({ sections, label }) {
   }, [labelsKey]);
 
   // Stuck at the pane's top (it stands 1 px above it), the bar draws its
-  // hairline.
+  // hairline. Any other jump into the pane (a search result, a link from
+  // another pane: their scrollIntoView) lands a header where this bar's
+  // own does, GAP under it: --set-landing, which the headers' scroll margin
+  // reads (settings.css).
   React.useEffect(() => {
     const root = rootRef.current;
     const scroller = scrollerOf(root);
@@ -122,7 +125,11 @@ export function PaneIndex({ sections, label }) {
       root.toggleAttribute("data-stuck", entry.intersectionRatio < 1 && entry.boundingClientRect.top < entry.rootBounds.top + 1);
     }, { root: scroller, threshold: [1] });
     stuck.observe(root);
-    return () => stuck.disconnect();
+    const land = () => scroller.style.setProperty("--set-landing", `${root.offsetHeight + GAP}px`);
+    const sized = new ResizeObserver(land);
+    land();
+    sized.observe(root);
+    return () => { stuck.disconnect(); sized.disconnect(); scroller.style.removeProperty("--set-landing"); };
   }, []);
 
   // The lit chip stays in the strip's view.

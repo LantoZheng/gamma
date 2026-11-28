@@ -171,9 +171,9 @@ function ModelKnobs({ value }) {
 // The workspace's glossary in one language (GET /api/translate/terms),
 // first the one translated into, another a pick of the box's language
 // menu away: a row per term, the term and its translation, filtered past
-// eight. A writer of the workspace adds one (Add term, in the box's head
-// beside the language it adds to), edits one in the same dialog and
-// deletes one; a reader sees the rows
+// eight. A writer of the workspace adds one (Add term, on the section's
+// header line, as every list's Add is: it adds to the language the box's
+// menu names), edits one in the same dialog and deletes one; a reader sees the rows
 // alone. A chat model renders each term as it says; a service takes none,
 // which the section says while one translates. A changed term leaves the
 // paragraphs on screen as they are (docs/dev/translation.md "The glossary").
@@ -211,26 +211,25 @@ function Glossary({ value }) {
   const words = queryWords(query);
   const shown = terms.filter((term) => matchesWords(words, term.source, term.target, term.by));
   // The box's head: whose terms it shows ("Into English", a menu of the
-  // languages), then the filter, past eight terms and while it holds
-  // words, so a delete that brings the list to eight leaves a way to clear
-  // them, and, at its end, Add term, which adds to the language the menu
-  // names.
+  // languages), then, at its end, the filter, past eight terms and while
+  // it holds words, so a delete that brings the list to eight leaves a way
+  // to clear them.
   const head = (
     <>
       <MenuSelect label={t("Glossary language")} value={lang} onChange={(code) => { setPicked(code); setQuery(""); }} options={TRANSLATE_LANGS}
         display={t("Into {lang}", { lang: langName })} />
       {terms.length > 8 || query ? <FilterField value={query} onChange={setQuery} label={t("Filter terms")} /> : null}
-      {canEdit ? (
-        <button type="button" className="uiBtn sm glossaryAdd" disabled={busy || full} onClick={() => { setError(""); setEditor({ source: "", target: "" }); }}
-          title={full ? t("The glossary holds {n} terms in a language at most. Delete one to add another.", { n: info.max })
-            : t("A term and how to translate it into {lang}", { lang: langName })}>
-          <PlusIcon size={14} />{t("Add term")}
-        </button>
-      ) : null}
     </>
   );
+  const add = canEdit ? (
+    <button type="button" className="uiBtn sm" disabled={busy || full} onClick={() => { setError(""); setEditor({ source: "", target: "" }); }}
+      title={full ? t("The glossary holds {n} terms in a language at most. Delete one to add another.", { n: info.max })
+        : t("A term and how to translate it into {lang}", { lang: langName })}>
+      <PlusIcon size={14} />{t("Add term")}
+    </button>
+  ) : null;
   return <>
-    <Section title={t("Glossary")} plain>
+    <Section title={t("Glossary")} action={add} plain>
       <p className="settingsPaneHint glossaryIntro">{t("How this workspace's translations render each term, when a chat model translates")}</p>
       {service ? (
         <FormNotice tone="warn" className="glossaryNotice">

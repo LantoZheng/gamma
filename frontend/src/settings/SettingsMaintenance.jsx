@@ -67,16 +67,17 @@ const COLUMN_WORDS = { paper: T("Paper"), meta: T("Metadata"), fetched: T("Fetch
 const SEARCH_AT = 8;
 // The tiles, each named by what it counts, which is what it shows pressed
 // (paperHealth.js PAPER_FILTERS): [filter, icon, label, title, what a press does].
+// The label leads the tile, over its count, so it is worded as a label.
 const TILES = [
-  ["attention", AlertCircleIcon, T("need attention"),
+  ["attention", AlertCircleIcon, T("Need attention"),
     T("Papers missing metadata or holding an unverified record, without a text layer, or not in the search index"), T("Show them")],
-  ["meta", PaperIcon, T("to fetch"),
+  ["meta", PaperIcon, T("To fetch"),
     T("Papers with no metadata, or a record nothing confirmed (an AI guess, an unconfirmed identifier): Fetch, under the table, looks them up"),
     T("Show the papers without a verified record")],
-  ["text", FileTextIcon, T("without text"),
+  ["text", FileTextIcon, T("Without text"),
     T("PDFs that yielded no text, scanned or image-only: choose Recognize text in this PDF in the Document menu"),
     T("Show the papers without a text layer")],
-  ["index", SearchIcon, T("to index"),
+  ["index", SearchIcon, T("To index"),
     T("Papers the search index is missing, holds at an older extractor version or has not read yet: Index, under the table, reads them"),
     T("Show the papers not in the index")],
 ];
@@ -317,8 +318,11 @@ function PapersSection({ value }) {
     </span>
   );
 
+  // With papers the tiles and the table are the section's own surfaces
+  // (plain); until then its card holds the loading, failed or empty line,
+  // which reads as a row there rather than a centred note in the pane.
   return (
-    <Section title={t("Papers")} plain action={<ActionMenu label={T("More")} icon={MoreIcon} iconOnly items={more} />}>
+    <Section title={t("Papers")} plain={!!list.length} action={<ActionMenu label={T("More")} icon={MoreIcon} iconOnly items={more} />}>
       {papers === null ? <Empty icon={ListIcon} loading>{t("Loading…")}</Empty> : null}
       {error ? (
         <FormNotice>
@@ -330,7 +334,7 @@ function PapersSection({ value }) {
       {list.length ? (
         <>
           {/* each tile "n / total", named by what it counts; with none, only a reading */}
-          <div className="setStats fit">
+          <div className="setStats">
             {TILES.map(([key, Icon, label, title, action]) => {
               const n = counts[key];
               const on = shownFilter === key;
@@ -343,7 +347,8 @@ function PapersSection({ value }) {
               );
             })}
           </div>
-          <ScrollBox className="metaStatBox" label={t("Papers")} fade="end" maxHeight={360} foot={batchRow}
+          {/* bounded past eight papers (`rows`: its one child is the table) */}
+          <ScrollBox className="metaStatBox" label={t("Papers")} fade="end" maxHeight={360} rows={shown.length} foot={batchRow}
             head={list.length > SEARCH_AT || query ? (
               <FilterField value={query} onChange={setQuery} label={t("Filter papers")} placeholder={t("Filter papers by title…")} />
             ) : null}

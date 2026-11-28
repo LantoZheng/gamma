@@ -19,10 +19,10 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  text-align: right;
+  text-align: end;
 }
 /* The characters' box has room for the longest budget, 1,000,000 (seven
-   digits), beside its unit: 7ch at the box's own size (--fs-sm), its left
+   digits), beside its unit: 7ch at the box's own size (--fs-sm), its start
    padding and border, and the unit's room (settings.css .unitInput), so no
    figure is cut. */
 .budgetChars { flex-shrink: 0; font-size: var(--fs-sm); }
@@ -30,9 +30,12 @@
   width: calc(7ch + 10px + 11px + var(--space-3) + var(--unit-ch, 0) * 0.65 * var(--fs-2xs) + 2px + var(--space-2));
 }
 
-/* A narrow pane: the row's control goes under its text (settings.css), and
-   the track takes what the line has. */
+/* A narrow pane: the row's control goes under its text (settings.css) and
+   spans its cell, S2 to E1: the track on a line of its own, then the pages
+   from S2 and the characters' box ending on E1, as every control there
+   ends. */
 @container settings-pane (max-width: 36rem) {
-  .budgetSlider { flex-wrap: wrap; row-gap: var(--space-2); }
-  .budgetRange { width: min(calc(160px * var(--ui-scale, 1)), 45cqi); }
+  .budgetSlider { display: flex; flex-wrap: wrap; justify-content: space-between; row-gap: var(--space-2); width: 100%; }
+  .budgetRange { flex: 1 0 100%; width: auto; }
+  .budgetPages { width: auto; text-align: start; }
 }

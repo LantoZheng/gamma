@@ -169,7 +169,7 @@ export function CloudSignInSettings({ setStatus, action }) {
             onChange={set("share_host")} />
         ) : null}
         <button type="button" className="uiBtn sm ghost cloudDetailsToggle" aria-expanded={open} onClick={() => setDetails(!open)}>
-          <Chevron open={open} dir="right" />
+          <Chevron open={open} dir="right" size={16} />
           <span>{t("Connection details")}</span>
           <span className="cloudDetailsSummary">{summary}</span>
         </button>

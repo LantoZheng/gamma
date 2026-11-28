@@ -233,8 +233,9 @@ export function OnlineSearchSettings() {
         disabled={!canEdit || busy} onChange={setEngine} />
     </Row>
     {/* The engines hang under the choice; their rows are the search
-        target for "Online search services". */}
-    <div className="setSubRows" data-setting={t("Online search services")}>
+        target for "Online search services". A choice not set up says so
+        first, a note on their S1 (the choice's text line, settingsTools.css). */}
+    <div className="setSubRows webEngines" data-setting={t("Online search services")}>
       {missing ? (
         <FormNotice tone="warn">{t("{service} is not set up, so chats have no web search. Set it up below, or choose another.", { service: missing.label })}</FormNotice>
       ) : null}

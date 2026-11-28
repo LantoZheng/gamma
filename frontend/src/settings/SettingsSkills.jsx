@@ -315,8 +315,10 @@ export function SkillsSettings({ canEdit, confirm, setStatus }) {
     {clash ? (
       <FormNotice tone="warn">
         {clash.name ? t("You already have a skill /{name}. Replace it with the imported one?", { name: clash.name }) : clash.detail}{" "}
-        <button type="button" className="uiBtn sm danger" onClick={() => upload(clash.text, true)}>{t("Replace")}</button>{" "}
-        <button type="button" className="uiBtn sm" onClick={() => setClash(null)}>{t("Cancel")}</button>
+        <span className="setControlGroup">
+          <button type="button" className="uiBtn sm danger" onClick={() => upload(clash.text, true)}>{t("Replace")}</button>
+          <button type="button" className="uiBtn sm" onClick={() => setClash(null)}>{t("Cancel")}</button>
+        </span>
       </FormNotice>
     ) : null}
     {error ? <FormNotice>{error}</FormNotice> : null}

@@ -102,7 +102,8 @@ function HighlighterEditor({ p, hl, colors, id, group, act }) {
   return (
     <div className="hlEditor" id={id} role="region" aria-label={t("Edit {name}", { name })}>
       <div className="hlEditorHead">
-        <span className="hlTileGlyph" aria-hidden="true"><HighlighterGlyph preset={p} /></span>
+        {/* the look in a bar card's tile, so the name stands where a bar item's label does */}
+        <span className="barCardIcon" aria-hidden="true"><span className="hlTileGlyph"><HighlighterGlyph preset={p} /></span></span>
         <NameInput className="aiKeyInput hlName" value={p.name} allowEmpty maxLength={MAX_PRESET_NAME} placeholder={look}
           aria-label={t("Name of {look}", { look })} onCommit={(next) => edit({ name: next })} />
         <span className="hlEditorWhere">{key ? t("Key {n}", { n: key }) : ""}</span>
@@ -266,20 +267,23 @@ export function TextHighlighters({ hl, presets, palette, stripHidden = false, on
           </button>
         </>
       )}>
-      <div className="barCfg hlCfg" data-frame="highlighters" ref={rootRef}>
+      <div className="barCfg hlCfg" data-frame="highlighters" ref={rootRef} role="group" aria-label={t("Text highlighters")}>
         {stripHidden ? (
           <FormNotice tone="info" className="hlStripOff">
             <span>{t("Hidden from the strip: these are in its ⋯ menu.")}</span>
             {onShowStrip ? <button type="button" className="uiBtn sm" onClick={onShowStrip}>{t("Show on the strip")}</button> : null}
           </FormNotice>
         ) : null}
-        {zone("shown", shown, {
-          caption: t("On the strip"), detail: t("{n} of {max}", { n: shown.length, max: MAX_SHOWN_PRESETS }),
-          empty: t("Drag a highlighter here to put it on the strip."),
-        })}
-        <Caption className="barLegend" title={t("Each is a style and a color, named if you like. The shown ones are buttons on the viewer's strip and in the selection bar; hidden ones are rows of a highlighter's menu, and the keys count them too.")}>
-          {t("Up to {n} show on the strip; keys 1–9 choose them in this order", { n: MAX_SHOWN_PRESETS })}
-        </Caption>
+        {/* the strip's tiles and their line, held together as a bar's miniature and its line are */}
+        <div className="barCfgStage">
+          {zone("shown", shown, {
+            caption: t("On the strip"), detail: t("{n} of {max}", { n: shown.length, max: MAX_SHOWN_PRESETS }),
+            empty: t("Drag a highlighter here to put it on the strip."),
+          })}
+          <Caption className="barLegend" title={t("Each is a style and a color, named if you like. The shown ones are buttons on the viewer's strip and in the selection bar; hidden ones are rows of a highlighter's menu, and the keys count them too.")}>
+            {t("Up to {n} show on the strip; keys 1–9 choose them in this order", { n: MAX_SHOWN_PRESETS })}
+          </Caption>
+        </div>
         {zone("hidden", hidden, {
           icon: EyeOffIcon, caption: t("Hidden highlighters"), detail: t("In a highlighter's menu"),
           empty: t("Drag one here to keep it off the strip."),

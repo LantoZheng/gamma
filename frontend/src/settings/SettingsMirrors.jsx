@@ -306,7 +306,7 @@ export function MirrorConflicts({ mirror, onClose, setStatus, closeSettings, pag
   }
   const section = (
     <Section title={page ? t("Conflicts") : t("Conflicts · {name}", { name: mirror.name })} action={(
-      <span className="aiProvActions">
+      <span className="setHeadAction">
         {kind === "zotero" ? (
           <Segmented value={shown} onChange={setShown}
             options={[["open", t("Open ({n})", { n: items?.length ?? mirror.conflicts_open })], ["resolved", t("Resolved")]]} />

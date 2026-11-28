@@ -159,7 +159,7 @@ function PromptAccordion({ items }) {
         return (
           <div key={key} className={`setAcc ${isOpen ? "open" : ""}`} data-setting={found ? t(label) : undefined}>
             <button type="button" className="setAccHead" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : key)}>
-              <span className="setIcon"><Icon size={14} /></span>
+              <span className="setIcon"><Icon size={16} /></span>
               <span className="setAccText">
                 <span className="setAccName settingLabel">
                   {t(label)}

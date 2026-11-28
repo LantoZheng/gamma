@@ -46,9 +46,11 @@ function ScrollCount({ shown, total, label = "" }) {
 // makes the scroller a named, focusable region (`label`), for one that
 // holds text but no control, so the keyboard can scroll it. `bodyRef`
 // reaches the scroller. Its content is a card's list of rows (`setRows`,
-// settings.css): a `Row` or a `PersonRow` in it looks as in a card.
+// settings.css): a `Row` or a `PersonRow` in it looks as in a card, on the
+// card's lines; `density="compact"` makes them a compact list's (one line
+// each, --layout-row-compact high: shortcuts, styles, pickers).
 export function ScrollBox({ label, head, foot, count, rows, boundAt = 8, maxHeight, height, fade = "both", focusable = false,
-  className = "", bodyRef = null, children }) {
+  density, className = "", bodyRef = null, children }) {
   const own = React.useRef(null);
   const ref = bodyRef || own;
   useScrollEdges(ref);
@@ -64,7 +66,7 @@ export function ScrollBox({ label, head, foot, count, rows, boundAt = 8, maxHeig
       {head ? <div className="scrollBoxHead">{head}</div> : null}
       <div ref={ref} className="scrollBoxBody" data-fade={fade}
         {...(focusable ? { tabIndex: 0, role: "region", "aria-label": label } : {})}>
-        <div className="scrollBoxContent setRows">{children}</div>
+        <div className={`scrollBoxContent setRows${density === "compact" ? " compact" : ""}`}>{children}</div>
       </div>
       <div className="scrollBoxEdge" aria-hidden="true" />
       {foot || counted ? (

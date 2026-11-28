@@ -535,7 +535,7 @@ export function IntegrationSettings({ workspaceId, setStatus }) {
       </button>
     ) : null}>
       {data ? (
-        <Collapse open={setupOpen} id={setupId}>
+        <Collapse open={setupOpen} id={setupId} className="intgSetup setMedia">
           <div className="integrationDetails">
             <GlyphChoices label={t("Assistant")} value={assistant} onChange={setAssistant} options={ASSISTANT_TILES} />
             {steps}
@@ -547,10 +547,11 @@ export function IntegrationSettings({ workspaceId, setStatus }) {
   // Every connection by group, New token… on the rule (tokens are listed
   // here with the rest: no section of their own), and Refresh beside it
   // once there is a list to read again (the pane reads it again anyway as
-  // the window comes back into focus or view, where a new one shows up).
+  // the window comes back into focus or view, where a new one shows up),
+  // the two 8 apart, ending on E1.
   const apps = (
     <Section key="apps" title={t("Connected apps")} guide="settings.assistantAccess" action={(
-      <span className="aiProvActions">
+      <span className="setHeadAction">
         {groups.length ? (
           <button type="button" className="uiBtn sm iconSq" aria-label={t("Refresh")} title={t("Refresh")} onClick={() => refresh()}>
             <RefreshIcon size={16} />
@@ -562,8 +563,8 @@ export function IntegrationSettings({ workspaceId, setStatus }) {
         </button>
       </span>
     )}>
-      {data ? groups.length ? groups.map((group, n) => <React.Fragment key={group.kind}>
-        {groups.length > 1 ? <div className={`intgGroupHead${n ? " later" : ""}`}>{t(GROUP_WORDS[group.kind])}</div> : null}
+      {data ? groups.length ? groups.map((group) => <React.Fragment key={group.kind}>
+        {groups.length > 1 ? <div className="setSubCaption">{t(GROUP_WORDS[group.kind])}</div> : null}
         {group.items.map((item) => <ConnectionRow key={item.id} item={item} names={names} busy={revoking} open={watching === item.id}
           onRevoke={revoke} onEdit={setEditing} onChanges={(row) => setWatching(watching === row.id ? "" : row.id)} />)}
       </React.Fragment>) : <Empty icon={LinkIcon}>{t("No connected apps yet: connect an assistant or make a token.")}</Empty> : null}

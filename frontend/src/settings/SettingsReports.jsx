@@ -92,12 +92,14 @@ export function ContentReports({ setStatus, confirm, openable = new Set() }) {
       options={[["open", T("Open"), null, null, data.open], ["resolved", T("Resolved"), null, null, resolved]]} />
   ) : null;
   const now = Date.now();
+  // Read, the list is the section's own card (plain); until then the
+  // section's card holds the loading or failed line, as a row.
   return (
-    <Section title={t("Reports")} tag={forwarded} action={switcher} plain>
+    <Section title={t("Reports")} tag={forwarded} action={switcher} plain={!!data}>
       {errorLine}
       {!data ? (errorLine ? null : <Empty icon={FlagIcon} loading>{t("Loading…")}</Empty>) : (
         // (no count in the foot: the Open / Resolved switch on the rule says how many)
-        <ScrollBox label={t("Reports")} className="usersReports" rows={list.length}>
+        <ScrollBox label={t("Reports")} rows={list.length}>
           {!all.length ? (
             <Empty icon={FlagIcon}>
               <span>{t("Nothing reported here yet.")}</span>

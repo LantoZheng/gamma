@@ -316,15 +316,18 @@ export function BarConfigurator({
           {t("Reset")}
         </button>
       )}>
-      <div className="barCfg" data-frame={frame} ref={rootRef}>
+      {/* the plain section's card, named by its title as the kit's cards are */}
+      <div className="barCfg" data-frame={frame} ref={rootRef} role="group" aria-label={title}>
         <div className="barCfgHead" role="group" aria-label={t("Preview")}>
           <span className="barCfgHeadLabel" aria-hidden="true">{t("Preview")}</span>
           <Segmented value={preview} onChange={setPreview} options={choices.map(([id, word]) => [id, word])} />
         </div>
+        {/* the miniature with its line; then the tray and the card, under
+            it or, for the strip, beside it */}
         <div className="barCfgBody">
-          <div className="barCfgStage">{stage}{legend}{strip ? null : tray}</div>
+          <div className="barCfgStage">{stage}{legend}</div>
           <div className="barCfgSide">
-            {strip ? tray : null}
+            {tray}
             {sel ? (
               <BarCard bar={bar} layout={layout} item={sel} icons={icons} strip={strip}
                 zone={zoneOf(sel.id)} zoneList={inZone(zoneOf(sel.id))}
@@ -440,9 +443,11 @@ export function BarNote({ icon: Icon, children }) {
 // muted; the Export button the section's switch turns on and off at full
 // strength, and a dashed gap where it would be while off. A picture only,
 // no chip a press would seem to reach: the switch under it is the control.
+// In its card a media block (`setMedia`), across the card as the page's
+// own header runs the page's width.
 export function PageHeaderPreview({ exportOn }) {
   return (
-    <div className="barWin pageHead" aria-hidden="true">
+    <div className="barWin pageHead setMedia" aria-hidden="true">
       <div className="barMiniHead">
         <span className="barMiniTitle">{t("Patterns in nature")}</span>
         <span className="barMiniHeadBtns">

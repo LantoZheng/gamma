@@ -1,8 +1,9 @@
 // Settings → Account & sync (pane id `account`), the pane Settings opens on:
-// a profile page. Its head is the person — the rail card's initial avatar,
-// larger, the name with its admin or guest tag and one line on how the
-// account signs in (a guest's says when it is deleted); an admin gets a way
-// to their account in Users instead of an editor here. Then:
+// a profile page. Its head is the person, a card of one media row — the
+// rail card's initial avatar, the name with its admin or guest tag and one
+// line on how the account signs in (a guest's says when it is deleted); an
+// admin gets a way to their account in Users instead of an editor here.
+// Then:
 // - Storage: the account's own storage, its personal workspaces together
 //   (GET /api/workspaces/mine `account`, the number the quota bounds and the
 //   rail card shows), split by workspace (StorageBreakdown); a workspace
@@ -52,7 +53,7 @@ export function AccountSettings({ value, workspace }) {
   );
 }
 
-// Who is signed in, the way the rail's card shows them, larger. An
+// Who is signed in, the way the rail's card shows them. An
 // account linked to Gamma Cloud signs in either way, as that cloud
 // account too; one that is not signs in with its password here (a cloud
 // account made here without a password is always linked: Unlink is
@@ -68,7 +69,7 @@ function ProfileHead({ me, isAdmin, isGuest, guestExpiresAt, cloud }) {
     ? t("Deleted at {time}", { time: fmtDate(guestExpiresAt, { dateStyle: "medium", timeStyle: "short" }) }) : undefined;
   return (
     <div className="acctProfile">
-      <span className="acctAvatar" aria-hidden="true">{isGuest ? <UserIcon size={20} /> : (me || "?").slice(0, 1).toUpperCase()}</span>
+      <span className="acctAvatar" aria-hidden="true">{isGuest ? <UserIcon size={16} /> : (me || "?").slice(0, 1).toUpperCase()}</span>
       <span className="acctProfileText">
         <span className="acctName">
           <span className="acctNameText">{me}</span>

@@ -223,32 +223,41 @@ export function SnapshotBrowser({ spaces, wsId, onWs, picked, onPick, filter, on
   // The timeline's head: the filters that filter something, on one line
   // where the box has room (snapshotBrowser.css: a narrow one keeps the
   // kinds' dots and counts, their words in each chip's name and title).
-  // The kinds are one choice; Damaged, a state, narrows whichever is picked.
+  // The kinds are one choice, at the head's start; Damaged, a state, and
+  // Kept in narrow whichever is picked, at its end (as a log's level and
+  // its filter field stand).
   const head = kinds.length || damaged || places.length ? (
     <div className="snapFilters">
       {kinds.length ? (
         <Segmented value={shown.kind} onChange={(kind) => setF({ kind })}
           options={kinds.map(([kind, n]) => [kind, KIND_WORDS[kind](), KIND_DOTS[kind] || null, null, n])} />
       ) : null}
-      {damaged ? (
-        <button type="button" className={`uiBtn sm danger${shown.damaged ? " on" : ""}`} aria-pressed={shown.damaged}
-          title={t("Only the damaged snapshots")} onClick={() => setF({ damaged: !shown.damaged })}>
-          <TimelineDot tone="danger" />{tn("{n} damaged", "{n} damaged", damaged)}
-        </button>
-      ) : null}
-      {places.length ? (
-        <MenuSelect label={t("Kept in")} value={shown.kept} onChange={(kept) => setF({ kept })}
-          display={t("Kept in: {place}", { place: placeWords(shown.kept) })}
-          options={places.map((place) => [place, placeWords(place)])} />
+      {damaged || places.length ? (
+        <span className="snapNarrow">
+          {damaged ? (
+            <button type="button" className={`uiBtn sm danger${shown.damaged ? " on" : ""}`} aria-pressed={shown.damaged}
+              title={t("Only the damaged snapshots")} onClick={() => setF({ damaged: !shown.damaged })}>
+              <TimelineDot tone="danger" />{tn("{n} damaged", "{n} damaged", damaged)}
+            </button>
+          ) : null}
+          {places.length ? (
+            <MenuSelect label={t("Kept in")} value={shown.kept} onChange={(kept) => setF({ kept })}
+              display={t("Kept in: {place}", { place: placeWords(shown.kept) })}
+              options={places.map((place) => [place, placeWords(place)])} />
+          ) : null}
+        </span>
       ) : null}
     </div>
   ) : null;
   const toneOfLine = (i) => toneOf(i, local);
-  // The foot: the size here and the manual slots; the total is the All
-  // chip's, said here only where no kind is offered (or nothing else is).
+  // The foot: the size here at its start, the manual slots at its end (on
+  // S1 and E1); the total is the All chip's, said here only where no kind
+  // is offered (or nothing else is).
   const bytes = all.reduce((n, i) => n + (i.local ? i.size : 0), 0);
-  const footWords = [bytes ? fmtBytes(bytes) : "", owner && max ? t("{n} of {max} manual slots used", { n: manual, max }) : ""].filter(Boolean);
-  const countLabel = [...(kinds.length && footWords.length ? [] : [tn("{n} snapshot", "{n} snapshots", all.length)]), ...footWords].join(" · ");
+  const size = bytes ? fmtBytes(bytes) : "";
+  const slots = all.length && owner && max ? t("{n} of {max} manual slots used", { n: manual, max }) : "";
+  const countLabel = [...(kinds.length && (size || slots) ? [] : [tn("{n} snapshot", "{n} snapshots", all.length)]), size]
+    .filter(Boolean).join(" · ");
   const stamp = (i) => i.at;
   const empty = loading ? <Empty icon={HistoryIcon} loading>{t("Loading…")}</Empty>
     : !all.length ? <Empty icon={HistoryIcon}>{owner || !ws ? t("No snapshots yet.") : t("No snapshots yet — only an owner takes them.")}</Empty>
@@ -316,7 +325,7 @@ export function SnapshotBrowser({ spaces, wsId, onWs, picked, onPick, filter, on
               }
             }}
             pending={pending} head={head} count={all.length ? { shown: items.length, total: all.length, label: countLabel } : null}
-            maxHeight={BOX_HEIGHT}
+            foot={slots || null} maxHeight={BOX_HEIGHT}
             empty={empty} />
         </TimelineDetail>
       )}

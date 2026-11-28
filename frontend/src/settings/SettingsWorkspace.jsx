@@ -518,9 +518,12 @@ export function ManageWorkspaceDialog({ wsId, me, admin, accounts, tasks, confir
     subtitle,
     action: canOpen ? <button className="uiBtn sm" onClick={onOpen}>{t("Open workspace")}</button> : null,
   } : {};
+  // A page's sections stand in the pane's own flow, on its rhythm (the
+  // first a head's gap under the head); a dialog stacks them in its form.
+  const Body = inline ? React.Fragment : "div";
   return (
     <Surface title={title} onClose={onClose} {...surface}>
-      <div className="settingsForm">
+      <Body {...(inline ? {} : { className: "settingsForm" })}>
         {!inline && subtitle ? <div className="settingsPaneHint">{subtitle}</div> : null}
         {!info && !ws.error ? <Empty icon={UsersIcon}>{t("Loading…")}</Empty> : null}
         {info ? (
@@ -615,12 +618,12 @@ export function ManageWorkspaceDialog({ wsId, me, admin, accounts, tasks, confir
         ) : null}
         {ws.error && !inviting && !renaming ? <div className="settingsPaneHint aiKeysError">{ws.error}</div> : null}
         {!inline ? (
-          <div className="reportModalBtns">
+          <DialogButtons>
             {canOpen || explicitMember ? <button className="uiBtn" onClick={onOpen}>{t("Open")}</button> : null}
             <button className="uiBtn primary" onClick={onClose}>{t("Done")}</button>
-          </div>
+          </DialogButtons>
         ) : null}
-      </div>
+      </Body>
       {renaming ? (
         <NameDialog title={t("Rename workspace")} label={t("Name")} initial={info?.name} submitLabel={t("Save")}
           busy={ws.busy} error={ws.error} onSubmit={saveName} onClose={() => { setRenaming(false); ws.setError(""); }} />
@@ -901,7 +904,9 @@ export function WorkspacesSettings({ value }) {
   return (
     <>
       <PaneHead icon={FoldersIcon} title={t("Workspaces")}>{t("Your libraries: open, share, export and sync them")}</PaneHead>
-      {!data && !error ? <Empty icon={UsersIcon} loading>{t("Loading…")}</Empty> : null}
+      {/* while the list is read, its section's card holds the loading line,
+          as a row, where the list will stand */}
+      {!data && !error ? <Section title={t("Your workspaces")}><Empty icon={FoldersIcon} loading>{t("Loading…")}</Empty></Section> : null}
       {error ? (
         <FormNotice>
           {t("Workspaces unavailable — {error}", { error })}{" "}
@@ -910,8 +915,8 @@ export function WorkspacesSettings({ value }) {
       ) : null}
       {data ? (
         <>
-          <Section title={t("Your workspaces")} plain action={(
-            <span className="aiProvActions">
+          <Section title={t("Your workspaces")} plain={!sync.loading} action={(
+            <span className="setHeadAction">
               <ActionMenu
                 label={T("Export all")} icon={ExportIcon} disabled={!all.some((w) => w.personal)}
                 items={[

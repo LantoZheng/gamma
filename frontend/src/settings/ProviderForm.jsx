@@ -9,7 +9,7 @@ import React from "react";
 import { MenuSelect } from "../shared/ui/Menus";
 import { composing } from "../shared/lib/hotkeys.js";
 import { billingLabel } from "../chat/tokenUsage";
-import { AccountPicker, Step, Field, CopyField, FormNotice, GlyphChoices, IconChoices, PasswordInput, Segmented } from "./SettingsKit";
+import { AccountPicker, Caption, DialogButtons, Step, Field, CopyField, FormNotice, GlyphChoices, IconChoices, PasswordInput, Segmented } from "./SettingsKit";
 import { FilterField } from "./ScrollBox.jsx";
 import { useAccounts } from "./SettingsWorkspace";
 import { modelList, onThisMachine } from "./providerEditor.js";
@@ -144,7 +144,7 @@ export function ServiceTiles({ sections, value, onPick }) {
           </div>
         );
       })}
-      {!shown.length ? <p className="setNotice">{t("No service matches “{query}”.", { query: query.trim() })}</p> : null}
+      {!shown.length ? <Caption>{t("No service matches “{query}”.", { query: query.trim() })}</Caption> : null}
     </div>
   );
 }
@@ -275,7 +275,7 @@ export function ProviderForm({ value, onCancel }) {
     : [stored?.key_hint ? t("Key {hint}", { hint: stored.key_hint }) : t("No key"), aiKeysForm.base_url.trim()].filter(Boolean).join(" · ");
 
   return (
-    <div className="settingsForm">
+    <div className="settingsForm aiConnForm">
       <Step n={1} title={editing ? t("Service") : t("Choose a service")}>
         {editing && !changing ? (
           <StepSummary glyph={<ProviderLogo service={service} size={20} />} action={t("Change")}
@@ -460,7 +460,7 @@ export function ProviderForm({ value, onCancel }) {
       ) : null}
 
       {aiKeysError ? <FormNotice>{aiKeysError}</FormNotice> : null}
-      <div className="reportModalBtns">
+      <DialogButtons>
         <button className="uiBtn" onClick={onCancel}>{t("Cancel")}</button>
         <button className="uiBtn primary" disabled={aiKeysBusy} onClick={submitAiProvider}>
           <MorphText>{aiKeysBusy
@@ -468,7 +468,7 @@ export function ProviderForm({ value, onCancel }) {
             : !editing || (oauth && ((aiKeysForm.oauthCallback || "").trim() || aiKeysForm.oauthReady))
               ? t("Connect") : t("Save changes")}</MorphText>
         </button>
-      </div>
+      </DialogButtons>
     </div>
   );
 }

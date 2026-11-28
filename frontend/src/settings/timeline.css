@@ -1,17 +1,18 @@
 /* Timeline (settings/Timeline.jsx): a git log's rail in a ScrollBox. Each
    line is one grid row — the day column (said where the day changes), the
-   dot column the rail runs through, the line's content — about 30 px at
-   100 % interface size. Sizes are rem so they follow the interface text
-   size together, whatever the font size of the part that reads them. The
+   dot column the rail runs through, the line's content — a data line's
+   height (--layout-row-data), the day on S1, the content ending on E1.
+   Column widths are rem so they follow the interface text size together,
+   whatever the font size of the part that reads them. The
    rail is each item's own segment (.tlItem::before, a head's too), so it
    runs on through a detail unfolded under its line and from a pending dot
    to the first line; the first and the last dots end it. */
 .timeline {
   --tl-inset: var(--space-2);
-  --tl-pad: calc(var(--set-pad-x, 14px) - var(--tl-inset)); /* a line's words at the rows' inset, as the head's */
+  --tl-pad: calc(var(--layout-inset) - 1px - var(--tl-inset)); /* a line's day on S1 (inside the 1 px edge, past the line's margin) */
   --tl-day-w: 3.75rem;
   --tl-dot-w: 1.5rem;
-  --tl-line-h: 1.875rem;
+  --tl-line-h: var(--layout-row-data);
   --tl-dot: 0.5625rem;
   container: timeline / inline-size;
 }
@@ -24,7 +25,7 @@
 .tlItem::before, .tlHead.rail::before {
   content: "";
   position: absolute;
-  left: calc(var(--tl-inset) + var(--tl-pad) + var(--tl-day-w) + var(--tl-dot-w) / 2 - 1px);
+  inset-inline-start: calc(var(--tl-inset) + var(--tl-pad) + var(--tl-day-w) + var(--tl-dot-w) / 2 - 1px);
   top: 0;
   bottom: 0;
   width: 2px;
@@ -45,7 +46,8 @@
   display: flex;
   align-items: center;
   min-height: var(--tl-line-h);
-  padding: 0 var(--space-4) 0 calc(var(--tl-inset) + var(--tl-pad) + var(--tl-day-w) + var(--tl-dot-w));
+  padding-inline: calc(var(--tl-inset) + var(--tl-pad) + var(--tl-day-w) + var(--tl-dot-w)) calc(var(--tl-inset) + var(--tl-pad));
+  line-height: var(--lh-caption);
   background: var(--scroll-fill, var(--bg-surface));
   box-shadow: inset 0 -1px 0 var(--border-subtle);
 }
@@ -56,11 +58,11 @@
   grid-template-columns: var(--tl-day-w) var(--tl-dot-w) minmax(0, 1fr);
   align-items: center;
   min-height: var(--tl-line-h);
-  margin: 0 var(--tl-inset);
-  padding: 0 var(--space-4) 0 var(--tl-pad);
+  margin-inline: var(--tl-inset);
+  padding-inline: var(--tl-pad);
   border-radius: var(--radius-sm);
   font-size: var(--fs-sm);
-  line-height: var(--lh-tight);
+  line-height: var(--lh-label); /* the data line's subject: 13/20 */
   color: var(--text-primary);
   cursor: pointer;
   transition: background-color var(--dur-fast);
@@ -75,12 +77,14 @@
 .tlDay {
   overflow: hidden;
   font-size: var(--fs-2xs);
+  line-height: var(--lh-caption);
   color: var(--text-hint);
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tlLine.selected .tlDay { color: var(--text-secondary); }
+/* On a fill (hover, the selection) the hint-voiced parts read a step brighter. */
+.tlLine:is(:hover, .selected) :is(.tlDay, .tlTime, .tlHint, .tlMeta) { color: var(--text-secondary); }
 .tlDotCell { display: flex; align-items: center; justify-content: center; align-self: stretch; }
 
 /* The dots: a ring of the box's fill around each keeps the rail off it. */
@@ -112,8 +116,9 @@
 .tlLine.selected .tlDot { scale: 1.35; box-shadow: 0 0 0 2px var(--bg-selected); }
 .tlLine.selected .tlDot[data-tone="warn"] { scale: 1.2; }
 
-/* A line's content (TimelineLine): the time, the title (cut first), a
-   hint, glyphs, and the size at the end. */
+/* A line's content (TimelineLine), in the data line's type roles: the
+   time, the title (cut first; the subject, 13/20 primary), a hint,
+   glyphs, and the size at the end (12/16 in the hint voice). */
 .tlBody { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
 /* The times one right-aligned column ("9:17 PM" under "12:05 PM"), wide
    enough for a 12-hour time in the line's own font size. */
@@ -121,15 +126,16 @@
   flex: none;
   min-width: 7.5ch;
   font-size: var(--fs-xs);
+  line-height: var(--lh-caption);
   color: var(--text-hint);
   font-variant-numeric: tabular-nums;
   text-align: end;
   white-space: nowrap;
 }
 .tlTitle { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tlHint { flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: var(--fs-xs); color: var(--text-hint); text-overflow: ellipsis; white-space: nowrap; }
+.tlHint { flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: var(--fs-xs); line-height: var(--lh-caption); color: var(--text-hint); text-overflow: ellipsis; white-space: nowrap; }
 .tlMarks { display: inline-flex; align-items: center; gap: var(--space-2); flex: none; color: var(--text-dim); }
-.tlMeta { flex: none; margin-left: auto; padding-left: var(--space-3); font-size: var(--fs-xs); color: var(--text-hint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tlMeta { flex: none; margin-inline-start: auto; padding-inline-start: var(--space-3); font-size: var(--fs-xs); line-height: var(--lh-caption); color: var(--text-hint); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* With no item: the box's one line (Empty, compact as in a card). */
 .tlEmpty { display: flex; flex-direction: column; }
 
@@ -149,24 +155,26 @@
    of the rail, which runs on beside it to the next line; no frame of its
    own inside the box's. */
 .tlInline {
-  margin: var(--space-1) var(--tl-inset) var(--space-3) calc(var(--tl-inset) + var(--tl-pad) + var(--tl-day-w) + var(--tl-dot-w));
+  margin-block: var(--space-1) var(--space-3);
+  margin-inline: calc(var(--tl-inset) + var(--tl-pad) + var(--tl-day-w) + var(--tl-dot-w)) var(--tl-inset);
   padding: var(--space-4) var(--space-5);
   border-radius: var(--radius-md);
   background: var(--bg-surface);
 }
 
 /* TimelineDetail: the list and the detail panel side by side once the
-   pane is wide enough (the component measures it), the panel staying in
-   view while the pane scrolls; one column, the detail unfolded under its
-   line, below that. */
-.tlLayout { display: flex; flex-direction: column; gap: var(--space-5); flex-shrink: 0; min-width: 0; }
-.tlLayout.wide { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+   pane is wide enough (40rem: the component measures it), the panel the
+   aside of the grid's two columns (--layout-aside, a gutter from the list,
+   their tops aligned), staying in view while the pane scrolls; one
+   column, the detail unfolded under its line, below that. */
+.tlLayout { display: flex; flex-direction: column; gap: var(--layout-gutter); flex-shrink: 0; min-width: 0; }
+.tlLayout.wide { display: grid; grid-template-columns: minmax(0, 1fr) var(--layout-aside); align-items: start; }
 .tlLayoutList { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .tlPanel {
   position: sticky;
   top: var(--space-4);
   min-width: 0;
-  padding: var(--space-5) var(--space-6);
+  padding: calc(var(--layout-block-pad) - 1px) calc(var(--layout-inset) - 1px);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--bg-block);
@@ -174,18 +182,11 @@
 .tlPanelIn.swap { animation: sharpen-in var(--dur-slow); }
 .tlPanelEmpty { padding: var(--space-6) 0; text-align: center; font-size: var(--fs-xs); color: var(--text-hint); }
 
-/* TimelinePanel: the title over its line, the facts, then the actions. */
-.tlPanelBody { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
-.tlPanelHead { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.tlPanelTitle { font-size: var(--fs-md); font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
-.tlFacts {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--space-3) var(--space-5);
-  margin: 0;
-  font-size: var(--fs-xs);
-  line-height: var(--lh-ui);
-}
-.tlFacts > dt { color: var(--text-hint); }
-.tlFacts > dd { margin: 0; min-width: 0; color: var(--text-primary); overflow-wrap: anywhere; }
-.tlPanelActions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+/* TimelinePanel: the title (a block title) over its line, the facts (the
+   kit's key–value block, settings.css .setFacts), then the actions, 8
+   apart. */
+.tlPanelBody { display: flex; flex-direction: column; gap: var(--layout-gutter); min-width: 0; }
+.tlPanelHead { display: flex; flex-direction: column; min-width: 0; }
+.tlPanelTitle { font-size: var(--fs-md); line-height: var(--lh-label); font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+.tlPanelHead > .settingDesc { font-size: var(--fs-xs); line-height: var(--lh-caption); }
+.tlPanelActions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }

@@ -180,7 +180,8 @@ raises the `backup-failed` notice ([workspaces.md](workspaces.md) "Export
 and backups").
 
 Each task is one row in the section's card: its last run's state as a dot
-where a row's glyph goes (its one mark, named for a screen reader), its
+where a row's glyph goes, in the icon slot on its name's line (its one
+mark, named for a screen reader; the words on the card's text line), its
 name, then what it does ("Daily at 3:00 AM PST (11:00 AM UTC) · All
 workspaces I own · Everything · keeps 30 days · copies to the bucket", the
 schedule in your time with its UTC form, said as every time in the pane
@@ -458,8 +459,12 @@ The account card:
 - **Account & sync** (pane id `account`,
   [SettingsAccount.jsx](../../frontend/src/settings/SettingsAccount.jsx),
   `account.css`), where Settings opens: a profile page. Its head is the
-  person: the rail card's initial avatar, larger, the name with an `admin`
-  or `guest` tag, and one line on how the account signs in ("Signs in to
+  person, a card of one media row on the grid's lines: the rail card's
+  initial avatar on S1, the name with an `admin` or `guest` tag and one
+  line on how the account signs in on S2m. The name takes the tile
+  value's size (17/24/600), not a row label's, since it is the pane's
+  subject, which the rail card and a person's list rows show at 14
+  ("Signs in to
   {host} with a password", or, linked, "Signs in here, or through Gamma
   Cloud as {name}"; a guest's says when it is deleted, `guestExpiryLabel`,
   the exact time on hover). An admin's head ends in *Manage in Users* (in
@@ -480,10 +485,13 @@ The account card:
     by name and the rest as "N more". With no quota the bar shows only
     where it splits two workspaces or more over what is used (one
     workspace over its own size would read as a full meter). Then the
-    legend: each workspace a row with its size (*Empty* for one that holds
-    nothing) and, beside the bar only, the swatch of its slice (none for an
-    empty one; with no bar no swatch at all, since squares keyed to nothing
-    read as checkboxes), that leads to it in Workspaces
+    legend: each workspace a data line (`--layout-row-data`) with its size
+    (*Empty* for one that holds nothing) and, beside the bar only, the
+    swatch of its slice in the line's icon slot on S1, the name on S2
+    (none for an empty one, its slot blank; with no bar no swatch and no
+    slot, the names on S1, since squares keyed to nothing read as
+    checkboxes), a button that fills from the card's edge to its edge on
+    hover and leads to it in Workspaces
     (`go("workspaces", "Your workspaces", {manage: id})`: the list with
     the Manage page of the workspace the intent names open over it). A note counts
     the shared workspaces, which count against quotas of their own. The
@@ -515,7 +523,8 @@ Preferences:
   title, text, a highlight, a figure and a button), drawn under its
   theme's `data-theme` / `data-scheme` so it paints from that theme's own
   tokens, with its name and a one-line hint under it (`PictureChoices`
-  with `columns={4}`, restyled inside `.themeGallery`). Under the gallery
+  with `columns={4}`, restyled inside `.themeGallery`, a media block of
+  the card, 8 between its tiles). Under the gallery
   the **Dark PDF pages** switch, whose icon is a page drawn light or dark
   as the viewer will draw it (`PdfPreview`: off, a light page in every
   theme, white or the paper of a theme that tints its pages; on, a dark
@@ -534,9 +543,13 @@ Preferences:
   swatches before its name and whose rows end in their own (`GroupDots`
   from `pdf/MarkTools.jsx`, the selection popup's group rows'); the
   button never outgrows its row, its name cut short first (a small phone
-  at the largest interface size). The groups follow in the same card, at
-  the rows' text column and between hairlines that start there as the
-  rows' do, and the section's rule holds what acts on them: *Reset
+  at the largest interface size). The groups follow in the same card,
+  under its sub-group caption (`setSubCaption`, *Color groups*, so a
+  group's name is not taken for a picker's), as its rows (`Row wide`,
+  `.appearanceGroup`): a palette glyph on S1, the
+  name over its count on S2, Duplicate and Delete ending on E1 on the
+  name's line (a narrow pane keeps them there), the swatches and the
+  editor on a second line from S2 to E1; and the section's rule holds what acts on them: *Reset
   colors*, which puts the defaults back and says so in the pill with Undo
   (the palette back as it was), and *Add group*, one under the other
   where the line has no room for both. A group is `{id, name, colors: [{hex,
@@ -574,10 +587,10 @@ Preferences:
   `allowEmpty` hands on ""; Escape puts it back), since the palette trims
   a name as it is set. **Library**: a live card as the home page's
   Recently viewed draws it (a figure named "Library card preview", no
-  caption), and beside it, top-aligned, the Thumbnails, Folders and Labels
-  switches as the card's rows (hairlines from their text, each switch on
-  the card's control edge; on a narrow pane the card over them), each its
-  own search entry
+  caption), centred on a stage in the home page's ground, a media block
+  of the card from S1 to E1 (as the theme gallery is), and under it the
+  Thumbnails, Folders and Labels switches, the card's
+  rows, each its own search entry
   ([SettingsLibraryDisplay.jsx](../../frontend/src/settings/SettingsLibraryDisplay.jsx)),
   and last **Interface** (this browser's): the interface size (a
   `Stepper` named by its row), the status bar and Inbox notifications
@@ -591,9 +604,9 @@ Preferences:
   its four sections. **Top bar** and **Viewer tools** are each a live
   miniature of the bar, its hidden items in a tray and the selected
   item's card, with Reset ([below](#bars-order-and-modes)). **Page
-  header** draws the page's title row with its buttons (a picture, Export
-  at full strength among the muted ones, a dashed gap while off) over the
-  *Export button* switch, its one control. **Text highlighters** is drawn
+  header** draws the page's title row with its buttons (a picture across
+  the card, a media block, Export at full strength among the muted ones, a
+  dashed gap while off) over the *Export button* switch, its one control. **Text highlighters** is drawn
   in the same card as the two bars: its tiles on the strip, the hidden
   ones as the tray, and the selected tile's editor ([below](#text-highlighters)). The `topbar`, `viewer-tools` and
   `highlighters` entry points open this pane at their sections, and
@@ -634,7 +647,9 @@ Preferences:
   characters, 80% and 12, the defaults, 65% and 6; `matchingPreset` names
   a stored pair, "custom" for any other). Custom shows while the stored
   pair is no preset's or once it is picked, and unfolds the two numbers
-  under the row (a `Collapse` of `.setSubRows`): **Apply a rough match
+  under the row (a `Collapse` of `.setSubRows`, rows nested under it, each
+  with its icon on the row's text line and its words on 80, as Translate
+  with's Reasoning effort, `reading.css`): **Apply a rough match
   from** (`Stepper` from 50% to 100% in steps of 5, with Reset,
   `relocateMinMatch`, `stepClamped(50, 100, 5)`: like `intClamped`, a
   value between two steps reading as the nearer one) and **Match exactly
@@ -666,7 +681,8 @@ Preferences:
   pen, in four sections. **Your pens** (account scope,
   `SECTION_PREFS.handwriting["Your pens"]`): no row under its title, but
   a picture of the strip's preset group (`.penPreview`, the search's
-  *Pens and highlighters* target): one bar in the strip's fill and edge
+  *Pens and highlighters* target, a media block of the card, the inset
+  all round): one bar in the strip's fill and edge
   holding the presets as the strip draws its buttons, flat, since they
   take no click (the kind's glyph over a line of the preset's colour, as
   thick as its width; the shown ones in their order, each named "Blue pen
@@ -804,11 +820,13 @@ Preferences:
   Export dialog's row too) (`citationLocale`, default `en-US`), every CSL
   locale by its own name, disabled with "Set by the style" when the style
   has a default locale. Under the two, a block of the card of its own
-  between hairlines that start at the rows' text, as the block does: the
-  preview of a fixed sample (its citation, or a note style's note, and its
-  bibliography), set off by a rule at its left rather than a box of its own
-  inside the card; the last render stays while the next is made, and on a
-  narrow pane the bibliography shows its first entry. Then
+  (`.citeStylePreview`, not the viewer's floating `.citePreview` tip), from
+  S1 to E1 with the inset above and below, between hairlines that start
+  at the rows' text: the preview of a fixed sample (its citation, or a
+  note style's note, and its bibliography), set off by a rule on the
+  rows' icon line rather than a box of its own inside the card, its words
+  on the rows' text line; the last render stays while the next is made,
+  and on a narrow pane the bibliography shows its first entry. Then
   **Quick Copy** (`quickCopyFormat`, `gamma-quick-copy`, default the
   style): the format Copy bibliography puts on the clipboard, its line
   naming the command's chord when one is bound (`commandChord`, from the
@@ -821,14 +839,18 @@ Preferences:
   their titles, short titles and ids, which stays while it holds words (a
   removal that brings the list to eight leaves the way to clear them), and
   the box's foot counts them against the account's limit ("12 of 50
-  styles"; "3 of 12" while filtered). **Add style…** ends the box's head,
-  after the filter when there is one, so the action sits on the list it
-  adds to, and an empty box says so in one line ("No styles of your own
-  yet. Add any of 10,000, or a .csl file."); it is the one way in (the
+  styles"; "3 of 12" while filtered). **Add style…** stands on the
+  section's header line, ending on E1 as Colors' Add group does, so the
+  box's head shows only once a filter needs it, and an empty box says so
+  in one line ("No styles of your own yet. Add any of 10,000, or a .csl
+  file."); Add style… is the one way in (the
   Style menu lists what is added and offers no Add of its own): the Add
   style dialog, the repository's search and Add from file…,
-  `CitationStyles.jsx`. The CSL credit with its link to citationstyles.org,
-  which the styles' licence asks for, closes the section. The entry point
+  `CitationStyles.jsx`, whose results are a card of rows (`setRows`) on
+  the same lines. Under the box, lines of the pane's flow on S1: a
+  failure to read or remove a style (with Try again where it helps), then
+  the CSL credit with its link to citationstyles.org, which the styles'
+  licence asks for and which closes the section. The entry point
   `citation-styles` opens the pane at Your styles: More styles…, a style
   menu's action offered to an account, uses it. The pane reads the list
   `citations/citationApi.js` holds for the tab (`useAddedStyles({fresh:
@@ -891,15 +913,17 @@ Preferences:
   workspace, disabled while nothing is kept). **Glossary** (no scope tag:
   the terms are the workspace's, kept on the server in its pages.db,
   [translation.md](translation.md) "The glossary"; a plain section around
-  a `ScrollBox`): a line on what the terms do, a warning while a
-  translation service translates (a service takes no glossary) with Change,
-  which jumps to Translate with, then the box: its head a language menu
+  a `ScrollBox`): a line on what the terms do (under the label as a card
+  is) and a warning while a translation service translates (a service
+  takes no glossary) with Change, which jumps to Translate with, both
+  lines of the pane's flow on S1, then 12 under them the box: its head a language menu
   that names whose terms it shows ("Into English": the language Translate
   into names at first; another one's terms are a pick away, read on
   demand) and, past eight terms and while it holds words, a filter over
-  the term, its translation and who added it, and at its end, for a writer
-  of the workspace, **Add term** (disabled at 500 terms), which adds in the
-  language the menu names; a row per term (the term over its
+  the term, its translation and who added it at its end. For a writer of
+  the workspace **Add term** (disabled at 500 terms), on the section's
+  header line as every list's Add is, adds in the language the box's menu
+  names; a row per term (the term over its
   translation and who added it), from `GET /api/translate/terms?lang=`; the
   foot counts them. Add term and each row's Edit and delete open
   one `SubDialog` with Term and Translation fields (100 characters each;
@@ -927,18 +951,24 @@ Preferences:
   one account list has no section head of its own). On a narrow pane the
   filter goes under the title, Find by keys says the short "Keys" beside
   its glyph, so the views and it keep one line, and Reset all goes under
-  them. With a clash, a warning above the list says how many shortcuts
-  share keys, with Show them (the Clashes view). Then every command of the
-  catalog by group, the groups the list's only headings (in the label
-  style every section's label has), each a button that folds its card,
-  with its count ("3 of 12" while the list is narrowed, when every group
-  with a match shows open), the folds kept in this browser
-  (`gamma-keyboard-groups`). Each row is a `KeyBinding`: the chord as key
+  them. The bar reads as a pane head: the tools the head gap under the
+  title, its rule the inset under them, the head gap to the first group.
+  With a clash, a warning under the bar (a line of the pane's flow on S1)
+  says how many shortcuts share keys, with Show them (the Clashes view).
+  Then every command of the catalog by group, the groups the list's only
+  headings, each a section's header line (its label on S1 in the label
+  style every section's label has, its count after it, the chevron ending
+  on E1; the label gap to its card, the section gap between groups) and a
+  button that folds its card, with its count ("3 of 12" while the list is
+  narrowed, when every group with a match shows open), the folds kept in
+  this browser (`gamma-keyboard-groups`). A group's card is a compact list
+  (`setRows compact`: rows `--layout-row-compact` high at least, their
+  labels regular). Each row is a `KeyBinding`: the chord as key
   caps, click-then-press to rebind, Backspace unbinds, a reset button when
   it differs from the default, red caps and "Also used by …" when two
   commands share a chord. At rest the chip is its caps alone, or "Not
-  bound", ending on the control column every row's control ends at (a
-  short chord and a long one end on one line); its button frame shows on
+  bound", ending on E1 where every row's control ends (a short chord and
+  a long one end on one line); its button frame shows on
   the row under a mouse, on the chip's hover and focus and while it
   records, never left behind by a tap; the chord stays on its row's line
   on a narrow pane too (rows stack only under 20rem). Each row wears its
@@ -1067,9 +1097,11 @@ AI:
     Then a card per connection
     ([ConnectionCard.jsx](../../frontend/src/settings/ConnectionCard.jsx),
     its own `.aiConnCard` rows inside the section's card, styles in
-    `modelsPane.css`): the provider's logo (`ProviderLogo`, by the entry's
-    `service`; [ai.md](ai.md#other-services)) bare in the rows' icon
-    column, so the card's text starts on the rows' text line, its name, its
+    `modelsPane.css`), each a media row of the card: the provider's logo
+    (`ProviderLogo`, by the entry's `service`;
+    [ai.md](ai.md#other-services)) in the kit's 32 px mark on S1 (the
+    `.aiProvAvatar` tile a `PersonRow` wears), the card's words on S2m and
+    its buttons ending on E1, a hairline between two cards from S2m; its name, its
     billing tag (Pay per token, Subscription, Shared by this server, Free
     (local)) and one status, a `StateTag` with its glyph: *Working · 0.4 s*
     (the model it answered with on hover), *test-model-a can't use tools*,
@@ -1119,7 +1151,9 @@ AI:
     ("gpt-test-a · Work key · Pay per token", "Follows Chat · gpt-test-a")
     and its control a ghost button, "Language & translation ›", that leads
     to Translate with, where it is set beside the services
-    (`go("translation", "Translate with")`): a link, not a menu's outline.
+    (`go("translation", "Translate with")`): a link, not a menu's outline,
+    which a narrow pane puts under the row's words from S2, as the other
+    tasks' menus go, rather than squeeze them beside it.
     The chat models, which the chip offers to switch between, have no row:
     a star in any model menu sets them. While no connection has a model
     picked the task rows give way to one red row, "No model picked yet".
@@ -1220,34 +1254,43 @@ AI:
   styles in `usagePane.css`): the account's AI calls for one period that
   drives everything, read through `useSettingsRead` (`usageOf(period,
   kind)`; `PANE_READS.usage` reads the month, "What a pane reads"), its
-  head drawn by the dialog. A `Segmented` period (7 days, 30 days, 12
-  months, All) with Refresh (the counts and the plans) at the line's end,
-  then the tiles (`StatText`s in a `.setStats.fit` row). Est. API spend,
+  head drawn by the dialog. **AI calls** leads, a `plain` section: a
+  `Segmented` period (7 days, 30 days, 12 months, All) and Refresh (the
+  counts and the plans) on its rule, then the tiles (`StatText`s in a
+  `.setStats` row) and the chart under them. Est. API spend,
   Tokens and Calls are the chart's tabs, pressed tiles (`pressed`) of which
   the one on is what the chart draws; Subscriptions (the tokens through a
   plan) leads to Plans; Shared carries the shared allowance while a shared
   entry applies ("12k of 50k tokens in the last 24 h" and its meter, red
   once used up; "12k tokens in the last 24 h · no limit" without one,
   [guests.md](guests.md)), its `data-setting` the Shared allowance search
-  lands on. The chart (`UsageChart.jsx`) draws the period: a bar a day for
+  lands on. The chart (`UsageChart.jsx`), a media block in a card's frame
+  of its own a gutter under the tiles, its axis, legend, detail and footer
+  on S1, draws the period: a bar a day for
   7 and 30 days, a month for 12 months, and for All a month since the
   first call, or the last 30 days by day while the history is a month or
   less (`chartSpan` in `usageChartData.js`); its footer says what a bar
   is, since when, and how long counts are kept. **Plans**: each
   subscription that can say what is left (`aiKeyUsage`, App's), its
-  windows as meters with "38% left · resets Fri 3:00 PM" (`planWindows`).
+  windows as meters with "38% left · resets Fri 3:00 PM" (`planWindows`),
+  in columns wide enough for that whole line, so two windows halve a wide
+  card and stack on a narrow one.
   **By task** (a sortable table; a task's name is the button that narrows
   **By model** to it, with a Total row and a chip on By model's rule that
-  shows every task again) and By model, each the first eight rows and
-  Show all. **Danger zone**: Reset token usage, off while nothing is
+  shows every task again) and By model, each its section's card, a table
+  running to the card's edges (its rows data lines, its first column on S1,
+  its last ending on E1), the first eight rows, with Show all on the rule.
+  A narrow pane keeps the name, In, Out and the cost, leaving the calls and
+  the cached share to the tiles, so a model's name has room.
+  **Danger zone**: Reset token usage, off while nothing is
   recorded ([ai.md](ai.md#token-usage)). Before the first call the pane
   says so in a card of its own, **AI calls** ("Nothing recorded yet" and
   that tokens, calls and estimated spend appear after the first request,
   with an "Add a connection" button, `Empty`'s action at the line's end,
   to Models › Connections for an account that has none, its own or
   shared), the Shared tile and Plans
-  when they apply, and no zeros, empty bars or Reset. Plans' rows put the
-  logo in the rows' icon column, as the connection cards do. The account
+  when they apply, and no zeros, empty bars or Reset. Plans' rows are media
+  rows, the logo in the 32 px mark on S1, as the connection cards are. The account
   menu's card shows the
   allowance's numbers under the storage meter. A guest sees the pane too,
   without Reset. Settings search finds Connections, Check connections when
@@ -1327,10 +1370,13 @@ AI:
   table under it (`AgentToolMatrix` in `AssistantTools.jsx`): a state menu
   per tool and kind, the rows grouped as library reading, web research and
   changes, its head a line saying what Allow, Ask and Off do beside the
-  kinds' names. In the card it sits on the rows' grid
-  (`settingsTools.css`): a hairline above it as between rows, each tool's
-  glyph in the icon column and its words, the legend and the group heads
-  on the text line. It is open from the start while a kind is set tool by tool, and
+  kinds' names. In the card it sits on the card's lines
+  (`settingsTools.css`): a hairline above it from S2 as between rows, the
+  legend on S1 as a card's note is, each tool's glyph on S1 and its words
+  on S2, each group's head an in-card sub-group caption on S2 with its
+  rule from there, the last column ending on E1. On a narrow pane each
+  tool's three menus go under its words, from S2 to E1, a third each with
+  its column's name over it (the head's names go). It is open from the start while a kind is set tool by tool, and
   a search result for a permission unfolds it at that row (`useJumpTo`).
   Web search, fetching and using connected journal sign-ins have separate
   rows, and so has **Use skills on its own** (`skills`, whether the agent
@@ -1392,7 +1438,9 @@ AI:
   again whenever nothing is connected, and a search result for it
   (`useJumpTo`) or the assistants guide pointing at it
   (`data-guide-active` on its anchor) unfolds it. **Connect an
-  assistant** opens with a tile per assistant
+  assistant**'s card holds the setup as a media block (`setMedia`: the
+  inset all round, the tiles and the steps' numbers on S1, the steps'
+  words on S2). It opens with a tile per assistant
   (`GlyphChoices`, the maker's logo on each: `ProviderLogo` with the
   anthropic, openai and deepseek marks, the globe for Other; each tile's
   line says how it connects), then that assistant's numbered `Step`s:
@@ -1411,7 +1459,9 @@ AI:
   URL (`useSettingsNav`), and the server's reason folded under it.
   **Connected apps** (not "Connections", which is Models' word for the
   services Gamma uses; here apps reach Gamma) lists every connection,
-  under a caption per group once there is more than one: *Assistants*
+  under a caption per group once there is more than one (the kit's
+  in-card sub-group caption, `setSubCaption`, a hairline over each but
+  the first): *Assistants*
   (signed in through the browser, the `(OAuth)` suffix the provider
   mints), *Access tokens* (made with New token…, or handed to DeepSeek
   Harness by its setup command's sign-in) and *Computers* (the desktop app's channels,
@@ -1421,7 +1471,8 @@ AI:
   Codex or ChatGPT, DeepSeek), else its group's icon; its name; one
   status line (how it connected, *Connected Nov 24*, *Expires Feb 1 (66
   days left)*, the year said only when it is not this one, an amber
-  *Expired Nov 26* tag once lapsed); and under it (`.setSubRows`) what it
+  *Expired Nov 26* tag once lapsed); and under it (`.setSubRows`, on the
+  row's words from S2 to E1) what it
   may do as chips, one per workspace with its level's glyph (the eye, the
   speech bubble, the pen; *All workspaces* as one chip), then *asks
   first*, or *changes without asking*, and *may delete notes* as tags, the
@@ -1504,6 +1555,8 @@ Library:
   name carries its tags (*default*, *open*, an admin's *not a member*);
   under it your role, its members and its size (*Empty* for one that
   holds nothing). In a narrow pane its two buttons stay beside the name.
+  While the list is read, the section's card holds the loading line, as
+  a row, where the list will stand.
   Its buttons are Open and a "more" menu
   (⋯): *Manage…*, or *Details…* for a member who manages nothing, then
   under Data export (everything, databases only) and import (merge, and
@@ -1626,7 +1679,9 @@ Library:
   per snapshot, the day where it changes, a dot by kind (taken by hand
   filled, a task's hollow, the state a replace kept before restoring an
   amber diamond, a copy kept only off this server dashed, a damaged one
-  red; the kind filter's chips carry these dots, so they are the legend;
+  red; the kind filter's chips carry these dots beside their words, so
+  they are the legend (only a box too narrow for the words, under 26rem,
+  keeps each chip's dot and count, its word its name and title);
   another account's workspace, whose own listing is its members', has its copies drawn as
   their kind, never as kept only off this server: `knowsLocal`), the
   time, the title (the
@@ -1637,14 +1692,21 @@ Library:
   who took a shared workspace's), marks (a `DatabaseIcon` for databases only, a warning for
   a damaged database or missing files, a glyph per store holding a copy,
   each named in its title and to a screen reader: "in the bucket") and
-  the size; the foot says "1.4 GB · 14 of 20 manual slots used" (the
-  total is the All chip's; "31 snapshots" leads it where no kind is
-  offered). The box is bounded a little under the kit's (45dvh), so
+  the size; the foot says "1.4 GB" at its start and "14 of 20 manual
+  slots used" at its end (the total is the All chip's; "31 snapshots"
+  leads it where no kind is offered). The toolbar, the notes under it
+  (their words on S1, as free text in the pane's flow) and the timeline
+  with its detail stand a gutter apart; while the detail is beside the
+  list, the toolbar takes the same two columns, so the selector ends where
+  the timeline does and Back up starts where the detail does. The box is bounded a little under the kit's (45dvh), so
   Automatic backups' head shows under it on a laptop's screen. The
   server's snapshots and the stores' copies are one line per name (a copy
   keeps its snapshot's name), at the snapshot's own time. Filters show
   only where they filter (`kindChoices`, `damagedChoice`, `keptChoices`),
-  on one line in the timeline's head: All / Automatic / Manual / Before
+  in the timeline's head, the kinds from its start and the two that narrow
+  them (Damaged, Kept in) ending on its end, as a log's levels and its
+  filter field stand (once they wrap, on a line of their own, from its
+  start on a phone): All / Automatic / Manual / Before
   restore with counts when two kinds are there (a `Segmented`, each kind's
   chip with its lines' dot; Manual counts what the cap counts; in a box
   too narrow for their words, a container query leaves each chip its dot
@@ -1802,19 +1864,26 @@ Library:
 - **Maintenance** ([SettingsMaintenance.jsx](../../frontend/src/settings/SettingsMaintenance.jsx)):
   the health of the papers in the workspace open in the tab, which the
   head names (`GET /api/metadata/status` of that workspace; storage is
-  Account & sync's). One **Papers** section, its body plain: four tiles
+  Account & sync's). One **Papers** section, its body plain once there
+  are papers (until then its card holds the loading, failed or empty
+  line, as a row): four tiles
   that are filters (pressed `StatText`s, a second press shows every paper
   again), each "n / total" and named by what it counts, which is what it
-  shows pressed (`paperHealth.js`, node tested): *need attention* (any of
-  the three), *to fetch* (no record or an unverified one), *without text*
-  (a PDF that yielded none, a scan) and *to index* (what the index is
+  shows pressed (`paperHealth.js`, node tested), its label leading the
+  tile over the count: *Need attention* (any of
+  the three), *To fetch* (no record or an unverified one), *Without text*
+  (a PDF that yielded none, a scan) and *To index* (what the index is
   missing, holds stale or has not read). A tile with none is only a
-  reading, and a pressed one whose papers are all done lets go; *need
+  reading, and a pressed one whose papers are all done lets go; *Need
   attention* tints its count amber, never its frame, whose accent edge
-  means pressed alone. Then the
-  table in a `ScrollBox` (a `role="table"` grid: a checkbox, Paper,
-  Metadata, Fetched, Text, Index and a per-row Index button, each state a
-  coloured dot and a word an ellipsis cuts, its title saying it whole).
+  means pressed alone. Then, a gutter under the tiles, the
+  table in a `ScrollBox` bounded past eight papers (a `role="table"` grid:
+  a checkbox, Paper, Metadata, Fetched, Text, Index and a per-row Index
+  button, each state a coloured dot and a word an ellipsis cuts, its title
+  saying it whole). A row is a data line (`--layout-row-data`, which the
+  grid probe checks) on a card row's lines: the checkbox in the icon slot
+  on S1, the title on S2, the columns a gutter apart, the Index button
+  ending on E1, a hairline between two rows from the titles.
   The cells name what the tiles count: Index reads *not indexed* or
   *stale* in amber (`.metaCell.warn`); a cell with nothing to say (no
   lookup yet, a text the index has not read, no file to index) is a bare
@@ -1823,14 +1892,17 @@ Library:
   the foot's count; column heads that sort (`aria-sort`, worst first, the
   newest lookup first for Fetched; pressed again, the other way); the
   title a button that opens the paper and closes Settings. In a narrow
-  pane (the 32rem container rule) a row takes two lines, the checkbox,
+  pane (the 36rem container rule, where a card's rows stack) a row takes two lines, the checkbox,
   title and Index button over the four states, the head's column names
   over them, the words' columns wider than the dates' and the counts'.
   The batch row is the box's foot, after its count: *Fetch {n} records*
   / *Fetch {n} selected* (a `metadata` background job, its progress and
   Stop in the row's place while it runs) and *Index {n} papers* / *Index
   {n} selected*, each shown only with papers to act on, the first of them
-  primary; with nothing to do the row says so. The rule's ⋯ menu
+  primary; with nothing to do the row says so. In a narrow pane the
+  selection or the progress takes a line of its own over the buttons
+  (none while it says nothing), which share the next from S1 to E1, so
+  they never cut it to an ellipsis. The rule's ⋯ menu
   is the one index control: *Rebuild the whole index* (`POST
   /api/search-reindex`), *Reload the table* and *Look up every paper
   again…* (the shown ones while a tile or a search narrows them),
@@ -1840,7 +1912,9 @@ Administration (admins only):
 
 - **Users** ([SettingsUsers.jsx](../../frontend/src/settings/SettingsUsers.jsx),
   `users.css`): the server's people and who may come in. Under the head
-  the tiles in a `.setStats.fit` row (three keep one row on a phone), each
+  the tiles (a `.setStats` row; three keep one row, and in a pane under
+  32rem, a phone's, two to a row and the third the row's width, so no
+  label wraps and pushes its count below its neighbours'), each
   a button to its section: **Accounts** (the
   people, with how many are admins and their storage together; to Accounts
   on People), **Waiting to join** (the invitations and the requests that
@@ -1861,20 +1935,22 @@ Administration (admins only):
   without a limit of their own"; none is an empty box reading
   *Unlimited*, which an empty box or 0 saves; it saves on Enter or blur;
   on a hosted container the hint names the plan's cap). Then the accounts, in a
-  `ScrollBox` that continues the card, whose head holds a search (*Find
-  an account*, the found words marked), a `Segmented` People · Admins ·
-  Guests with counts (People, every account but the guests, is the
-  default view, so a demo server's guests do not bury the real accounts)
-  and a sort, its trigger led by the sort glyph (Name, Storage used,
-  Newest; on a narrow pane the search and the sort share the first line),
-  and whose foot counts only what a search leaves ("1 of 4": the facet
+  `ScrollBox` that continues the card, whose head holds a `Segmented`
+  People · Admins · Guests with counts (People, every account but the
+  guests, is the default view, so a demo server's guests do not bury the
+  real accounts), then at its end a search (*Find an account*, the found
+  words marked) and a sort, its trigger led by the sort glyph (Name,
+  Storage used, Newest; the search and the sort together, as Workspaces'
+  list has them, `listTools` in `workspaceList.css`, under the facets on a
+  narrow pane), and whose foot counts only what a search leaves ("1 of 4": the facet
   says how many there are); your own account comes first, the list is bounded only
   past eight rows, and past 100 *Show 100 more*. A row (`PersonRow`, its
   initial in the glyph's place, the admin's filled) has the you / admin /
   guest tags, a guest's line, its storage ("404 KB used", or "404 KB of
   2 GB" over a meter) and one *Edit…*; its
   personal workspaces fold under it behind "N workspaces" on its last line
-  (open by themselves while one is being deleted), each with Open and
+  (open by themselves while one is being deleted), nested rows whose
+  icon slot is on the account row's text line (S2m), each with Open and
   *Manage…* (the workspace dialog in admin mode), with the job of a delete
   under way. *Edit…* opens the one editor, "Edit {username}": Username,
   New password and the Admin privilege (not a guest's, which has none;
@@ -1967,12 +2043,14 @@ Administration (admins only):
   and time, the damaged ones listed under the row; the Overview's tile
   and the index read the same `useDatabaseCheck`), then in the same card
   **Server backups** (`SettingsBackups.jsx` `useServerBackups`, which
-  hands the card its rows and the pane the timeline under the card) with
+  hands the card its rows and the pane the timeline after the card) with
   Back up now, Everything / Databases only (its hint says when there is
   no snapshot yet), and **Off-site copies**: server snapshots stay on this
   disk, and *Backup destinations ›* jumps to Backups › Backup
-  destinations, where a cloud or a bucket keeps copies elsewhere. Under
-  the card, once there is a snapshot (or the first is under way), the
+  destinations, where a cloud or a bucket keeps copies elsewhere. After
+  the card, once there is a snapshot (or the first is under way),
+  **Server snapshots** (a `plain` section, so the timeline stands in the
+  pane's rhythm rather than against the card): the
   whole data directory's snapshots on the same `Timeline` as a
   workspace's, newest first under month heads, a dot by kind (by hand
   filled, taken before a data upgrade an amber diamond, damaged red), the
@@ -2038,7 +2116,9 @@ Administration (admins only):
   none: …" with the reason when every site failed for the same one). The lines sit in one
   `role="status"` region mounted before any Test (`aria-busy` while one
   runs, the lines `live={false}`), so the outcome is read out as it
-  replaces Testing…; empty, it takes no room in the card. An edit, or
+  replaces Testing…; they are the Test row's answer, nested under its
+  words (S2, as a connection's chips are under its row in Integrations);
+  empty, the region takes no room in the card. An edit, or
   discarding the draft, drops the lines. Server's Overview names the
   mode in force in its Network tile, which opens this pane. On a hosted container (`managed`) every
   setting is disabled, the Proxy row's hint is "Gamma Cloud manages this
@@ -2144,7 +2224,8 @@ an Open / Resolved `Segmented` with the counts (the open count is the
 server's, over the whole table; the box's foot repeats no count), its label a "sent to Gamma Cloud" tag on a
 server that forwards them; the tiles, the notice and the `reports` entry
 point land on the open ones (`useJumpIntent`). The reports scroll in a
-`ScrollBox` (a plain section), one row each (`PersonRow`): a glyph for what
+`ScrollBox` (a plain section once read; until then the section's card
+holds the loading or failed line, as a row), one row each (`PersonRow`): a glyph for what
 it is (a comment, a page, an AI reply) and the reason with a tag naming
 it, the text reported, quoted, the reporter's own words, a line with who
 wrote it and on which page, who reported it (a visitor without an account
@@ -2187,8 +2268,9 @@ draft. Off, its hint is "Needed to invite people by e-mail" (Accounts'
   host"). A share host's page cap per plan (`GAMMA_FREE_PAGE_LIMIT`) and
   its per-account page hosts (`GAMMA_PAGE_HOST`) are environment only,
   with no row here.
-- **Connection details**, a disclosure that says what is set beside it
-  ("account.gammapdf.com · desktop client") and folds two rows: the
+- **Connection details**, a disclosure that is a nested row of its own
+  (its chevron in the icon slot), says what is set beside it
+  ("account.gammapdf.com · desktop client") and folds two nested rows: the
   **Account server**'s address, and the **Server client**, how this Gamma
   identifies itself to the account server — empty on a local machine (the
   built-in public desktop client); a hosted server enters the client id
@@ -2241,10 +2323,11 @@ them (the dialog passes `hostCaps(nativeHost())` as
 desktop app reads or offers (Reading & editing › Opening & replacing PDFs › *Add opened PDFs to the
 library*, Local agents › Directories and Other servers using these agents, marked
 `desktopOnly(entry)`) is listed only with `desktop`
-(`IS_DESKTOP`). A result is a
-row-like button: the pane's icon, the label with the query marked, the
-hint, and "Pane › Section" on the right. Past six results they group under
-one caption per pane. Picking one opens the pane and focuses the matching
+(`IS_DESKTOP`). The results are a card of rows (a `Section`'s, as a
+pane's): each a button on a card row's lines, the pane's icon, the label
+with the query marked and the hint in the rows' type roles, and "Pane ›
+Section" ending on E1. Past six results they group into one section per
+pane, its name the header. Picking one opens the pane and focuses the matching
 `data-setting` element. Add an entry when adding a new setting:
 `tests/settingsSearch.test.mjs` fails when an entry's target is no
 `data-setting` its pane renders. The search box and the Keyboard filter
@@ -2574,10 +2657,27 @@ and places, disabled while they are, its pill ("Top bar reset.") offering
   row of the account menu (of More on a phone)"), the phone's More, where
   a strip tool applies (`toolWhere`).
 
-The root is `.barCfg[data-frame]`; the frame never borrows one of the
+The root is `.barCfg[data-frame]`, a `role="group"` named by the
+section's title as the kit's cards are; the frame never borrows one of the
 app's own class names (`.topbar`), whose global rules would reach in. On
 a phone-wide pane the chips grow to `--ctl-icon-btn`, spaced apart, for a
-finger to press and hold.
+finger to press and hold. The card is on the layout grid
+([ui-design.md](ui-design.md#grid-and-alignment)): it spans the pane's column with its
+content inset all round, as a media block's (S1 to E1), its blocks
+`--layout-block-pad` apart but the muted line, which keeps 8 under its
+miniature (the two are one `.barCfgStage`; the tray and the card follow
+in `.barCfgSide`); the tray's content stands on the tray's own
+S1, 12 and 16 from its edge, its chips 8 apart, the glyphs of its head and
+of the card's notes following the Interface size with their words. The
+item's card is an inspector form: its head a media row's (the 32 px tile
+on S1, the label and hint on S2m), its rows a 160 px label column on S1
+and the control a gutter after (one column under a 32rem pane), each row
+a small button tall at least, so every row keeps one pitch, Position's
+buttons 8 apart. The strip's miniature stands beside its tray and card
+above a 40rem pane, where the kit's two-column widgets stack; below it
+the viewer spans the card and centres its page on the ground beside the
+strip, as the viewer does. Inside a miniature the bar keeps its own
+density: it is a drawing, which the grid probe does not measure.
 
 Each zone (the bar, the panes, the tray, More's own) is a listbox of its
 chips with one tab stop: the arrow keys, Home and End walk it, and the focus selects,
@@ -2775,6 +2875,7 @@ swatch no wash highlighter has, then an underline, and so on; it opens the
 new one's editor) and Reset. It is drawn in the card the two bar
 configurators above it draw (`.barCfg`, one grammar for the three): at
 its top the tiles **On the strip** ("2 of 4"), unframed; a one-line hint
+8 under them, as a bar's line is under its miniature
 ("Up to 4 show on the strip; keys 1–9 choose them in this order", its
 title adding that the hidden ones count toward the keys too); then
 **Hidden highlighters** as the card's tray (dashed and headed with the
@@ -2788,8 +2889,9 @@ and its ⋯ (`MenuButton`) holds the strip menu's own rows: *Duplicate*,
 strip, at the last shown one, at twelve). The editor always shows one,
 the first on the strip until a press on a tile selects another
 (`aria-current`, `aria-controls`); it is no box of its own, as a bar's
-card is not: its name (`NameInput allowEmpty`, its look as the
-placeholder) and its key at its head, then a bar card's rows (`.barCardRow`):
+card is not: its look in a bar card's tile, its name (`NameInput
+allowEmpty`, its look as the placeholder) where a bar item's label stands,
+and its key at its head, then a bar card's rows (`.barCardRow`):
 *Style*, *Color* (the Text highlights swatches and *Another color*, the
 `ColorPicker`) and *Position* (BarConfigurator's `PositionRow`: "1 of 2"
 in its zone, *Move … earlier* / *later*), and on its last line the menu's
@@ -2862,6 +2964,21 @@ leaves them as they are until one is picked.
 
 ## Settings primitives
 
+The kit lays out on the design system's layout grid and is its reference
+composition: the lines a card's content keeps (S1 for a section label and a
+row's icon, S2 for a row's text and the hairlines, E1 for a row's control),
+the vertical rhythm, the row densities and the type roles are defined in
+[ui-design.md](ui-design.md#grid-and-alignment), with the `--layout-*`
+tokens they are written in. Every stylesheet under `settings/` holds no
+raw space (the `space` ratchet, [ui-design.md](ui-design.md#ratchets)), and
+a new widget takes the kit's lines rather than numbers of its own. The
+kit's stylesheet, `settings.css`, is startup CSS, since dialogs and
+popovers outside Settings draw its rows; what only the dialog draws (its
+shell, `PaneHead`, the tiles, the prompt accordion, the colour groups and
+their picker, the search results, where a jump landed) is
+`settingsDialog.css`, which `SettingsDialog.jsx` imports first, so it
+comes with the dialog's lazy chunk ahead of every pane's stylesheet.
+
 [SettingsKit.jsx](../../frontend/src/settings/SettingsKit.jsx) provides `PaneHead`,
 `Section`, `Row`, `Toggle`, `SubDialog` and the shared controls. A page one
 level down names its way back in `PaneHead`'s `crumbs`, and `action` puts a
@@ -2886,29 +3003,48 @@ Rename): it is called once the field is left, Escape handing nothing on. A
 (its label, a hairline rule and its tag and action, the rows as the
 header's siblings), "card" inside the dialog's panes, which provide it
 (the header, `.setSection.card` with the `data-setting` a jump focuses,
-then the rows in `.setGroup`, its own sibling; a `SubDialog` sets it back
-to "flat" for what it holds). In a card, rows (`Row`, `Toggle`,
-`PersonRow`'s `.aiProvRow`, a `ListMotion`'s rows in it too) are padded to
-the card's inset (`--set-pad-x`, 14 px; `--set-row-pad`, 10 px, their
-height) and divided by hairlines from their text, a `.setSubRows` hangs
-under its row inside the same card, and anything else (a `FormNotice`, a
-`Caption`, a table) keeps the rows' inset. Any row deeper in a card (a
-widget's own) is quiet too: no hover fill, a bare muted icon; a widget's
-own list of rows takes the card's padding and hairlines with the class
-`setRows` (a `ScrollBox`'s content has it, Keyboard's group cards too,
-denser through `--set-row-pad`), and a widget that wants its
-rows otherwise says so in its own stylesheet. A `ScrollBox` or a log
-straight in a card is the card's own list: no frame of its own, a
-hairline from what is before and after it; its head and foot sit at the
-rows' inset either way. A section without children
-draws no card, and one without a title (nor tag, scope or action) no
-header: a pane that is one card, which a heading would only name again
-(Network proxy), the card then keeping a first header's distance from
-the pane's head.
+its label an `h3`, then the rows in `.setGroup`, its own sibling, a
+`role="group"` its label names; a `SubDialog` sets it back to "flat" for
+what it holds). In a card, rows (`Row`, `Toggle`, `PersonRow`'s
+`.aiProvRow`, a `ListMotion`'s rows in it too) sit on the grid's lines:
+the icon on S1 (`--set-pad-x`, the inset less the card's 1 px edge), the
+words on S2, the control ending on E1, at least `--layout-row` high, and
+divided by hairlines from their words (`--set-rule-at`); a row with a hint
+(`hasHint`, which `Row` sets) keeps its icon on its label's line. A
+frameless control at a row's end (a ghost link) is moved out by its
+padding, so what it draws ends on E1 with the framed controls. A
+`.setSubRows` hangs under its row inside the same card, its rows nested
+(their S1 the parent's S2, `--layout-row-nested` high), through a
+`Collapse` that unfolds them too (Reading's Custom); a
+`PersonRow` is a media row (its 32 px avatar on S1 at the top of its
+words, its words on S2m). A card that holds media rows and setting rows
+(Models' Connections and Shared with everyone, Users' Accounts) is
+`Section density="media"`: its setting rows take the media lead, their
+glyph centred in the mark's 32 px slot and their words and hairline on
+S2m, so the card keeps one text line.
+Anything else straight in a card (a `FormNotice`, a `Caption`, a table)
+starts on S1, 12 above and below; a media block (`setMedia`: a gallery, a
+chart) takes the inset all round, and an in-card sub-group caption is a
+`setSubCaption` (its words on S2, its box ending on E1; after a row, a
+hairline over it from S2 as between rows: Appearance's *Color groups*,
+Integrations' groups). Any row deeper in a card (a widget's own) is quiet too:
+no hover fill, a bare muted icon; a widget's own list of rows takes the
+card's lines and hairlines with the class `setRows` (a `ScrollBox`'s
+content has it, Keyboard's group cards too), a compact list's rows
+(`--layout-row-compact`, half a setting row's block padding, so a row
+around a small button lands on it too) with `compact` as well (`Section` and `ScrollBox`
+take `density="compact"`), and a widget that wants its rows otherwise says
+so in its own stylesheet. A `ScrollBox` or a log straight in a card is
+the card's own list: no frame of its own, a hairline from what is before
+and after it; its head and foot start on S1 and end on E1 either way. A
+section without children draws no card, and one without a title (nor tag,
+scope or action) no header: a pane that is one card, which a heading
+would only name again (Network proxy), the card then standing the pane
+head's gap below it like a first header.
 `plain` keeps the card's header and drops the card, for a widget that is
 its own surface: stat tiles, a timeline, a bar's miniature, a wide table,
 a theme gallery. `tone="danger"` is the card with a red edge. A text field in a row's control
-slot, alone or beside its tag and button, is one width (`--set-field-w`,
+slot, alone or beside its tag and button, is one width (`--layout-field`,
 260 px at 100 %) and narrows before its button wraps. A list to type (a
 textarea) or a pair of fields is a `Row wide`: its control on a second line
 under the text, spanning to the row's end, a pair as two equal columns
@@ -2924,21 +3060,22 @@ computer's *Connected* or *Offline since …*); `Row`'s `tag` does the same
 after a row's label, a state in a word that leaves the control slot to the
 control (Server › Public server URL's *confirmed*). A warning or a note
 that appears on its own takes `FormNotice`'s `role="status"` (a plan a
-sync turned to its grace period), as an error is an `alert`. Rows that belong to the row
-above them (an agent's own rows, under its switch) sit in `.setSubRows`,
-indented by the icon's column, layout only. A summary that leads somewhere
+sync turned to its grace period), as an error is an `alert`. A summary that leads somewhere
 (a tile, a count, a link to another pane's row) calls `useSettingsNav().go`
 ("The Settings dialog"), never a prop of its own. A list's Add is its section's
-action, a `uiBtn sm` with its 14 px glyph on the rule (Add a server…, Offer
-a directory…, Add task, Add term), never a row of its own; a reset is a
-`uiBtn sm` on the rule too, off at the defaults, with Undo in the pill
+action, a `uiBtn sm` with its 14 px glyph on its header line (Add a
+server…, Offer a directory…, Add task, Add style…, Add term), never a row
+of its own; a reset is a `uiBtn sm` on the header line too, off at the
+defaults, with Undo in the pill
 where the old value can come back (the text highlighters, the pens). A
 list before its first item is an `Empty` with the list's icon, one still
 being read `Empty loading`: in a card or a list's box it reads as a row
 (the glyph in the icon column at a row glyph's strength, the sentence in a
-row label's size and colour, a `.settingDesc` child as its hint line, its
-`action` button at the end; a button among the words keeps its own
-width, and a loading line stays muted), centred only where it stands alone
+list item's size, 14/20/400, in the secondary voice, a state quieter than
+the rows' labels, a `.settingDesc` child as its hint line, its `action`
+button at the end, a hairline from its words after a row; a button among
+the words keeps its own width, and a loading line stays in the hint
+voice), centred only where it stands alone
 (a popover, the search results); a widget with nothing to show draws that
 one line, not its filters, its count or its detail panel. An instruction
 a widget gives (what to do here, why a tray is empty) is a `Caption`,
@@ -2987,8 +3124,8 @@ line or a list of them (a report's quote, words and line), `below` what
 hangs under it at its full width (an account's personal workspaces, a
 job), and any other attribute on the row (`data-report`,
 `data-join-request`, a ListMotion `data-motion-key`).
-A `Segmented` option's fifth element is a count after its label, muted
-and tabular (a filter's *Errors 3*). A `Stepper` has one way back to its
+A `Segmented` option's fifth element is a count after its label, in the
+hint voice and tabular (a filter's *Errors 3*). A `Stepper` has one way back to its
 default, the Reset button after it (off at the default); its readout is
 plain text that says each new value to a screen reader, and its `label`
 (the row's) names it as a group, so Smaller, Larger and Reset are heard
@@ -3001,14 +3138,17 @@ through `useSettingsNav`), named "{label}: {value}. {action}" through
 `pressed` a filter tile, on or off: a quiet ring in its corner while off
 (a tile that filters differs at rest from one that only reads), the ring
 filled with a check and an `--accent` edge while on; its `tone` colours
-its value, not its edge, so a warning never reads as chosen. A row of
-tiles right under a `PaneIndex` stands one offset from it in every pane
-(paneIndex.css). A `StatText`'s value wraps rather
+its value, not its edge, so a warning never reads as chosen. A tile reads
+its label, then its value, then its detail, each on a track the row's
+tiles share (a subgrid), so a label that wraps moves its row's values down
+together; tiles fit as many to a row as take 160 px, a gutter apart,
+spanning the pane's column, and a row of four is four, two or one, never
+three over one. A `StatText`'s value wraps rather
 than lose its end, and may be parts with a toned one (`[{text: "1 error", tone:
 "danger"}]`); a tile's label and hint, like a `Segmented`'s counts, are
-`--text-tertiary` / `--text-hint`, never the decorative `--text-dim`: a
+`--text-secondary` / `--text-hint`, never the decorative `--text-dim`: a
 hint, a count, a list's foot or an empty line reads the hint tone (4.5:1
-on a card in every theme, [ui-design.md](ui-design.md#type)), and
+on every fill it sits on in every theme, [ui-design.md](ui-design.md#type)), and
 `--text-muted` is for glyphs. A tile takes a `data-setting` too, which a search entry or
 a jump lands on (Usage's Shared tile is the Shared allowance), and the
 Usage pane's metric tiles show pressed tiles as a chart's tabs: one on at
@@ -3077,14 +3217,17 @@ so they ship with the lazy Settings chunk and not the startup one
   is a long pane's sticky bar of section chips under its head, the
   section in view lit, a click bringing its header up under the bar and
   focusing it. A pane opts in with `<PaneIndex sections={[…]} />`, the
-  sections' titles as their headers' `data-setting`.
+  sections' titles as their headers' `data-setting`. Its first chip's
+  words stand on S1, over the section labels, the chips 8 apart.
 - `BudgetSlider` ([BudgetSlider.jsx](../../frontend/src/settings/BudgetSlider.jsx))
   sets a text budget read in pages: a log-scaled slider over 100 …
   1,000,000 characters that snaps to round numbers, "≈ 33 pages" beside
   it in a readout of one width (room for "≈ 556 pages", the most), so
   every track in a card lines up, and the exact characters in the kit's
   `UnitInput`, which commits on blur or Enter, its box sized for seven
-  digits beside the unit (1,000,000, the most). The track has no marks:
+  digits beside the unit (1,000,000, the most). On a narrow pane, under
+  its row's words, it spans S2 to E1: the track on a line of its own, then
+  the pages from S2 and the characters' box ending on E1. The track has no marks:
   which preset the budgets match is the row above them that sets it
   (Chat's Text budgets). The slider says the pages and the characters, and both
   controls are named by `label`. The scale is `charBudget.js`'s (pure,

@@ -299,8 +299,8 @@ export function TimelineDetail({ detail = null, detailKey, label, empty = null, 
 }
 
 // A detail's body, alike in the panel and unfolded: a title with one line
-// under it, the facts as a two-column list ([[label, value], …], falsy
-// ones left out), anything else, then the actions on a row.
+// under it, the facts as the kit's key–value list (.setFacts: [[label,
+// value], …], falsy ones left out), anything else, then the actions on a row.
 export function TimelinePanel({ title, hint, facts = [], actions = null, children }) {
   const kept = facts.filter(Boolean);
   return (
@@ -312,7 +312,7 @@ export function TimelinePanel({ title, hint, facts = [], actions = null, childre
         </div>
       ) : null}
       {kept.length ? (
-        <dl className="tlFacts">
+        <dl className="setFacts tlFacts">
           {kept.map(([term, value]) => (
             <React.Fragment key={term}><dt>{term}</dt><dd>{value}</dd></React.Fragment>
           ))}

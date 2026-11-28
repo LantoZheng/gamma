@@ -6,7 +6,7 @@
 .searchSelectFace { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 /* A field-wide trigger keeps the detail by its chevron, as a row of the
    menu keeps it at the row's end. */
-.uiSelectBtn.block .searchSelectDetail { margin-left: auto; }
+.uiSelectBtn.block .searchSelectDetail { margin-inline-start: auto; }
 .searchSelectName { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .searchSelectDetail {
   flex: 0 100 auto;
@@ -32,6 +32,7 @@
 .searchSelectList:focus-visible { outline: none; }
 .searchSelectList > [role="group"]:first-child > .ctxMenuLabel { border-top: none; margin-top: 0; }
 .searchSelectOption.active:not(:disabled) { background: var(--bg-hover); }
+.searchSelectOption.active .searchSelectDetail { color: var(--text-secondary); } /* the hint voice a step brighter on the fill */
 .searchSelectMenu .searchSelectOption:hover:not(.active) { background: none; }
 .searchSelectTrail {
   display: inline-flex;
@@ -39,8 +40,8 @@
   gap: var(--space-3);
   flex: 0 1 auto;
   min-width: 0;
-  margin-left: auto;
-  padding-left: var(--space-4);
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-4);
 }
 .searchSelectTrail > .searchSelectDetail { max-width: calc(140px * var(--ui-scale, 1)); }
 .searchSelectCheck { display: inline-flex; flex: none; width: 14px; color: var(--accent); }

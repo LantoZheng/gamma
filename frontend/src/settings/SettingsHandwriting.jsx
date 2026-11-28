@@ -137,9 +137,10 @@ function HandwritingSettings({ value }) {
           </button>
         )}>
         {/* The section's one thing, under its own title: the picture and,
-            beside it, a caption, no row label to say "Your pens" again. Its
-            data-setting is the search's target for the pens. */}
-        <div className="penPreview" data-setting={t("Pens and highlighters")}
+            beside it, a caption, no row label to say "Your pens" again, a
+            media block of the card (the inset all round). Its data-setting
+            is the search's target for the pens. */}
+        <div className="penPreview setMedia" data-setting={t("Pens and highlighters")}
           title={t("Tap an armed pen on the tool strip again for its style, color and width; its menu moves, hides or duplicates it. Tapping the armed eraser shows what it erases and whether it returns to the last tool.")}>
           <PenStrip tools={tools} />
           <span className="settingDesc">{t("On the tool strip, click an armed pen again to change it")}</span>

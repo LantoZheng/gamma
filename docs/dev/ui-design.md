@@ -7,9 +7,10 @@ them instead of inventing new patterns.
 
 [`shared/styles/tokens.css`](../../frontend/src/shared/styles/tokens.css)
 is the one place a design value is defined: every theme's colours and
-`color-scheme`, the type stacks and sizes, the control sizes, and the
-radius, shadow, spacing, motion and stacking scales. It holds custom properties only, no component
-rules. The design pages' pictures of the themes, the palette and the file icons
+`color-scheme`, the type stacks, sizes and line boxes, the control sizes,
+the layout grid, and the radius, shadow, spacing, motion and stacking
+scales. It holds custom properties only (and a Chinese interface's
+`font-synthesis-weight`), no component rules. The design pages' pictures of the themes, the palette and the file icons
 ([docs/design/look.md](../design/look.md)) are drawn from it, from
 `shared/model/palette.js` and from `shared/ui/fileIcons.js` by
 `tools/designSheets.mjs`, which `tests/themes.test.mjs` holds to them. `index.html` links it as the first stylesheet, and Vite bundles it
@@ -105,31 +106,86 @@ block) uses `--bg-selected`.
 
   | Token | px | Job |
   |---|---|---|
-  | `--fs-2xs` | 11 | captions, badges, kind labels, key caps — nothing smaller |
+  | `--fs-2xs` | 11 | captions, badges, kind labels, key caps, tags and counts — nothing smaller (12 in a Chinese interface) |
   | `--fs-xs` | 12 | meta, hints, section labels, tabs, compact (`sm`) buttons |
   | `--fs-sm` | 13 | the default: buttons, menus, dialog fields |
-  | `--fs-md` | 14 | list rows, the settings rail, text fields, chat messages (times `--text-scale`) |
-  | `--fs-body` | 15 | the notes' reading text (times `--text-scale`) |
-  | `--fs-lg` | 17 | pane and section titles |
-  | `--fs-xl` | 20 | the page title |
+  | `--fs-md` | 14 | list rows, the settings rail, a setting row's label, text fields, chat messages (times `--text-scale`) |
+  | `--fs-body` | 15 | the notes' reading text (times `--text-scale`), a dialog's title |
+  | `--fs-lg` | 17 | section titles, a tile's value |
+  | `--fs-xl` | 20 | the page title, a Settings pane's title |
   | `--fs-2xl` | 24 | the largest headings (sign-in, the phone library's title) |
 
   Text that follows the panel's Ctrl+scroll size multiplies in place:
   `calc(var(--fs-body) * var(--text-scale, 1))`.
-- **Hints that carry information** at 10–11 px read 4.5:1 on a card:
-  `--text-hint`, which is `--text-muted` where that reaches it on
-  `--bg-block` (the dark scheme), a step toward `--text-secondary` in the
-  light recipe, and Solarized's own. A row's hint (`.settingDesc`, and so
-  a `Caption`) reads it, and so does the Settings kit's other small text:
-  a tile's hint, a `Segmented`'s counts, a list's foot and empty line, a
-  pane's line of context, a section's scope tag, a log's lines, a
-  timeline's times and facts, a `PaneIndex` chip. `--text-muted` stays for
-  glyphs and for text that only decorates. `tests/themes.test.mjs` holds
-  the pair at 4.5:1 in every theme.
-- Weights: 400 for text, 500 for controls, 600 for headings, labels and
-  active states; 700 only for **bold** in notes. Line heights: `--lh-tight`
-  1.25 (headings, one-line controls), `--lh-ui` 1.4, `--lh-read` 1.55
-  (reading text).
+- **Line boxes on the grid.** `--lh-caption` 16, `--lh-label` 20,
+  `--lh-value` 24 and `--lh-title` 28 px, which follow the Interface size
+  as the sizes do. A type role below takes one of them, never `normal`,
+  which each face draws its own way (a Chinese fallback taller than Inter),
+  so a two-line row is 36 px of text in every language and lands on the
+  grid ([Grid and alignment](#grid-and-alignment)). The ratios stay for
+  the rest: `--lh-tight` 1.25 (headings, one-line controls), `--lh-ui` 1.4,
+  `--lh-read` 1.55 (reading text).
+- **Type roles.** In Settings (its cards and its pane heads) and in every
+  dialog (a `SubDialog`, a confirm box, a plain `.reportModal`, wherever it
+  opens) every piece of text is one of these roles. The global
+  `.settingLabel` / `.settingDesc` and the kit's flat look elsewhere
+  (popovers, pages) keep their own values for now ([Grid and
+  alignment](#grid-and-alignment), what is left for later):
+
+  | Role | Size / line / weight / colour |
+  |---|---|
+  | Pane title (`h2`) | `--fs-xl` / `--lh-title` / 600 / `--text-primary` |
+  | Pane description | `--fs-sm` / `--lh-label` / 400 / `--text-secondary` |
+  | Tile value, a profile head's name (the pane's subject: Account & sync) | `--fs-lg` / `--lh-value` / 600 / primary, tabular; one size for a number and for words, which wrap |
+  | Dialog title | `--fs-body` / `--lh-label` / 600 |
+  | Block title (a card's own heading, a dialog's step) | `--fs-md` / `--lh-label` / 600 |
+  | Row label | `--fs-md` / `--lh-label` / 500 / `--text-primary` |
+  | Compact list item | `--fs-md` / `--lh-label` / 400 |
+  | An empty list's line (`Empty` in a card) | `--fs-md` / `--lh-label` / 400 / `--text-secondary`, its second line the hint |
+  | Field label (a dialog's `Field`) | `--fs-sm` / `--lh-label` / 600 / primary |
+  | Data line (a timeline's, a log's, a storage breakdown's) | the subject `--fs-sm` / `--lh-label` / 400 / primary (a log's message `--fs-xs` / `--lh-caption` secondary, a toned one primary); its time, size and meta `--fs-xs` / `--lh-caption` / hint; a timeline's day `--fs-2xs` / `--lh-caption` / hint |
+  | Section label (`h3`) | `--fs-xs` / `--lh-caption` / 600 / `--text-secondary` |
+  | Hint, caption, instruction, a tile's detail, a list's foot, a dialog's hint line (`.reportModalHint`) | `--fs-xs` / `--lh-caption` / 400 / `--text-hint` |
+  | Tile label, a control's caption (Toolbars' *Preview* before its `Segmented`) | `--fs-xs` / `--lh-caption` / 500 / `--text-secondary` |
+  | Sub-group caption inside a card (a card's sub-group, a tray's head) | `--fs-xs` / `--lh-caption` / 600 / `--text-hint`, at S2, 16 above and 4 below |
+  | Key and value | `--fs-sm` / `--lh-label` / 400: the key `--text-secondary`, the value primary; columns `max-content minmax(0, 1fr)`, gaps 16 across and 8 down |
+  | Tag, badge, count, a section's scope tag | `--fs-2xs` / `--lh-caption` / 500 / `--text-hint` (not `--text-muted` or `--text-dim`) |
+  | Numbers (counts, sizes, times) | `tabular-nums` |
+- **Contrast.** Every text role reads 4.5:1 on every fill it sits on. The
+  hint role, `--text-hint`, is a step from `--text-muted` toward
+  `--text-secondary`, as far as it takes on a card (`--bg-block`), the
+  pane, a hovered row, a selected line and a popover; Sepia and Solarized
+  name their own. A row's hint (`.settingDesc`, and so a `Caption`) reads
+  it, and so does the Settings kit's other small text: a tile's detail, a
+  tag or a count, a `Segmented`'s counts, a list's foot and a loading
+  line, a section's scope tag, a log's time stamps, a timeline's times,
+  days and sizes, a dialog's hint line, a `PaneIndex` chip. A log's
+  messages read `--text-secondary` (a toned one primary), an empty list's
+  line `--text-secondary`, a key of a key and value `--text-secondary` and
+  its value primary. On a filled state (hover, selected, an active option,
+  a pressed tile) hint-role text is raised to `--text-secondary` all the
+  same, and the Settings rail's group captions read `--text-secondary`.
+  `--text-muted` stays for glyphs and for text that only decorates. Words
+  in a tone (a warning tag, a tile's "1 error", an ok check, an accent
+  word in a line) read `--warn-text`, `--ok-text` and `--accent-text`: the
+  tone itself in the dark scheme, taken toward the ink in the light one
+  until it reads 4.5:1 on a card and on the pane; a glyph, a dot or a fill
+  keeps the tone (a status cell's dot, `.setDot`, is the tone beside its
+  word in the tone's text colour; a warning's glyph is `--warn` beside
+  `--warn-text` words), since a light theme's `--warn-text` is brown and a
+  dot in it would read neutral. `tests/themes.test.mjs` holds every one of those pairs at
+  4.5:1 in every theme, a floor no baseline lowers.
+- **Weights**: 400 for text, 500 for controls and setting-row labels, 600
+  for headings, labels and active states; 700 only for **bold** in notes.
+  The hierarchy rests on size and colour, weight being a bonus: a Chinese
+  fallback face may draw 500 as 400 (Microsoft YaHei has only 400 and 700).
+  A Chinese interface turns synthesized bold off (`font-synthesis-weight:
+  none` on `:root:lang(zh)`), so a face without a bold never smears one,
+  and its `--fs-2xs` is 12 px, since many-stroke ideographs close up at 11.
+- **Structure.** The pane title is an `h2`, a section label an `h3` (their
+  margins and font reset), and a section's card is a `role="group"`
+  `aria-labelledby` its label, so a screen reader moves from section to
+  section as the eye does.
 
 ### Scales
 
@@ -140,7 +196,7 @@ layer from these scales instead of a number of its own:
 |---|---|---|
 | Radius | `--radius-xs` 4 · `-sm` 6 · `-md` 8 · `-lg` 12 · `-full` | xs: tags, inline code, key caps, small marks; sm: icon buttons, menu and list rows, chips; md: buttons, fields, popovers, menus, floating toolbars; lg: cards, panels, dialogs, the settings modal; full: pills. A circle stays `50%`, a hairline bar 1–2 px |
 | Shadow | `--shadow-1` · `-2` · `-3` | 1: raised controls (buttons, chips, the find box, the composer); 2: what floats (popovers, menus, tips, the guide card, floating toolbars and pills, a hovered card); 3: dialogs and the lightbox. Each scheme defines its own: the dark one shades with black, the light one with a little of the theme's ink. Rings (`0 0 0 Npx`) and inset accent bars are borders, not depth, and stay with their component |
-| Spacing | `--space-1`…`-8` = 2 · 4 · 6 · 8 · 12 · 16 · 24 · 32 | the shared controls and new rules. The ratchet below doesn't count spacing, so layout rules may keep their pixels |
+| Spacing | `--space-1`…`-8` = 2 · 4 · 6 · 8 · 12 · 16 · 24 · 32 | the 4 px grid ([below](#grid-and-alignment)): 4 to 32 place blocks, 2 and 6 are half steps within one line of content or one control. Every padding, margin, gap and inset is a step, a `--layout-*` line or a `calc()` of them; the `space` ratchet ([Ratchets](#ratchets)) counts any other length over 2 px and holds the Settings stylesheets at none |
 | Controls | `--ctl-btn` 35 · `-btn-sm` 31 · `-icon-btn` 29 · `-icon-btn-xs` 24 · `-close-sm` 22 · `-close` 26 · `-close-lg` 31 · `-tab` 33 | a `uiBtn` and a `uiBtn sm` (an `iconSq` is that square, a topbar icon button a button tall); the frameless icon button (`ctlBtn`, the viewer's control boxes, search toggles); a compact button inside a line of text (find arrows, metadata rows, the chat's change list); the round × in its three sizes; a tab. One set for a mouse and a finger alike: no pointer media query changes them ([below](#one-behaviour-for-mouse-and-finger)). What sits around a control derives from them with `calc()` (a control box's width, a field's room for its eye button, the gap kept clear of the viewer's control boxes), so a size changes in one place |
 | Motion | durations `--dur-fast` 100 ms · `-base` 160 ms · `-slow` 240 ms · `-long` 400 ms; easings `--ease-out` · `--ease-swap` · `--ease-pop`; travel `--move-sm` 4 · `-md` 8 · `-lg` 16; `--scale-in` 0.97 · `--scale-out` 0.99; `--blur-swap` 2 px | fast: hover, press, a tooltip going; base: a surface leaving, a swap in place, a tooltip coming; slow: a surface arriving, bars and larger moves; long: a toast or panel arriving, a reveal. `--ease-out` for whatever moves, scales or resizes, `--ease-swap` for a cross-fade in place, `--ease-pop` for a badge or a switch's thumb; a colour or opacity fade leaves its easing out. Loops and attention effects of half a second or more (spinners, pulses, the landed flash) keep their own period and easing. How each kind of thing moves is [Motion](#motion) |
 | Layers | `--z-dock` 20 · `--z-float` 30 · `--z-phone-overlay` 80 · `--z-editbar` 90 · `--z-dropdown` 100 · `--z-overlay` 1000 · `--z-popover` 1100 · `--z-modal` 1200 · `--z-modal-pill` 1250 (the status pill over an open dialog) · `--z-subdialog` 1290 · `--z-confirm` 1300 · `--z-lightbox` 1500 · `--z-ctxmenu` 1600 · `--z-refpopup` 2000 · `--z-drop` 9999 · `--z-tip` 30000 | every z-index above 9 is a layer token (one step above a layer is `calc(var(--z-dock) + 1)`); 1–9 only orders siblings inside one component |
@@ -151,6 +207,212 @@ animation ends at once (1 ms, one iteration). The spinners keep turning
 slowly (2.4 s), so a wait never looks like a hang. A component needs no
 reduced-motion rule of its own unless it wants a different still state.
 
+### Grid and alignment
+
+The layout grid is a rule of the design system: the `--space-*` scale on a
+4 px unit, and the `--layout-*` tokens for the lines and distances a surface
+lays out on. Settings is the first surface built on it, and its kit
+([settings.md](settings.md#settings-primitives)) is the reference
+composition: a new widget there takes the kit's lines, and another surface
+that adopts the grid copies them.
+
+**Unit.** 4, 8, 12, 16, 24 and 32 px place blocks. 2 and 6 are half steps
+for spacing within one line of content or one control (an icon and its
+word, a chip, a joined `Segmented`), guidance that no test reads. Two
+independent targets (buttons, switches, swatches, icon buttons) stand at
+least 8 apart. The control heights (`--ctl-*`) are a scale of their own,
+and a row grows around its control. A 1 px hairline and an optical nudge
+of 2 px or less are not spacing.
+
+**Tokens.** tokens.css declares them with the type sizes, on the root and
+again on the control-reset selector, each written
+`calc(Npx * var(--ui-font-scale, 1))`. So the grid follows the Interface size as text does, and a box that
+is itself a control (a clickable tile is a `<button>`) lands on the lines
+of the div beside it, since the control's zoom scales its own copy once. A
+line computed from the others is computed in the same rule, never
+inherited, so it stays right inside a control
+(`tests/designTokens.test.mjs` holds both).
+
+| Token | 100 % | Role |
+|---|---|---|
+| `--layout-inset` | 16 | S1 and E1: a card's content from its outer edge, the section label, a row's icon, anything in a card that is not a row; the same on every width |
+| `--layout-icon` | 20 | a row's leading icon slot, its 16 px glyph at the slot's start, not centred |
+| `--layout-media` | 32 | a media row's leading avatar or provider mark |
+| `--layout-gutter` | 12 | between columns (icon, text, control), tiles, a list and its aside |
+| `--layout-text` | 48 | S2, inset + icon + gutter: a row's label and hint, the hairlines between rows, a nested row's icon |
+| `--layout-text-media` | 60 | S2 of a media list, inset + media + gutter; every row of one list takes one leading kind |
+| `--layout-label-line` | 32 | a section header's line, a fixed height with or without actions: the label and the actions centred on it, the actions ending on E1 |
+| `--layout-label-gap` | 4 | a header line to its card |
+| `--layout-section-gap` | 24 | a card, or a row of tiles, to the next header line |
+| `--layout-head-gap` | 16 | a pane head's hairline to the first block |
+| `--layout-row` | 52 | a setting row (label, hint, control), its minimum height |
+| `--layout-row-nested` | 44 | a nested row (`setSubRows`) |
+| `--layout-row-compact` | 40 | a compact one-line list row (shortcuts, pickers, one-line lists) |
+| `--layout-row-data` | 28 | a data line inside a block (a storage breakdown, a timeline's or a log's line, a key and its value) |
+| `--layout-block-pad` | 12 | a text block's padding above and below inside a card (a note, a caption); a media block (a gallery, a chart, a preview, the pen strip) takes `--layout-inset` all round |
+| `--layout-aside` | 320 | the aside column of a two-column widget (a timeline and its detail, a list and its inspector) |
+| `--layout-field` | 260 | a text field's width in a row's control column |
+| `--layout-form-label` | 160 | an inspector form's label column (Toolbars' item card, a highlighter's editor): the controls start a gutter after it |
+| `--layout-pane-x`, `--layout-pane-top` | 32, 24 | a Settings pane's padding. Its own viewport rules (820 and 620 px) drop it to the inset: the pane is the container its rows query, and no container queries itself |
+| `--glyph-md`, `--glyph-sm` | 16, 14 | a glyph beside text, sized with the text: a row's, an `Empty`'s, a table row's (md); a tile label's, a tray head's, a note's (sm). An `<svg>`'s size attribute does not follow the Interface size |
+
+The `--space-*` steps themselves stay plain px: the gaps between a block's
+own lines and controls (4 between a tile's lines, 8 between a row's
+buttons or an inspector's rows) are a density that does not grow with the
+Interface size, while the lines, the block paddings, the row densities and
+the type do. At 160 % a dense widget's inner gaps read a little tighter
+than the space around it, by design.
+
+**Lines.** They are named by the inline direction, S for its start and E
+for its end, and measured from a card's outer (border-box) edge:
+
+- **S0 and E0**, the pane column. Every card, row of tiles, `PaneIndex` bar
+  and widget frame spans it, and the `PaneHead`'s icon stands on S0.
+- **S1**, 16 in: a section label, a row's icon (its glyph box starts
+  there), the first character of anything in a card that is not a row (a
+  note, a caption, a chart's axis, a widget's content), a `ScrollBox`'s
+  head and foot, a table's first column, and free text in the pane
+  between cards (an intro line, a notice).
+- **S2**, 48 in: a row's label and hint, the hairlines between rows, a
+  nested row's icon. A media list's S2 is 60.
+- **Nested rows** are rows again: a nested row's S1 is its parent's S2, so
+  its icon is at 48 and its text and hairline at 80, with no hairline
+  between the parent and its first nested row.
+- **E1**, 16 from the end: the end of every row control, a section
+  header's actions, a table's last column, a widget's toolbar.
+- The card's 1 px border sits inside the inset. Its content padding is
+  `calc(var(--layout-inset) - 1px)`, and a hairline starts
+  `calc(var(--layout-text) - 1px)` into its row's padding box, so what is
+  inside lands exactly on S1 and S2.
+- A list inside a card (a `ScrollBox`, a `LogBox`, a `Timeline`) runs to
+  the card's edges, its rows and lines on S1, S2 and E1.
+- A two-column widget is `grid-template-columns: minmax(0, 1fr)
+  var(--layout-aside)` with `--layout-gutter` between, the tops aligned and
+  each column's content on its own S1 and E1. Under a 40rem container the
+  aside goes below.
+- On a narrow pane a control that wraps spans S2 to E1, and a switch stays
+  at E1 on its label's line.
+- A surface without cards (a dialog, a popover) has its own S0 and E0, its
+  content edges: what is not in a card starts on S0 and ends on E0 (a
+  dialog's fields, its buttons), and a card of rows inside it takes the
+  lines above from its own edges.
+
+```
+S0  S1      S2      S2 of a nested row                    E1   E0
+0   16      48      80                                     |    |
+    Section label                                   [Action]        header line: 32
+                                                                    4
++---------------------------------------------------------------+   the card: S0 to E0
+|   [i]     Row label                              [control]    |   setting row: min 52
+|           Hint                                                |
+|           ----------------------------------------------------|   hairline from S2
+|   [i]     Row with nested rows                    [switch]    |
+|           [i]     Nested row                      [switch]    |   nested row: min 44
+|           ----------------------------------------------------|
+|   A note or a caption starts on S1                            |   text block: 12 above, 12 below
++---------------------------------------------------------------+
+                                                                    24
+    Next section                                                    the next header line
+```
+
+**Vertical rhythm.** From a pane's head down: its hairline, 16, the first
+section's header line (32), 4, the card, 24, the next header line; a row
+of tiles, 24, the next header line; a row of tiles, 12, a card without a
+header of its own (Usage's chart, Maintenance's papers); a header, 4, a
+toolbar, 12, its card (Backups' selector and Back up over the
+timeline). A row takes 8 above and below its
+content and its density's minimum, so a setting row with a label and a
+hint on their line boxes is 8 + 20 + 16 + 8 = 52. A text block in a card
+has 12 above and below. The pane (and the search layer over it) puts no
+gap of its own between its children and a card no padding of its own
+above and below them, so every distance is one of these tokens. A density
+is a minimum, not a height: a row grows past it with its control or a
+second line of hint. Spacing never animates. A jump lands its section's
+header at `--layout-pane-top` (`scroll-margin-top`, block start).
+
+**The kit, the reference composition.**
+
+- `PaneHead`: a 32 px icon tile on S0, 12 to the title (which is at S0 +
+  44), the title and the description in their type roles, 16 below the
+  head, its hairline, then `--layout-head-gap`.
+- A section header: its fixed line, the label on S1, the actions ending on
+  E1 and 8 apart.
+- A card: its border box on S0 and E0, `--radius-lg`, its content on the
+  lines above.
+- A row in a card: `grid-template-columns: var(--layout-icon) minmax(0,
+  1fr) auto` with `--layout-gutter` between the columns,
+  `padding-inline: calc(var(--layout-inset) - 1px)`, 8 above and below and
+  its density's minimum; the icon at its slot's start, and on the label's
+  first line (`align-self: start`, 2 down) when the row has a hint. A row
+  without an icon starts its text on S1.
+- A media row (`PersonRow`, a connection's card, an avatar): its 32 px mark
+  on S1, at the top of its words (as an icon with a hint is), its text on
+  60. A card that holds media rows and setting rows is a media card
+  (`Section density="media"`): its setting rows take the media lead, the
+  glyph centred in the 32 px slot and the words and the hairline on 60, so
+  every row of the card stands on one text line.
+- A frameless control at a row's end (a ghost link) is moved out by its
+  padding and edge, so what it draws, not its box, ends on E1 with the
+  framed controls above and below it.
+- Tiles (`setStats`): `auto-fit` columns of `minmax(160px, 1fr)` with 12
+  between in both directions, spanning S0 to E0. A tile has 12 above and
+  below its content and 16 at its sides, so its text is on its own S1:
+  first its icon and label, then its value, then its detail, 4 between the
+  lines, each on a track the row's tiles share (`grid-template-rows:
+  subgrid`), so a label that wraps moves its row's values down together,
+  and the chevron or the filter mark 12 from the top and 16 from the end.
+  A row of four tiles is four, two or one, never three over one.
+- `ScrollBox`, `LogBox`, `Timeline`, `PaneIndex`, `SearchSelect`, `Empty`
+  and `FormNotice` keep to the same lines: heads and feet on S1 and E1,
+  lines on S1 and S2, and an `Empty` in a card reads as a row (its icon on
+  S1, its words on S2).
+- A dialog (every `.reportModal`: a `SubDialog`, the confirm box, a plain
+  modal): 24 of padding (16 under 36rem), its title and hint line in their
+  type roles, 12 between blocks and 24 above the buttons, which stand 8
+  apart and end on E1. A card of rows inside it takes the same lines.
+- An inspector form (Toolbars' item card, a detail panel): a label column
+  of `--layout-form-label` (160) on S1, the controls from S1 + 160 + 12.
+  A tray inside a widget's card (the configurator's hidden items) has an
+  inset of its own: its head on the tray's S1.
+- Hit areas: a row's switch, and a lone small button in a row's control
+  cell, take a 44 × 44 hit area (a pseudo-element), their look unchanged
+  and no pointer media query ([Sizes and reveals](#sizes-and-reveals-css-asks-capability)).
+
+**Logical properties.** A rule on the grid is written with logical
+properties (`padding-inline`, `inset-inline-start`, `margin-inline-start`,
+`text-align: start`), so the lines are the start and end they are named
+for, and a right-to-left language costs nothing.
+
+**Checks.** The `space` ratchet ([Ratchets](#ratchets)) holds every
+stylesheet under `settings/` at no raw space and every other one to its
+count. The browser step "settings: every pane keeps the layout grid"
+(`tests/e2e/gridProbe.mjs`, run by settings.mjs) measures each pane: the
+section labels and row icons on S1, the row text on S2 (60 in a media
+list, a parent's S2 for a nested row), the row controls ending on E1, the
+cards on S0 and E0, the header line 32 tall, 4 to its card and 24 from the
+card to the next header, and every row at least its density; the rows of
+one card on one text line (S2 or S2m, never both), a frameless control by
+what it draws, the data lines (a timeline's, a log's, a table's, a storage
+breakdown's), a card that is one media row (Account's profile), a
+widget's own card (Toolbars' `.barCfg`: its blocks from S1 to E1), a
+two-column `.setSplit` as one flow box, and a `PaneIndex`'s first chip's
+words on S1. It reads the expected lines from the live `--layout-*`
+values, within half a pixel times the Interface size, over every pane at
+100 %, the densest (Server, Appearance, Tools & permissions, Usage) at
+160 %, two in Chinese, and every pane at 390 px (no horizontal overflow,
+S1 at 16), with Tools measured again with each tool's table open, Usage
+with a month of calls and a plan (routed), and Integrations with two
+groups of apps. An exception is named with its reason in the step, and
+one that matches nothing fails it.
+
+**Left for later.** The control heights onto the grid (36, 32, 28 and 32);
+the Settings rail's row height and padding (the 21 admin panes must still
+fit in 800 px); the share popover, the standby page and the kit's other
+surfaces outside the dialog onto the type roles; a `Section` inside a
+dialog (still the flat look: a label, a rule, a red-edged box) and a
+dialog's flat rows onto its content edges; row hairlines in forced
+colours.
+
 ### Ratchets
 
 Three node tests hold the tokens and the conventions in place. Each may
@@ -158,21 +420,40 @@ only get better.
 
 - **Contrast.** `node tools/themes.mjs` resolves tokens.css per theme the
   way a browser does. It prints text contrast for the pairs that matter:
-  text on surface, page and hover; faint text; the hint tone on a card and
-  on the surface; the accent; the primary button's label. `tests/theme-contrast-baseline.json` records the pairs
+  text on surface, page and hover; faint text; the hint role on a card, on
+  the surface and on a hovered, selected and floating fill; the tone words
+  (`--warn-text`, `--ok-text`, `--accent-text`) on a card and on the
+  surface; the accent; the primary button's label. `tests/theme-contrast-baseline.json` records the pairs
   below WCAG AA. `tests/themes.test.mjs` fails when a change lowers any
-  ratio or makes a passing pair fail. After a deliberate improvement,
-  `node tools/themes.mjs --baseline` records the new floor.
+  ratio or makes a passing pair fail, and holds the hint role and the tone
+  words at 4.5:1 in every theme whatever the baseline says. After a
+  deliberate improvement, `node tools/themes.mjs --baseline` records the
+  new floor.
 - **Raw values.** `tests/designTokens.test.mjs` scans every stylesheet
   under `src/` (tokens.css aside) for values that should be tokens: a
   colour literal, a pixel font size, a corner radius over 2 px, an
   elevation shadow, a z-index above 9, a transition's time under half a
   second or its easing written out (a bezier or keyword: a fade leaves it
-  out, anything that moves takes an `--ease-*`), or a font family other than
-  `var(--font-sans)`, `var(--font-mono)` or `inherit`. It
-  fails when a file holds more of one kind than `tests/design-baseline.json`
-  records, and lists the new offenders. What is left is mostly the PDF
-  page's own colours. After a cleanup,
+  out, anything that moves takes an `--ease-*`), a font family other than
+  `var(--font-sans)`, `var(--font-mono)` or `inherit`, or a raw space
+  (the kind `space`, [Grid and alignment](#grid-and-alignment)). A raw
+  space is a px or rem length over 2 px anywhere in a spacing value,
+  inside `calc()`, `min()` or `max()` and in a `var()`'s fallback too. The
+  spacing values are `padding`, `margin`, `gap` and every longhand of
+  them, the logical ones included; `inset`, its longhands and
+  `top`/`right`/`bottom`/`left`; `scroll-padding*` and `scroll-margin*`;
+  and a custom property named for a space (one whose name holds `pad`,
+  `gap`, `inset`, `indent`, `gutter` or `rule-at`). 0, `auto`, `%`, `em`,
+  `ch`, `cq*`, a `calc()` of tokens and a 1–2 px hairline or nudge are
+  fine; grid tracks, widths and heights are measures, not spaces, and
+  `@keyframes` travel is motion. It fails when a file holds more of one
+  kind than `tests/design-baseline.json` records, and lists the new
+  offenders, twenty a file and then the command that lists the rest
+  (`node tools/designTokens.mjs --list space settings/` lists one kind
+  under one path). The stylesheets under `settings/` hold no raw space at
+  all: a test of its own fails on the first one, and the baseline never
+  records one for them. What is left is mostly the PDF page's own colours
+  and the spacing of the stylesheets not yet on the grid. After a cleanup,
   `node tools/designTokens.mjs --baseline` records the lower floor.
 - **Conventions.** `tests/uiConventions.test.mjs` scans every script and
   stylesheet under `src/` (tokens.css aside) for code that goes round a
@@ -362,10 +643,12 @@ file sheet or the folder ([File icons](#file-icons)).
 Panel and section names (dock titles, Library, Recently viewed, Pinned, the
 popover, search and menu section captions, the Keyboard pane's groups, the
 handwriting strip's option-row captions) share
-one rule in app.css: sentence case, `--fs-xs`, weight 600, `--text-secondary`
-(dock titles a step up, `--fs-sm`). A Settings section's label over its
-card has the same look (settings.css `.setSection.card`); the rail's group
-captions and a flat section's label stay a step quieter, `--text-dim`.
+one rule in app.css (the `:where()` label list): sentence case,
+`--fs-xs`, weight 600, `--text-secondary` (dock titles a step up,
+`--fs-sm`). A Settings section's label (`.setSectionLabel`, an `h3`, over
+its card or a flat section's rule: the share popover, a dialog's section)
+is on that list, and so are the rail's group captions, on `--bg-page`,
+where `--text-dim` would not read 4.5:1 ([Type](#type), contrast).
 Labels get no `text-transform: uppercase` or letter-spacing: the text keeps
 its own case, so only acronyms ("PDF") are capitals. The conventions
 ratchet counts every `uppercase` left. A new label class joins
@@ -437,11 +720,20 @@ its text layer keep their own zoom.
   use CSS `zoom` for their box, text and icon. They reset `--ui-font-scale`
   to 1, so the text scales once. Nested controls reset `zoom` to 1 as well.
 - A custom property resolves its `var()`s where it is declared, so tokens.css
-  declares the `--fs-*` sizes a second time on the same control selector. A
-  control's `var(--fs-sm)` is then 13 px before the zoom.
+  declares the `--fs-*` sizes, the type roles' line boxes and the
+  `--layout-*` lines a second time on the same control selector. A
+  control's `var(--fs-sm)` is then 13 px before the zoom, and a clickable
+  tile's `var(--layout-inset)` 16 px, so it lands on the lines of the div
+  beside it ([Grid and alignment](#grid-and-alignment)).
 - A control that takes its parent's type writes `font-family: inherit` (and
-  weight, line height), not `font: inherit`. The shorthand would copy the
-  parent's already scaled size and zoom it a second time.
+  weight), not `font: inherit`, and leaves its size to the control reset
+  (its parent's size, scaled once) or gives it a `--fs-*` token. The
+  shorthand and `font-size: inherit` copy the parent's already scaled size
+  and zoom it a second time, as `line-height: inherit` does a parent's
+  `--lh-*` line box: a control's line height is a `--lh-*` token or
+  unitless. uiConventions' `inherit-size` holds every stylesheet to it;
+  a rule that sizes no zoomed control (a span, a field) says so in a
+  `ui-allow`.
 - A box that holds controls (a popover, a menu) keeps its pixel widths
   while its rows zoom. Where the rows have to fit, the width multiplies by
   `--ui-scale` (the account menu's `min-width`), and a row gives up its
@@ -808,7 +1100,10 @@ was kept inside the window.
 ### Dialogs
 
 `.reportOverlay` › `.reportModal` is the one dialog surface (settingsKit's
-`SubDialog` wraps it for the settings editors). `DialogOverlay`
+`SubDialog` wraps it for the settings editors), on the layout grid in one
+geometry for every dialog: 24 around its content (16 under 36rem), 12
+between its blocks, its title 15/20 and its hint line in the hint role
+([Grid and alignment](#grid-and-alignment)). `DialogOverlay`
 (`shared/ui/Surfaces.jsx`) renders the backdrop, so every dialog fades in
 growing from its middle and leaves the same way ([Motion](#motion)). Confirm-style dialogs — the
 shared `confirmBox`, the external-link prompt — add a `.confirmHead`: an icon
@@ -1654,9 +1949,14 @@ page of a PDF viewer in all but rendering.
     50 ms of restyle a change ([research/test-speed.md](../research/test-speed.md#november-2026-the-shards-at-their-cap)).
     `:has()` stays for a state only the browser holds, a focus inside a
     control (`.inkCustomColor:has(input:focus-visible)`).
+11. On the grid ([Grid and alignment](#grid-and-alignment)): its spacing a
+    `--space-*` step, a `--layout-*` line or a `calc()` of them, its text
+    in a type role, its rules written with logical properties, and in a
+    Settings card its parts on S1, S2 and E1 like the kit's rows.
 
 The conventions ratchet ([Ratchets](#ratchets)) checks items 1, 3, 4, 5
-and 9, and item 8's Enter and username fields.
+and 9, and item 8's Enter and username fields; the design-token ratchet
+checks item 11's spacing, and the Settings browser step its lines.
 
 ## Motion
 
@@ -2326,7 +2626,7 @@ page's notes refuse what the single-block action refuses
 | `settings/settingsReads.js` | what the panes read through one store while the dialog is open: `PANE_READS` (each pane's paths, in order), `useSettingsRead(path, {poll})` for a section, `useSettingsReads` for one whose paths it learns as it goes ([settings.md](settings.md) "What a pane reads") |
 | `settings/sectionPrefs.js`, `settings/syncState.js` | which account preferences each settings section holds (`SECTION_PREFS`), and how their sync reads: a section's scope tag (`profileSyncState`, quiet at rest, `spinningTag` for a save held spinning) and the Settings sync row's hint (`cloudSyncHint`) ([settings.md](settings.md)) |
 | `settings/settingsNav.js` | a pane's way to the rest of the Settings dialog: `useSettingsNav()` → `{go(paneId, label, intent), has(paneId), pane}` (open a pane, or stay, and focus a `data-setting`, through the dialog's draft guard) and `useJumpIntent(label, onIntent)` for the target that takes the intent (a log opened filtered) ([settings.md](settings.md) "The Settings dialog") |
-| `settings/SettingsAppearance.jsx` (+ `appearance.css`), `settings/SettingsLibraryDisplay.jsx` | the Appearance pane (the theme gallery, four to a row, smaller on a narrow pane, with the Dark PDF pages row under it; the Colors card: the colour pickers, whose menus show each group's swatches, then the colour groups) and its Library section (a live `PageCard` beside its switches) ([settings.md](settings.md)) |
+| `settings/SettingsAppearance.jsx` (+ `appearance.css`), `settings/SettingsLibraryDisplay.jsx` | the Appearance pane (the theme gallery, four to a row, smaller on a narrow pane, with the Dark PDF pages row under it; the Colors card: the colour pickers, whose menus show each group's swatches, then the colour groups) and its Library section (a live `PageCard` over its switches) ([settings.md](settings.md)) |
 | `settings/SettingsReading.jsx` (+ `reading.css`, `highlightMatching.js`), `settings/SettingsHandwriting.jsx` (+ `handwriting.css`) | the Reading & editing pane (Highlight matching's presets ending the Opening & replacing PDFs card, Custom unfolding its two steppers there) and the Handwriting pane (Your pens, a read-only picture of the strip's preset group) ([settings.md](settings.md)) |
 | `settings/SettingsToolbars.jsx` | the Toolbars pane: Top bar, Viewer tools and Text highlighters ([settings.md](settings.md)) |
 | `settings/SnapshotBrowser.jsx`, `settings/snapshotTimeline.js` | Settings → Backups › Saved snapshots: a `SearchSelect` of the workspaces and Back up now over a `Timeline` of the one chosen and its `TimelinePanel` detail (Download, Restore, Delete as the account may), the filters shown only where they filter; the server's snapshots and the stores' copies merged by name, the lines' titles, dots and dates in the pure `snapshotTimeline.js`, which Server › Data safety's server backups timeline reads too ([settings.md](settings.md)) |

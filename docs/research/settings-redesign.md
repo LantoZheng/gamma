@@ -100,6 +100,70 @@ tiles as the chart's tabs and one period for everything; a profile page
 for Account with one storage view split by workspace; a searchable,
 faceted account list with one editor.
 
+## The layout grid (the second round)
+
+The redesign left every pane with its own geometry. Measured in the
+browser over all 20 panes at 1440 px (104 setting rows):
+- section labels started at x 4 from the card, aligned with nothing below them;
+- row icons sat at 15 and row text at 54;
+- nested rows sat at 93, with one widget at 270;
+- rows came in seven heights (43 to 82, most 53);
+- a label stood 7 or 4 above its card, and the next section 19, 16 or 7 below it;
+- row labels were 13/400 and hints 11 px.
+
+The settings stylesheets held 388 raw px layout values, many off the
+spacing scale (10, 11, 14, 18, 22, 39).
+
+The standard that replaced it is in
+[dev/ui-design.md](../dev/ui-design.md) "Grid and alignment" and "Type":
+- **Unit and tokens.** A 4 px unit, and layout tokens that scale with the
+  text size (`--layout-inset` 16, `-text` 48, `-text-media` 60, `-row`
+  52, `-form-label` 160, …).
+- **Lines from a card's border box.** S1 at the inset takes section
+  labels, icons and free text. S2 takes row text and hairlines, and each
+  nested level is one step further in. S2m takes a media row's words. E1
+  takes controls.
+- **One rhythm.** Label line 32, then 4, then the card, then 24 to the
+  next label.
+- **Type roles.** Each kind of text (pane title, row label, hint, tile
+  value, data line, tag and so on) has a size, weight and colour.
+
+Three checks hold it:
+- the design-token ratchet's `space` kind: no raw spacing in a Settings
+  stylesheet, and other files may only lose theirs;
+- a browser probe (`tests/e2e/gridProbe.mjs`) that the settings scenario
+  runs over every pane at 1440 px, at 160 %, in Chinese and at 390 px;
+- uiConventions' `inherit-size`, which catches a control whose
+  `font-size: inherit` is zoomed twice.
+
+The probe found 1,721 violations on the committed redesign and finds
+none now.
+
+The same measurement afterwards:
+- labels, icons and controls are all on 16;
+- row text is on 48, or 60 in a card of connections or people;
+- nested rows are on 80;
+- 95 of 104 rows are 52 high, and the rest grow with a second line;
+- every label stands 4 above its card;
+- row labels are 14/500, hints 12 px, and pane titles 20 instead of 17.
+
+Fresh reviewers then read the panes against the before captures, and
+their findings changed the kit rather than single panes:
+- **One leading kind per card.** A card of connections or people takes
+  the media lead for all its rows (`Section density="media"`), so a
+  card's text never jogs between 48 and 60.
+- **Tone colours.** A status dot keeps its tone's colour while its words
+  take the darker tone text.
+- **One dialog geometry for every modal:** 24 padding, 12 gaps, a 15/20
+  title.
+- **Tiles share a subgrid,** so a wrapped label moves its whole row's
+  values together.
+- **Ghost controls** reach E1 by their glyph.
+- **Search results** are cards of rows like every pane.
+- **Startup CSS.** The dialog's own rules moved to a lazy stylesheet,
+  which took startup CSS from 468 to about 2,600 Brotli bytes under its
+  ceiling.
+
 ## Weighed and left
 
 - **Moving the metadata and slide-citation prompts to Citations.** They
@@ -133,6 +197,18 @@ faceted account list with one editor.
   editor, the other ⋯ menus do not.
 - Restoring a cloud copy as a new workspace still takes a "Before restore"
   snapshot of the empty workspace it made.
-- The startup bundle stands close to its ceilings (JS about 1.2 KB, CSS
-  about 1.4 KB under them at the end of this change): the next widget
-  added to `SettingsKit.jsx` or `settings.css` belongs in a lazy module.
+- The startup JS stands close to its ceiling (under 1 KB below it): the
+  next widget added to `SettingsKit.jsx` belongs in a lazy module, as the
+  dialog's own CSS now is (`settingsDialog.css`).
+- Left by the grid round:
+  - **Dialogs.** A Section in a SubDialog keeps the flat look, and flat
+    rows keep their 8 px padding off the dialog's content lines (Report a
+    problem, Users' Edit dialog). One pass over the dialogs would give
+    them the card look.
+  - **The `space` ratchet** lets any `calc()` of tokens pass, so off-unit
+    steps (10, 14, 22) inside controls and the rail's padding go unchecked.
+  - **Solarized Light's ink** (base00) is under 4.5:1. Its hint, darkened
+    to reach the floor, now reads slightly darker than its secondary text
+    (5.00 against 4.74:1). Darkening the theme's primary and secondary is
+    a theme decision.
+  - **The rail's rows and the control heights** are not on the grid yet.

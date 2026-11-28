@@ -237,8 +237,9 @@ export function ProxySettings({ setStatus }) {
         </Row>
         {/* One region, mounted before a Test, so its outcome is read out
             when it replaces Testing…; the lines are not regions of their
-            own. Empty, it takes no room (serverPane.css). */}
-        <div className="settingsPaneHint proxyTestLines" role="status" aria-busy={testing}>
+            own. The Test row's answer, nested under its words; empty, it
+            takes no room (serverPane.css). */}
+        <div className="setSubRows proxyTestLines" role="status" aria-busy={testing}>
           {testing ? <TestResult live={false} test={{ busy: true }} /> : <>
             {results?.length > 1 ? <TestResult live={false} test={testSummary(results)} /> : null}
             {(results || []).map((result) => <RouteLine key={`${result.name}|${result.url}|${result.error}`} result={result} />)}

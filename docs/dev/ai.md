@@ -3402,8 +3402,8 @@ cost and Settings → AI → Usage what a month cost. Code: `gamma/ai_usage.py`,
   (`useSettingsRead(usageOf(period, kind))`; `PANE_READS.usage` reads the
   month as the pane opens, [settings.md](settings.md#what-a-pane-reads)).
   One period drives the whole pane: 7 days, 30 days, 12 months, All, with
-  Refresh at the line's end. The tiles (`StatText` in a `.setStats.fit`
-  row) sum the period over every task (`totals`):
+  Refresh beside it on the rule of AI calls, its first section. The tiles
+  (`StatText` in a `.setStats` row) sum the period over every task (`totals`):
   - **Est. API spend**: the known cost of the pay-per-token calls; "—" when
     none had a price, never $0; "N calls without a price" when some had
     none; "N earlier calls have no price" for rows of unknown billing.

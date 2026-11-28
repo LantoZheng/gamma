@@ -8,7 +8,9 @@
 // offers as chips (each saying whether it calls tools, a click checking it
 // again) folded past six, a subscription's plan in one line that leads to
 // Usage › Plans, and Test, Edit… and ⋯ (Remove). Its own class, not
-// .aiProvRow, which a dozen other lists share.
+// .aiProvRow, which a dozen other lists share, on the same lines: a media
+// row, its logo in the kit's 32 px mark (.aiProvAvatar) on S1, its words on
+// S2m (modelsPane.css).
 import React from "react";
 import { ActionMenu } from "../shared/ui/Menus";
 import { StateTag } from "../shared/ui/StateTag.jsx";
@@ -70,7 +72,7 @@ export function ConnectionCard({ provider, protocol, oauth, test = null, health 
       : usage.available ? planSummary(usage) : usage.reason || t("The plan does not say what is left");
   return (
     <div className="aiConnCard" data-connection={provider.id}>
-      <span className="aiConnLogo" aria-hidden="true"><ProviderLogo service={provider.service} size={20} /></span>
+      <span className="aiConnLogo aiProvAvatar" aria-hidden="true"><ProviderLogo service={provider.service} size={20} /></span>
       <div className="aiConnBody">
         <div className="aiConnHead">
           <span className="aiConnName">{name}</span>

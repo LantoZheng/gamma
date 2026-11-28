@@ -17,7 +17,7 @@
 // useZoteroSignIn, ZoteroKeyDialog), so connecting there never leaves it.
 import React from "react";
 import { guideEvents } from "../guide/events.js";
-import { Field, FormNotice, PasswordInput, Row, Step, SubDialog } from "./SettingsKit";
+import { DialogButtons, Field, FormNotice, PasswordInput, Row, Step, SubDialog } from "./SettingsKit";
 import { useSettingsRead } from "./settingsReads.js";
 import { ZOTERO_ACCOUNT, connectZoteroKey, disconnectZotero, startZoteroOAuth, zoteroKeyRefusal,
   zoteroOAuthStatus } from "../transfers/zoteroApi";
@@ -231,11 +231,11 @@ export function ZoteroKeyDialog({ onClose, onConnected }) {
             onKeyDown={(event) => { if (event.key === "Enter" && !composing(event)) save(); }} />
         </Field>
       </Step>
-      {error ? <div className="settingsPaneHint aiKeysError" role="alert">{error}</div> : null}
-      <div className="reportModalBtns">
+      {error ? <FormNotice>{error}</FormNotice> : null}
+      <DialogButtons>
         <button className="uiBtn" onClick={onClose}>{t("Cancel")}</button>
         <button className="uiBtn primary" disabled={busy} onClick={save}>{busy ? t("Connecting…") : t("Save")}</button>
-      </div>
+      </DialogButtons>
     </div>
   </SubDialog>;
 }

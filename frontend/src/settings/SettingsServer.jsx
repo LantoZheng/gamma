@@ -13,8 +13,9 @@
 // work folder keeps and the recognition of scanned PDFs
 // (SettingsTextRecognition.jsx), where the server does either. Data safety:
 // the database check, the whole-data-directory snapshots and the way to
-// copies off this disk in one card, the snapshots' timeline under it
-// (SettingsBackups.jsx useServerBackups). Log: the scrubbed server log, a
+// copies off this disk in one card, the snapshots' timeline after it in a
+// plain section of its own, Server snapshots, so it stands in the pane's
+// rhythm (SettingsBackups.jsx useServerBackups). Log: the scrubbed server log, a
 // LogBox section, filtered by level and text (serverLog.js).
 // Who may come in and what they may keep — the default quota every account
 // inherits, Gamma Cloud sign-in, guests and demo mode, the reports people
@@ -92,7 +93,7 @@ export function ServerSettings({ value }) {
         <DatabaseCheckRows check={check} tasks={tasks} />
         {backups.rows}
       </Section>
-      {backups.timeline}
+      {backups.timeline ? <Section title={t("Server snapshots")} plain>{backups.timeline}</Section> : null}
       <ServerLogBox setStatus={setStatus} />
     </>
   );

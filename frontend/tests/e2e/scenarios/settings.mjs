@@ -1,4 +1,5 @@
 import { Account, FAKE_AI_MODELS, PYTHON, ROOT, Server, aiModelsAnswer, arrived, fakeAiModels, keyLabel, keyParts, makePdf, wanted } from "../harness.mjs";
+import { formatViolation, gridShot, probeGrid } from "../gridProbe.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
@@ -1730,7 +1731,8 @@ export async function settingsScenarios(env) {
       await until(() => page.locator("html").getAttribute("data-theme").then((v) => v === "solarized"));
       await openSettings(page);
       await nav(page, "Appearance").click();
-      const themes = page.getByRole("group", { name: "Theme", exact: true });
+      // the gallery's own group (the Theme card is a group of that name too)
+      const themes = page.locator('.setPictureChoices[role="group"][aria-label="Theme"]');
       assertEq(await themes.locator('[aria-pressed="true"]').count(), 1);
       // the eight themes four to a row, the second row under the first
       const tops = await themes.getByRole("button").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
@@ -1743,7 +1745,7 @@ export async function settingsScenarios(env) {
       await until(() => user.api("/api/prefs/profile").then((v) => v.value?.pdfDarkPage === false));
       // Colors: groups of swatches; a swatch opens an editor (colour, opacity, Remove); groups are added and
       // deleted; each picker chooses groups; Reset puts the defaults back
-      const group = (name) => page.locator(`.paletteGroup[data-setting="${name}"]`);
+      const group = (name) => page.locator(`.appearanceGroup[data-setting="${name}"]`);
       const swatches = group("Highlight").locator(".paletteSwatch:not(.paletteAdd)");
       assertEq(await swatches.count(), 4);
       assertEq(await group("Ink highlight").locator(".paletteSwatch:not(.paletteAdd)").count(), 8);
@@ -3831,7 +3833,7 @@ export async function settingsScenarios(env) {
       await page.getByRole("button", { name: "Gray", exact: true }).click();
       assertEq(await page.getByRole("button", { name: "Gray", exact: true }).getAttribute("aria-pressed"), "true");
       // the eight themes four to a row here too, small, so Dark PDF pages is on the first screen
-      const themeTops = await page.getByRole("group", { name: "Theme", exact: true }).getByRole("button")
+      const themeTops = await page.locator('.setPictureChoices[role="group"][aria-label="Theme"]').getByRole("button")
         .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
       assertEq(new Set(themeTops).size, 2, `the phone's gallery in two rows: ${themeTops}`);
       assert(await row(page, "Dark PDF pages").evaluate((el) => el.getBoundingClientRect().bottom <= window.innerHeight), "Dark PDF pages on the first screen");
@@ -4647,5 +4649,175 @@ export async function settingsScenarios(env) {
       await ctx.close();
       await user.api("/api/prefs/notices-seen", { method: "PUT", body: { value: {} } });
     }
+  });
+
+  // The layout grid (docs/dev/ui-design.md "Grid and alignment"; the probe is
+  // tests/e2e/gridProbe.mjs): in every pane the section labels, cards, rows,
+  // icons, text, controls and tiles stand on the lines the tokens draw, and
+  // the blocks keep the vertical rhythm. Every pane at 1440 px and 100 %;
+  // the densest, Server, Appearance, Tools & permissions and Usage, at an
+  // Interface size of 160 %; two in Chinese; and every pane on a 390 px
+  // phone, where nothing scrolls sideways and the inset stays 16. Tools is
+  // measured again with each tool's table open, Usage with a month of calls
+  // and a plan (routed: the seed makes no AI call), Integrations with two
+  // groups of connected apps. Under --keep every pane is also shot
+  // with its lines drawn over it (grid-*.png in the server's dir), beside
+  // the whole report (grid-report.json).
+  // An exception is {selector, reason}, optionally only on one `pane` (its
+  // English rail label) or one `pass`: what it matches is measured by its
+  // outer box alone, and one that matches nothing fails the step.
+  const GRID_EXCEPTIONS = Object.freeze([]);
+  await step("settings: every pane keeps the layout grid", async () => {
+    // A Settings with something in each list: an admin and a member, a
+    // connection, two more workspaces, a snapshot of each, a backup task.
+    await server.manage("create-user", "grid-admin", "grid-admin-pw");
+    await server.manage("set-admin", "grid-admin", "on");
+    await server.manage("create-user", "grid-member", "grid-member-pw");
+    const admin = await new Account(server, "grid-admin", "grid-admin-pw").login();
+    await admin.api("/api/ai/providers", { method: "POST", body: { protocol: "openai", name: "Grid connection",
+      api_key: "test-grid-only", base_url: server.base, models: "grid-model-a, grid-model-b" } });
+    for (const name of ["Grid physics", "Grid thesis"]) await admin.api("/api/workspaces", { method: "POST", body: { name } });
+    // three of the first (a timeline's same-day lines leave their day blank)
+    for (const [i, ws] of (await admin.api("/api/workspaces/mine")).workspaces.entries()) {
+      for (let n = 0; n < (i ? 1 : 3); n++) {
+        await admin.api(`/api/workspaces/${ws.id}/backups`, { method: "POST", body: { label: "Grid", uploads: false } });
+      }
+    }
+    await admin.api("/api/backup-tasks", { method: "POST", body: { name: "Grid nightly", scope: "all_owned", cron: "0 3 * * *" } });
+    // two groups of connected apps, so Integrations draws its group captions
+    const gridTokens = [
+      await admin.api("/api/integrations/tokens", { method: "POST", body: { name: "Grid token" } }),
+      await admin.api("/api/integrations/tokens", { method: "POST", body: { name: "Grid computer", scope: "computer" } }),
+    ];
+    // Usage with calls: a month of them over three tasks and three models,
+    // and a subscription's plan with its two windows
+    const usageWithCalls = async (ctx) => {
+      await ctx.route((url) => url.pathname === "/api/ai/usage", async (route) => {
+        const data = await (await route.fetch()).json();
+        const day = (i) => new Date(Date.now() - (29 - i) * 864e5).toISOString().slice(0, 10);
+        const daily = Array.from({ length: 30 }, (_, i) => {
+          const calls = i < 18 ? 0 : (i % 7) + 2;
+          return { date: day(i), calls, input: calls * 4100, output: calls * 600, cache_read: calls * 300, cache_write: 0,
+            cost: calls * 0.002, priced_calls: calls, unpriced_calls: 0 };
+        });
+        const totals = daily.reduce((a, d) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + d[k]])),
+          { calls: 0, input: 0, output: 0, cache_read: 0, cache_write: 0, cost: 0, priced_calls: 0, unpriced_calls: 0 });
+        const part = (f) => Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, Math.round(v * f * 1000) / 1000]));
+        await route.fulfill({ json: { ...data, daily, totals, first_at: `${day(18)}T09:00:00`, windows: { ...(data.windows || {}), all: totals },
+          kinds: { chat: part(0.7), metadata: part(0.2), translate: part(0.1) },
+          models: ["grid-model-a", "grid-model-b", "grid-model-c"].map((model, i) => ({ provider_id: "grid", provider_name: "Grid connection",
+            model, billing: "api", ...part([0.6, 0.3, 0.1][i]) })) } });
+      });
+      await ctx.route((url) => url.pathname === "/api/ai/settings", async (route) => {
+        const data = await (await route.fetch()).json();
+        data.providers = [...(data.providers || []), { id: "grid-plan", protocol: "chatgpt", name: "ChatGPT", label: "ChatGPT",
+          models: "gpt-5.5", oauth_connected: true, quota: true, service: "chatgpt", billing: "subscription" }];
+        await route.fulfill({ json: data });
+      });
+      await ctx.route("**/api/ai/providers/grid-plan/usage", (route) => route.fulfill({ json: { available: true, plan_type: "plus", reason: "",
+        windows: [{ name: "5h", used_percent: 62, remaining_percent: 38, reset_at: Math.floor(Date.now() / 1000) + 3 * 3600 },
+          { name: "Weekly", used_percent: 10, remaining_percent: 90, reset_at: Math.floor(Date.now() / 1000) + 4 * 86400 }] } }));
+    };
+    // `panes`: by id ({id: English label}), which a ?settings= link opens in any language
+    const PASSES = [
+      { name: "1440 px", viewport: { width: 1440, height: 900 } },
+      { name: "160 %", viewport: { width: 1440, height: 900 }, scale: 1.6,
+        panes: { server: "Server", appearance: "Appearance", tools: "Tools & permissions", usage: "Usage" } },
+      { name: "中文", viewport: { width: 1440, height: 900 }, language: "zh", panes: { server: "Server", reading: "Reading & editing" } },
+      { name: "390 px", viewport: { width: 390, height: 844 }, phone: true, only: ["S1", "overflow"], sameInset: true },
+    ];
+    const found = [];
+    const missing = new Map(); // a token the cards lack → the panes it was missed on
+    const matched = GRID_EXCEPTIONS.map(() => 0);
+    const report = {};
+    const slug = (s) => s.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase();
+    // the pane is the one the rail marks once its head says the rail's label
+    const paneShown = (page) => until(() => page.evaluate(() => {
+      const current = document.querySelector('.settingsSidebar [aria-current="page"]');
+      const name = current && (current.getAttribute("aria-label") || current.textContent.trim());
+      return !!name && document.querySelector(".settingsPane .setHead")?.dataset.setting === name;
+    }), { what: "the pane, its head saying the rail's label" });
+    async function measure(page, pass, pane, file) {
+      const mine = GRID_EXCEPTIONS.map((exception, i) => [exception, i])
+        .filter(([e]) => (!e.pane || e.pane === pane) && (!e.pass || e.pass === pass.name));
+      const options = { exceptions: mine.map(([e]) => e), only: pass.only || null, sameInset: !!pass.sameInset };
+      await page.locator(".settingsPane").evaluate((el) => { el.scrollTop = 0; });
+      await page.mouse.move(0, 0);
+      const result = await probeGrid(page, ".settingsPane", options);
+      mine.forEach(([, i], k) => { matched[i] += result.matched[k]; });
+      (report[pass.name] ||= {})[pane] = { counts: result.counts, violations: result.violations.map((v) => ({ ...v, text: formatViolation(v) })) };
+      for (const v of result.violations) {
+        if (v.line === "token") missing.set(v.what, [...(missing.get(v.what) || []), `${pass.name} · ${pane}`]);
+        else found.push(`${pass.name} · ${pane} › ${formatViolation(v)}`);
+      }
+      if (flags.keep) await gridShot(page, path.join(server.dir, `grid-${file}.png`), options);
+    }
+    let panes = 0;
+    async function gridPass(pass) {
+      await admin.api("/api/prefs/profile", { method: "PATCH", body: { set: { theme: "light", language: pass.language || "system" } } });
+      const ctx = await admin.context(browser, { viewport: pass.viewport, reducedMotion: "reduce" });
+      await ctx.addInitScript(({ scale, language }) => {
+        try {
+          localStorage.setItem("gamma-ai-login-check", "off");
+          if (scale) localStorage.setItem("gamma-ui-scale", String(scale));
+          if (language) localStorage.setItem("gamma-language", language);
+        } catch {}
+      }, { scale: pass.scale || 0, language: pass.language || "" });
+      await usageWithCalls(ctx);
+      const page = await openPage(ctx);
+      // Tools & permissions a second time, each tool's table open
+      const eachTool = async (pane, file) => {
+        await page.locator(".settingsPane .toolEach").click();
+        await page.locator(".settingsPane .agentToolTable").waitFor();
+        await measure(page, pass, `${pane} (each tool)`, `${file}-each-tool`);
+      };
+      try {
+        if (pass.panes) {
+          for (const [id, pane] of Object.entries(pass.panes)) {
+            await page.goto(`${server.base}/?settings=${id}`);
+            await paneShown(page);
+            const look = await page.evaluate(() => [document.documentElement.lang, getComputedStyle(document.documentElement).getPropertyValue("--ui-scale").trim()]);
+            if (pass.language) assertEq(look[0], "zh-CN", `${pass.name}: the interface is in Chinese`);
+            if (pass.scale) assertEq(Number(look[1]), pass.scale, `${pass.name}: the Interface size`);
+            await measure(page, pass, pane, `${slug(pass.name) || "zh"}-${id}`);
+            if (id === "tools") await eachTool(pane, `${slug(pass.name) || "zh"}-${id}`);
+          }
+        } else {
+          await page.goto(server.base);
+          await page.waitForSelector(".folderNewBtn");
+          await openSettings(page);
+          const names = await page.getByRole("navigation", { name: "Settings categories" }).locator("button")
+            .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") || el.textContent.trim()));
+          assert(names.length >= 20, `an admin's rail lists every pane: ${names.join(", ")}`);
+          if (!pass.phone) panes = names.length;
+          for (const [i, pane] of names.entries()) {
+            await nav(page, pane).click();
+            await paneShown(page);
+            await measure(page, pass, pane, `${slug(pass.name)}-${String(i).padStart(2, "0")}-${slug(pane)}`);
+            if (pane === "Tools & permissions") await eachTool(pane, `${slug(pass.name)}-${String(i).padStart(2, "0")}-${slug(pane)}`);
+            if (pass.phone) await page.getByRole("button", { name: "Back to Settings", exact: true }).click();
+          }
+        }
+        assertNoProblems(page);
+      } finally {
+        await ctx.close();
+      }
+    }
+    try {
+      for (const pass of PASSES) await gridPass(pass);
+    } finally {
+      await admin.api("/api/prefs/profile", { method: "PATCH", body: { set: { language: "system" } } });
+      for (const token of gridTokens) await admin.api(`/api/integrations/tokens/${token.id}`, { method: "DELETE" }).catch(() => {});
+    }
+    for (const [i, e] of GRID_EXCEPTIONS.entries()) {
+      if (!matched[i]) found.push(`the exception ${e.selector}${e.pane ? ` on ${e.pane}` : ""} matches nothing (${e.reason}): remove it`);
+    }
+    const measured = Object.values(report).reduce((n, pass) => n + Object.keys(pass).length, 0);
+    for (const [what, where] of missing) found.unshift(`${what} (${where.length === measured ? "on every pane" : `on ${where.join(", ")}`})`);
+    if (flags.keep) fs.writeFileSync(path.join(server.dir, "grid-report.json"), JSON.stringify(report, null, 1));
+    const MAX = 80;
+    assert(!found.length, `${found.length} off the layout grid:\n  ${found.slice(0, MAX).join("\n  ")}`
+      + `${found.length > MAX ? `\n  … and ${found.length - MAX} more (--keep writes them all to grid-report.json)` : ""}`);
+    return `${panes} panes, ${measured} measured`;
   });
 }

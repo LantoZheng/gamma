@@ -131,7 +131,7 @@ export function SharedAiProviderSettings({ setStatus, confirm, health = null, on
   const providers = info?.providers || [];
   const form = editor.aiKeysForm;
   return <>
-    <Section title={t("Shared with everyone")} tag={<span className="uiTag admin">{t("admin")}</span>} action={info ? (
+    <Section title={t("Shared with everyone")} tag={<span className="uiTag admin">{t("admin")}</span>} density="media" action={info ? (
       <button className="uiBtn sm" onClick={() => editor.startAdd("openai")}><PlusIcon size={14} />{t("Add shared connection")}</button>
     ) : null}>
       {!info && !loadError ? <Empty icon={KeyIcon} loading>{t("Loading…")}</Empty> : null}
@@ -232,6 +232,7 @@ export function AiSettings({ value, admin = false, confirm, setStatus }) {
     <button className="uiBtn sm" onClick={() => value.startAdd()}><PlusIcon size={14} />{t("Add connection")}</button>
   ) : null;
   const notice = !form && value.aiKeysError ? <FormNotice>{value.aiKeysError}</FormNotice> : null;
+  const translateRow = info ? taskRow(info, "translate", translatePick(info)) : null;
   const ownNone = admin && !own.length
     ? (
       <Empty icon={KeyIcon}>
@@ -248,16 +249,21 @@ export function AiSettings({ value, admin = false, confirm, setStatus }) {
         <Section title={t("Connections")}>
           {value.aiKeysError ? <FormNotice>{value.aiKeysError}</FormNotice> : <Empty icon={KeyIcon} loading>{t("Loading…")}</Empty>}
         </Section>
-      ) : !providers.length ? (
+      ) : !providers.length && canEdit ? (
+        // The tiles are their own surface: a plain section, its lead and
+        // captions on S1 in the pane's flow (modelsPane.css).
         <Section title={t("Connections")} plain>
-          {canEdit ? <>
-            <p className="aiConnLead">{t("Connect an AI service to turn on chat, metadata, translation and handwriting.")}</p>
-            <ServiceTiles sections={serviceSections(keys)} onPick={(card) => value.startAdd(card.plans[0].id)} />
-          </> : <Empty icon={KeyIcon}>{t("Guest accounts cannot store API keys. Ask the admin for an account.")}</Empty>}
+          <p className="aiConnLead">{t("Connect an AI service to turn on chat, metadata, translation and handwriting.")}</p>
+          <ServiceTiles sections={serviceSections(keys)} onPick={(card) => value.startAdd(card.plans[0].id)} />
+          {notice}
+        </Section>
+      ) : !providers.length ? (
+        <Section title={t("Connections")}>
+          <Empty icon={KeyIcon}>{t("Guest accounts cannot store API keys. Ask the admin for an account.")}</Empty>
           {notice}
         </Section>
       ) : canEdit ? (
-        <Section title={t("Connections")} scope="account" prefs={SECTION_PREFS.ai["Connections"]} action={add}>
+        <Section title={t("Connections")} scope="account" prefs={SECTION_PREFS.ai["Connections"]} action={add} density="media">
           {cards}
           {ownNone}
           {notice}
@@ -303,7 +309,7 @@ export function AiSettings({ value, admin = false, confirm, setStatus }) {
                 title={t("Metadata first tries arXiv and DOI records. This model checks which of the records the PDF's text names is this document, reads the metadata off the PDF when no registry has it, and writes the slide citation; a fast, cheap model is usually enough.")}>
                 <TaskModelMenu role="metadata" ai={ai} label={t("Metadata & citations")} />
               </Row>
-              <Row icon={LanguagesIcon} label={t("Translation")} {...taskRow(info, "translate", translatePick(info))}
+              <Row icon={LanguagesIcon} label={t("Translation")} {...translateRow} className={`${translateRow.className} aiTaskLinkRow`}
                 title={t("What translates page text: a model, or a translation service. It is picked in Language & translation, where the services are set up.")}>
                 {nav ? (
                   <button type="button" className="uiBtn sm ghost aiTaskLink" title={t("Pick what translates in Language & translation")}

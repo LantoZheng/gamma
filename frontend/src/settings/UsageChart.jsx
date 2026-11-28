@@ -3,11 +3,14 @@
 // usageChartData.js chartSpan), each stacked by what its calls were billed
 // as, in the metric the pane's tiles pick (tokens, calls or the estimated
 // cost of the pay-per-token calls). Arrow keys walk the bars; the detail
-// under the plot spells the selected one out.
+// under the plot spells the selected one out. A media block in a card's
+// frame of its own: its axis, legend, detail and footer on S1, its plot
+// ending on E1 (usagePane.css).
 import React from "react";
 import { fmtDate, t, tn } from "../shared/i18n/i18n.js";
 import { billingLabel, fmtCost, fmtTokens } from "../chat/tokenUsage";
 import { usageChartData } from "./usageChartData.js";
+import { Caption } from "./SettingsKit";
 
 // The axis' figures: tokens and calls compact, dollars to two figures.
 const axisLabel = (metric, value) => (metric === "cost" ? `$${Number(value.toPrecision(2))}` : fmtTokens(value));
@@ -79,7 +82,7 @@ export function UsageChart({ daily = [], period = "month", metric = "tokens", fi
             </span>
           ) : null}
         </div>
-      </> : <p className="setNotice">{t("No AI calls recorded yet — counts appear once a provider reports them.")}</p>}
+      </> : <Caption>{t("No AI calls recorded yet — counts appear once a provider reports them.")}</Caption>}
       <div className="usageChartFooter" title={t("Prompt tokens in, reply tokens out, as each provider reported them.")}>
         <span>{monthly
           ? (since ? t("Monthly totals in UTC · since {date}", { date: since }) : t("Monthly totals in UTC"))

@@ -254,7 +254,8 @@ export function WorkspaceBackups({ value }) {
 // Everything or Databases only; a sentence of its own while there is no
 // snapshot) and Off-site copies, which leads to Backups › Backup
 // destinations (useSettingsNav), where copies off this disk are set up;
-// `timeline` follows the card, while there is a snapshot or one under way.
+// `timeline`, while there is a snapshot or one under way, is the widget of
+// the plain section after the card (Server › Server snapshots).
 export function useServerBackups({ setStatus, confirm, tasks }) {
   const nav = useSettingsNav();
   const onBucket = nav?.has("backups") ? () => nav.go("backups", t("Backup destinations")) : null;

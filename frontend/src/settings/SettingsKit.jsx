@@ -65,16 +65,18 @@ export function useDraftOf(saved, initial, empty) {
   return [state.draft, setDraft];
 }
 
-// A pane's header: icon, title, one line of context (children). A page one
-// level down names its way back as breadcrumbs before the title — `crumbs`
-// are [{label, onClick, ariaLabel}] — and `action` is a control at the
-// head's right end (the workspace page's Open workspace).
+// A pane's header: icon, title (the pane's h2), one line of context
+// (children). A page one level down names its way back as breadcrumbs
+// before the title — `crumbs` are [{label, onClick, ariaLabel}] — and
+// `action` is a control at the head's end (the workspace page's Open
+// workspace). On the grid (settings.css): the icon tile on the column's
+// start, the title 12 after it, the head gap below its hairline.
 export function PaneHead({ icon: Icon, title, crumbs, action, children }) {
   return (
     <div className="setHead" data-setting={title}>
       <span className="setHeadIcon"><Icon size={16} /></span>
-      <span className="settingText">
-        <span className="settingsPaneTitle">
+      <div className="settingText">
+        <h2 className="settingsPaneTitle">
           {(crumbs || []).map(({ label, onClick, ariaLabel }) => (
             <React.Fragment key={label}>
               <button type="button" className="crumbBtn setCrumb" aria-label={ariaLabel} title={ariaLabel} onClick={onClick}>{label}</button>
@@ -82,9 +84,9 @@ export function PaneHead({ icon: Icon, title, crumbs, action, children }) {
             </React.Fragment>
           ))}
           {title}
-        </span>
+        </h2>
         {children ? <span className="settingsPaneHint">{children}</span> : null}
-      </span>
+      </div>
       {action ? <span className="setHeadAction">{action}</span> : null}
     </div>
   );
@@ -161,13 +163,21 @@ export const SectionLookContext = React.createContext("flat");
 // surface (a timeline, a bar's miniature, stat tiles, a table). A section
 // without children draws no card; one without a title, tag, scope or
 // action draws no header: a pane that is one card (Network proxy), which
-// a heading would only name again.
-export function Section({ title, tag, scope, prefs, action, guide, tone, plain = false, children }) {
+// a heading would only name again. The label is an h3, and a card under
+// a named header is a group it names (role="group", aria-labelledby).
+// `density="compact"`: the card's rows are a compact list's (one line
+// each, --layout-row-compact high: shortcuts, pickers), not setting rows.
+// `density="media"`: a card of media rows (connections, people) that also
+// holds setting rows: those take the media lead (their words on S2m), so
+// every row of the card stands on one text line.
+export function Section({ title, tag, scope, prefs, action, guide, tone, plain = false, density, children }) {
   const danger = tone === "danger";
   const card = React.useContext(SectionLookContext) === "card";
+  const id = React.useId();
+  const named = !!(title || tag);
   const head = !title && !tag && !scope && !action ? null : (
     <div className={`setSection${card ? " card" : ""}${danger ? " danger" : ""}`} data-setting={title}>
-      <span className="setSectionLabel">{title}{tag}</span>
+      {named ? <h3 className="setSectionLabel" id={id}>{title}{tag}</h3> : <span className="setSectionLabel" />}
       {card ? null : <span className="setSectionRule" />}
       {scope ? <ScopeTag scope={scope} prefs={prefs} /> : null}
       {action}
@@ -175,7 +185,8 @@ export function Section({ title, tag, scope, prefs, action, guide, tone, plain =
   );
   const rows = !card ? (danger ? <div className="setDangerBox">{children}</div> : children)
     : plain || !React.Children.toArray(children).length ? children
-      : <div className={`setGroup${danger ? " danger" : ""}`}>{children}</div>;
+      : <div className={`setGroup${danger ? " danger" : ""}${density ? ` ${density}` : ""}`}
+        {...(head && named ? { role: "group", "aria-labelledby": id } : {})}>{children}</div>;
   const body = <>{head}{rows}</>;
   return guide ? <div className="setSectionGroup" data-guide={guide}>{body}</div> : body;
 }
@@ -195,7 +206,8 @@ export function Section({ title, tag, scope, prefs, action, guide, tone, plain =
 // so a jump to a section of the same name never lands on it. A row whose
 // control is one small button (Report…, Open, Edit…) is `btnRow`: on a
 // narrow pane it keeps the button beside its words, as a switch row does,
-// rather than under them (settings.css).
+// rather than under them (settings.css). A row with a hint is `hasHint`: in
+// a card its icon then stays on the label's line as the row grows.
 const loneButton = (children) => {
   const only = React.Children.toArray(children);
   if (only.length !== 1 || !React.isValidElement(only[0]) || !["button", "a"].includes(only[0].type)) return false;
@@ -205,7 +217,7 @@ const loneButton = (children) => {
 export function Row({ icon: Icon, label, hint, title, scope, tag = null, wide = false, className = "", children, ...rest }) {
   const lone = !wide && loneButton(children);
   return (
-    <div className={`settingRow setRow${wide ? " wide" : ""}${lone ? " btnRow" : ""}${Icon ? "" : " noIcon"} ${className}`} data-setting={label} title={title} {...rest}>
+    <div className={`settingRow setRow${wide ? " wide" : ""}${lone ? " btnRow" : ""}${Icon ? "" : " noIcon"}${hint ? " hasHint" : ""} ${className}`} data-setting={label} title={title} {...rest}>
       {Icon ? <span className="setIcon"><Icon size={16} /></span> : null}
       <div className="settingText">
         <span className="settingLabel">{label}{tag}{scope ? <ScopeTag scope={scope} /> : null}</span>
@@ -555,12 +567,13 @@ export function CopyField({ label, value, action }) {
   </div>;
 }
 
-// An editor dialog's footer: its buttons on the right and, while the
-// primary one is disabled for want of input, a `footnote` on the left
-// saying what is missing ("Fill in the server and its token to continue.").
+// An editor dialog's footer: its buttons at the end, 8 apart, 24 below
+// the block before (settings.css .setDialogBtns), and, while the primary
+// one is disabled for want of input, a `footnote` at the start saying what
+// is missing ("Fill in the server and its token to continue.").
 export function DialogButtons({ footnote, children }) {
   return (
-    <div className="reportModalBtns">
+    <div className="reportModalBtns setDialogBtns">
       {footnote ? <span className="setFootnote" role="status">{footnote}</span> : null}
       {children}
     </div>
@@ -750,18 +763,19 @@ const statName = (label, value, actionLabel) => {
   return actionLabel ? t("{name}. {action}", { name, action: actionLabel }) : name;
 };
 
-// Coverage tile: big count, what it counts, and how far along it is.
+// Coverage tile: what it counts, the count, and how far along it is. A
+// tile reads label → value → detail ("Accounts · 4", not "4 · Accounts").
 export function Stat({ icon: Icon, label, value, total, title, onClick, pressed, actionLabel, "data-setting": setting }) {
   const pct = total ? Math.round((value / total) * 100) : 0;
   const tone = pct >= 100 ? "ok" : pct < 60 ? "warn" : "";
   return (
     <StatFrame className="setStat" title={title} onClick={onClick} pressed={pressed} setting={setting}
       name={statName(label, `${value} / ${total}`, actionLabel)}>
+      <span className="setStatLabel"><Icon size={14} />{label}</span>
       <span className="setStatTop">
         <span className="setStatNum">{value}</span>
         <span className="setStatOf">/ {total}</span>
       </span>
-      <span className="setStatLabel"><Icon size={14} />{label}</span>
       <span className="setStatBar"><i className={tone} style={{ width: `${Math.max(pct, 2)}%` }} /></span>
     </StatFrame>
   );
@@ -775,28 +789,31 @@ export function Stat({ icon: Icon, label, value, total, title, onClick, pressed,
 // `data-setting` as Stat's.
 export function StatText({ icon: Icon, label, value, hint, tone = "", title, onClick, pressed, actionLabel, children,
   "data-setting": setting }) {
+  const lines = [].concat(hint || []).filter(Boolean);
   return (
     <StatFrame className={`setStat setStatText ${tone}`.trim()} title={title} onClick={onClick} pressed={pressed} setting={setting}
       name={statName(label, valueText(value), actionLabel)}>
-      <span className="setStatTop"><span className="setStatNum"><StatValue value={value} /></span></span>
       <span className="setStatLabel"><Icon size={14} />{label}</span>
-      {[].concat(hint || []).filter(Boolean).map((line) => <span key={line} className="setStatHint">{line}</span>)}
-      {children}
+      <span className="setStatTop"><span className="setStatNum"><StatValue value={value} /></span></span>
+      {lines.length || children ? <span className="setStatDetail">
+        {lines.map((line) => <span key={line} className="setStatHint">{line}</span>)}
+        {children}
+      </span> : null}
     </StatFrame>
   );
 }
 
 // A list or a section with nothing to show yet: its glyph and one
 // sentence, centred where it stands alone (a popover, the search results);
-// inside a section's card or a list's box it reads as a row: the glyph in
-// the rows' icon column, the words as a row's label, a `.settingDesc`
-// child as its hint line. `action` is a button at the line's end (Add…);
-// a button among the words keeps its own width.
+// inside a section's card or a list's box it reads as a row: the glyph on
+// the rows' icon line (S1), the words on their text line (S2; S1 with no
+// glyph), a `.settingDesc` child as its hint line. `action` is a button at
+// the line's end (Add…); a button among the words keeps its own width.
 // `loading`: a placeholder for what is being read, which fades in only
 // after a moment (.loadingHint, motion.css), so a quick answer never shows it.
 export function Empty({ icon: Icon, loading = false, action = null, children }) {
   return (
-    <div className={`setEmpty${loading ? " loadingHint" : ""}`}>
+    <div className={`setEmpty${loading ? " loadingHint" : ""}${Icon ? "" : " noIcon"}`}>
       {Icon ? <Icon size={20} /> : null}
       <span className="setEmptyText">{children}</span>
       {action ? <span className="setEmptyAction">{action}</span> : null}
@@ -814,7 +831,7 @@ export function Caption({ className = "", children, ...rest }) {
 
 // The one line a pane, a form or a dialog says what went wrong or wants
 // care: an error (--danger, role="alert", so a screen reader says it at
-// once), a warning (--warn) or a note (muted). It goes in the section the
+// once), a warning (--warn-text words, its glyph --warn) or a note (muted). It goes in the section the
 // thing happened in, just above the actions it came from; a success is the
 // status pill's (setStatus), never a line. A button may follow the words
 // (Try again). `role` "status" makes a warning or a note that appears on
@@ -845,7 +862,8 @@ export function WorkspaceFolder({ id }) {
 // ([{label, tone}]) are several tags (you, admin); `initial` draws a letter
 // in the glyph's place (an account, as the rail's card does); `sub` may be
 // a list of lines (the empty ones left out); `below` hangs under the row,
-// its full width (an account's personal workspaces, a job's progress).
+// its full width (an account's personal workspaces, a job's progress). In
+// a card it is a media row: its 32 px avatar on S1, its words on S2m.
 export function PersonRow({ name, tag, tags, sub, icon: Icon, initial, active, below, children, ...rest }) {
   const lines = Array.isArray(sub) ? sub.filter(Boolean) : [sub];
   return (
