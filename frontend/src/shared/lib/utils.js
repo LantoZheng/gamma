@@ -110,6 +110,16 @@ function noteDeletingWorkspace(status, header) {
   if (ws === null || ws === undefined) return;
   window.dispatchEvent(new CustomEvent("gamma-workspace-deleting", { detail: { workspace: ws } }));
 }
+// A change refused because the account set its page to Reading (an answer
+// with X-Gamma-Page-Reading, gamma/page_reading.py, whatever its status: a
+// batch's 423, a suggestion decided's 403, a clip's; a tab that had not heard of
+// the lock yet): the window hears gamma:page-reading {pageId}, on which the
+// page locks here too.
+const READING_HEADER = "X-Gamma-Page-Reading";
+function notePageReading(header) {
+  const pageId = header(READING_HEADER);
+  if (pageId) window.dispatchEvent(new CustomEvent("gamma:page-reading", { detail: { pageId } }));
+}
 
 const rawFetch = window.fetch.bind(window);
 // A same-origin API path, whether the caller wrote it relative or absolute —
@@ -155,6 +165,7 @@ window.fetch = function (input, options) {
       ));
     }
     noteDeletingWorkspace(r.status, (name) => r.headers.get(name));
+    notePageReading((name) => r.headers.get(name));
     if (!isApi) return;
     const elapsed = Math.round(performance.now() - started);
     if (r.ok && !AUTH_PATHS.has(path) && elapsed < 2000) return;

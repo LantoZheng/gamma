@@ -274,12 +274,14 @@
   cursor: default;
 }
 
-/* --- An agent's changes on a surface (markup/ReviewLayer.jsx) ------------- */
+/* --- The page's suggestions on a surface (markup/ReviewLayer.jsx) --------- */
 /* Over the ink, a placed block that is a suggestion, or whose change the
-   chat shows, framed solid in the green of what an agent added, with its
+   chat shows, framed solid in the green of what was added, with its
    buttons by the frame in screen pixels; only the buttons take the
    pointer. The frame's place (inline: its left, top, width and height) is
-   the page's. */
+   the page's. Where a change moved or resized the block, a dashed frame
+   stays where it was; one deleted is a dashed frame in the red of what
+   went at its old place, a drawing's strokes faded in it. */
 .reviewLayer {
   position: absolute;
   inset: 0;
@@ -293,6 +295,15 @@
   background: color-mix(in srgb, var(--ok) 6%, transparent);
   pointer-events: none;
 }
+.reviewObjectFrame.was { border-style: dashed; border-color: color-mix(in srgb, var(--ok) 60%, transparent); background: none; }
+.reviewObjectFrame.gone { border-style: dashed; border-color: var(--danger); background: var(--danger-bg); }
+.reviewGoneInk { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: 0.35; pointer-events: none; }
+/* The strokes a suggestion changed in a drawing (ink/InkLayer.jsx
+   InkReview), drawn again over it in one colour each: those it added or
+   changed in the green of what was added, those it erased faded in the
+   red of what went. */
+.inkReviewFlood.added { flood-color: var(--ok); flood-opacity: 0.55; }
+.inkReviewFlood.erased { flood-color: var(--danger); flood-opacity: 0.3; }
 /* The buttons, placed by ReviewLayer inside its page; the tag's padding is
    the gap to the frame above or below it, and passes the pointer through.
    Their pill (app.css .reviewBtns) floats over the page. */

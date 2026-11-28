@@ -221,6 +221,15 @@ What a user sees of the group and sheet replays is unchanged.
   else a second per chunk).
   `configure` takes App's `setStatus`, `insertBlock`, the lead-in and
   `onDone` (the automatic transcription).
+  - The block's `recording` property is never a suggestion
+    (`ops.UNTRACKED_PROPS`, [ai.md](ai.md#reviewing-changes)), and a set of
+    it alone passes on a page set to Reading, so a recording under way
+    keeps saving when Reading is set from another tab. The block itself is
+    a suggestion in Reviewing, kept current with its segments.
+  - On a page set to Reading, App's `insertRecordingBlock` inserts nothing
+    (a new recording or a bookmark), and setting a page to Reading while a
+    recording runs on it is refused: "A recording is running on this page:
+    stop it first, then set the page to Reading." ([ai.md](ai.md#reading-a-page)).
 - `RecordingPill.jsx`, `RecordingCard.jsx` (the row's card; reads the
   store for the live state, `useOwnReplay` for the playing one, and
   `RecordingContext` for `play` and `transcribe`), `PlayerBar.jsx` (the

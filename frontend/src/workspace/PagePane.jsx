@@ -38,6 +38,8 @@ import { groupsBySurface } from "../ink/inkSurfaces.js";
 import { inkBySheet, sheetsOf } from "../notebook/notebook.js";
 import { BlockTree } from "../editor/BlockTree";
 import { useWatchPage } from "../chat/noteReview.js";
+import { pageReading, useReading } from "../editor/pageReading.js";
+import { ReviewModeStandIn } from "../editor/ReviewMode";
 import { refLabelsByBlock } from "../editor/refLabels.js";
 import { FileChipContext } from "../transfers/FileChip";
 import { blocksToHighlights, flattenBlocks, isFolded, isInkGroup, positionKeyOf } from "../shared/model/blockModel.js";
@@ -93,20 +95,26 @@ export function notesPlaceOf(list) {
 // `shared`: what App lends every view, {refCache, onFetchRefs, onCacheRef,
 // libTree, fileChipCtx, commentsOn, keybindings, enterNewBlock, pages,
 // textScaleStyle, darkPage, hideEmbeddedAnnots, canWrite, labels, review,
-// exportButton}.
+// exportButton}; `canWrite`, the workspace's (the page's own Reading,
+// editor/pageReading.js, is the view's to know: such a page shows as a
+// viewer's).
 export default function PagePane({ pageId, title, dock = false, overlay, scroll, startPage = 0, zoom: zoomIn = "page-width",
   pdfHidden = false, notebookView = false, notesPlace = null, shared, onScroll, onZoom, onNotesPlace, onActivate }) {
   // The agents' changes on the page shown are read while it shows
   // (chat/noteReview.js), so a press that makes it live finds them drawn.
   useWatchPage(pageId, !!shared?.review);
+  const reading = useReading(pageId);
+  const canWrite = !!shared?.canWrite && !reading;
   const [page, setPage] = useState(() => {
     const kept = TREES.get(pageId);
     return kept ? { id: pageId, ...kept, error: "" } : { id: null, block: null, children: EMPTY, error: "" };
   });
   useEffect(() => {
     let on = true;
+    const since = pageReading.mark();
     apiJson(`${API}/blocks/${pageId}/subtree`).then((data) => {
       if (!on) return;
+      pageReading.knowReading(pageId, data.reading, since);
       const children = data.block?.children || [];
       setPage({ id: pageId, block: data.block, children: overlay ? overlay(pageId, children) : children, error: "" });
     }, (err) => { if (on) setPage((p) => (p.id ? p : { id: pageId, block: null, children: EMPTY, error: err?.message || String(err) })); });
@@ -173,11 +181,11 @@ export default function PagePane({ pageId, title, dock = false, overlay, scroll,
   // and none of the live page's journal, peers' strokes or surface sizes
   // (`preview`, MarkupLayers.jsx).
   const tools = useMemo(() => ({
-    readOnly: true, preview: true, canWrite: !!shared?.canWrite,
+    readOnly: true, preview: true, canWrite,
     ink: { tool: null, penTool: null, penOnly: false, clip: false, keys: {}, ruler: null, zoom: null, aiWork: null },
     text: { armed: false, style: null, zotero: false },
     actions: { onJump: () => press(), onActivate: () => press() },
-  }), [press, shared?.canWrite]);
+  }), [press, canWrite]);
 
   let body;
   if (page.error) body = <div className="pagePaneHint">{t("Could not open this page: {message}", { message: page.error })}</div>;
@@ -194,7 +202,7 @@ export default function PagePane({ pageId, title, dock = false, overlay, scroll,
       onScroll={onScroll} onZoom={onZoom} reportRef={reportRef} zoomRef={zoomRef} />;
   } else {
     body = <NotesView pageId={pageId} block={page.block} children_={page.children} title={title} dock={dock} doc={doc}
-      hasSheets={sheets.length > 0} notebookView={notebookView} marks={marks} url={url} notesPlace={notesPlace} shared={shared}
+      hasSheets={sheets.length > 0} notebookView={notebookView} marks={marks} url={url} notesPlace={notesPlace} shared={shared} canWrite={canWrite}
       press={press} foldsRef={foldsRef} onNotesPlace={onNotesPlace} onScroll={onScroll} reportRef={reportRef} />;
   }
   return (
@@ -317,10 +325,9 @@ function BookView({ pageId, sheets, marks, zoomIn, place, onScroll, onZoom, repo
 // buttons at rest, and the tree in BlockTree's preview. Inside a group it
 // stands where the live notes stand when a page has no viewer (div.main
 // pdfHidden); in the dock it is the window's body.
-function NotesView({ pageId, block, children_, title, dock, doc, hasSheets, notebookView, marks, url, notesPlace, shared, press, foldsRef,
-  onNotesPlace, onScroll, reportRef }) {
+function NotesView({ pageId, block, children_, title, dock, doc, hasSheets, notebookView, marks, url, notesPlace, shared, canWrite, press,
+  foldsRef, onNotesPlace, onScroll, reportRef }) {
   const listRef = useRef(null);
-  const canWrite = !!shared?.canWrite;
   const [folds, setFolds] = useState(() => ({}));
   foldsRef.current = Object.keys(folds).length ? folds : null;
   const view = useMemo(() => ({ editingId: null, folds }), [folds]);
@@ -419,6 +426,8 @@ function NotesView({ pageId, block, children_, title, dock, doc, hasSheets, note
         <div className="pageHeadSide">
           <div className="pageActionCol">
             {shared?.commentsOn ? <button type="button" className="pageActionBtn pageCommentBtn" tabIndex={-1} onClick={() => press()}><MessageSquareIcon size={16} /></button> : null}
+            {/* the account's mode, as the live page's header has it where it may be changed */}
+            {shared?.review ? <ReviewModeStandIn pageId={pageId} onPress={() => press()} /> : null}
             {shared?.labels ? (<>
               {hasSheets && !doc ? (
                 <button type="button" className="uiBtn sm ghost" tabIndex={-1} onClick={() => press()}><NotebookIcon size={16} /> {t("Notebook")}</button>

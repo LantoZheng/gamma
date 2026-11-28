@@ -1,13 +1,17 @@
-// The buttons of an agent's change where it is drawn (chat/noteReview.js;
-// the diff itself is editor/mdDiff.js's in a note, markup/ReviewLayer.jsx's
-// frame on a page): small icon buttons grouped in one pill at the right
-// edge of its row or its frame, apart from the row's own tools, as
-// Overleaf's suggestion card has them.
+// The buttons of a change where it is drawn (chat/noteReview.js; the diff
+// itself is editor/mdDiff.js's in a note, markup/ReviewLayer.jsx's frame on
+// a page): small icon buttons grouped in one pill at the right edge of its
+// row or its frame, apart from the row's own tools, as Overleaf's
+// suggestion card has them.
 //
-// - A suggestion (made while the account reviews): ✓ Accept and ✗ Reject,
-//   their tooltips naming the agent and when. When the note no longer says
-//   what the agent wrote (`changedSince`: someone typed in it), the
-//   tooltips say so; Reject then merges, as ever.
+// - A suggestion (a person's edit made while they review, or an AI's): ✓
+//   Accept and ✗ Reject, their tooltips naming who made it (a person by
+//   username, the viewer as "you", an agent as the app names one; every
+//   author of a block's steps) and when. When the note no longer says what
+//   was written (`changedSince`: someone typed in it), the tooltips say so;
+//   Reject then merges, as ever. Where the viewer may not decide it
+//   (`decide` false: a page they set to Reading), the pill says who made it
+//   instead, with no buttons.
 // - The change a press on its row in the chat shows: Hide alone (an eye
 //   struck through); its Undo stays on the chat's row.
 //
@@ -17,10 +21,10 @@
 // (`useRefusal`), so every place that draws the block, its row in the notes
 // and its frame on a page, says it alike.
 import React, { useState } from "react";
-import { fmtMoment, t } from "../shared/i18n/i18n.js";
+import { T, fmtMoment, t } from "../shared/i18n/i18n.js";
 import { CheckIcon, EyeOffIcon, XIcon } from "../shared/ui/Icons";
-import { noteReview, useRefusal } from "../chat/noteReview.js";
-import { stampLabel } from "../chat/agents.js";
+import { changeKind, noteReview, useRefusal } from "../chat/noteReview.js";
+import { namedAuthors } from "../chat/agents.js";
 import { WordDiff } from "../chat/ApprovalShell";
 import { refusalCopy, revertRefusal } from "../chat/aiRevert.js";
 
@@ -32,18 +36,34 @@ export const refusedOnBar = (err) => {
   return { text: copy.text, force: copy.force || "", diff: refusal.preview?.diff || null };
 };
 
-// The agent that made a change, as the app names one (chat/agents.js
-// stampLabel: with the person it acted for when that is not the viewer).
-const agentOf = (change) => stampLabel(change.stamp) || change.agent || t("Gamma AI");
+// What a change did, each in three sentences: by others, by the viewer
+// alone, by others and the viewer.
+const DID = {
+  edit: [T("Edited by {agent}"), T("Edited by you"), T("Edited by {agent} and you")],
+  move: [T("Moved by {agent}"), T("Moved by you"), T("Moved by {agent} and you")],
+  delete: [T("Deleted by {agent}"), T("Deleted by you"), T("Deleted by {agent} and you")],
+  add: [T("Added by {agent}"), T("Added by you"), T("Added by {agent} and you")],
+  // a placed block's properties: moved on its page, resized, restyled, redrawn
+  changed: [T("Changed by {agent}"), T("Changed by you"), T("Changed by {agent} and you")],
+  since: [T("Changed by {agent}, and edited since"), T("Changed by you, and edited since"),
+    T("Changed by {agent} and you, and edited since")],
+};
 
-// Who made a change, by its kind (chat/noteReview.js noteChanges' type).
+// A change's sentence of `did` (DID's), naming its authors.
+function worded([others, yours, both], change) {
+  const { you, others: agent } = namedAuthors(change.authors);
+  return t(!you ? others : agent ? both : yours, { agent });
+}
+
+// Who made a change, by its kind (chat/noteReview.js noteChanges' type; a
+// placed block's is "added" when one of its steps made it, else "changed").
 export function changedBy(change) {
-  const agent = agentOf(change);
   switch (change.type) {
-    case "edit": return t("Edited by {agent}", { agent });
-    case "move": return t("Moved by {agent}", { agent });
-    case "delete": return t("Deleted by {agent}", { agent });
-    default: return t("Added by {agent}", { agent });
+    case "edit": return worded(DID.edit, change);
+    case "move": return worded(DID.move, change);
+    case "delete": return worded(DID.delete, change);
+    case "object": return worded(change.steps?.some((s) => changeKind(s) === "create") ? DID.add : DID.changed, change);
+    default: return worded(DID.add, change);
   }
 }
 
@@ -52,8 +72,9 @@ export function changedBy(change) {
 const stop = (e) => e.stopPropagation();
 
 // `change`: chat/noteReview.js useNoteChange's; `blockId` the block it is
-// drawn on (its own by default).
-export function ReviewButtons({ change, blockId = change.blockId, changedSince = false }) {
+// drawn on (its own by default); `decide` whether the viewer may accept or
+// reject it here.
+export function ReviewButtons({ change, blockId = change.blockId, changedSince = false, decide = true }) {
   const [busy, setBusy] = useState(false);
   const refusal = useRefusal(blockId);
   // Accept and Reject resolve with why they stopped, which the store holds
@@ -67,10 +88,18 @@ export function ReviewButtons({ change, blockId = change.blockId, changedSince =
     }
   };
   const reject = (force = false) => run(() => noteReview.rejectBlock(blockId, { force, refused: refusedOnBar }));
-  const what = changedSince ? t("Changed by {agent}, and edited since", { agent: agentOf(change) }) : changedBy(change);
+  const what = changedSince ? worded(DID.since, change) : changedBy(change);
   const who = [what, change.at ? fmtMoment(change.at) : ""].filter(Boolean).join(" · ");
+  if (!decide && !change.shown) {
+    return (
+      <div className="reviewBtns reviewWho" role="note" aria-label={t("Suggestion")} title={who}
+        onMouseDown={stop} onPointerDown={stop} onClick={stop} onDoubleClick={stop}>
+        {what}
+      </div>
+    );
+  }
   return (
-    <div className="reviewBtns" role="group" aria-label={change.shown ? t("AI change") : t("AI suggestion")}
+    <div className="reviewBtns" role="group" aria-label={change.shown ? t("Change") : t("Suggestion")}
       data-guide="notes.review" onMouseDown={stop} onPointerDown={stop} onClick={stop} onDoubleClick={stop}>
       {change.shown ? (
         <button type="button" className="ctlBtn" title={t("Hide the change: {change}", { change: who })}

@@ -225,6 +225,30 @@ export const stampLabel = (stamp) => (typeof stamp?.name === "string" && stamp.n
   id: stamp.id, name: stamp.name, on: stamp.on || "", person: stamp.for || "", owner: stamp.owner || "",
 }) : "");
 
+// Who made a change on a page (chat/noteReview.js `authors`): a person
+// ({person}: their username, "" for an account deleted since) or an agent
+// ({stamp}: its stamp, null for none, which is Gamma AI's). `isYou`: the
+// person is the viewer, whom a change's words call "you" in sentences of
+// their own (editor/ReviewButtons.jsx); `authorLabel` names anyone else, a
+// person by username, an agent as stampLabel does.
+export const isYou = (author) => !!author && "person" in author && isViewer(author.person);
+export const authorLabel = (author) => (author && "person" in author ? author.person || t("Someone")
+  : stampLabel(author?.stamp) || t("Gamma AI"));
+// Names in one phrase: "alice", "alice and Codex", "alice, bob and Codex";
+// `open` leaves the last "and" to the sentence ("alice, Codex" before its
+// "and you").
+const listed = (names, open) => (names.length < 2 ? names[0] || ""
+  : names.length === 2 && !open ? t("{first} and {second}", { first: names[0], second: names[1] })
+    : t("{first}, {rest}", { first: names[0], rest: listed(names.slice(1), open) }));
+// A change's authors as its sentence names them: `you`, whether the viewer
+// is one, and `others`, everyone else's labels, each once, in one phrase
+// that a sentence of the viewer's own ends ("Edited by {agent} and you").
+export function namedAuthors(authors) {
+  const you = (authors || []).some(isYou);
+  const names = [...new Set((authors || []).filter((a) => !isYou(a)).map(authorLabel))];
+  return { you, others: listed(names, you) };
+}
+
 // The same of an agent the server names beside what it did (an Inbox
 // item's `agent`, a thread's `resolved_agent`: {id, kind, name, on?,
 // owner?}, gamma/agents.py Agent.shown), `person` the account it acted for

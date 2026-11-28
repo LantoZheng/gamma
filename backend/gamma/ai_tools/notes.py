@@ -713,7 +713,7 @@ def _run_move_block(conn, ws: str, scope: dict, args: dict):
 TOOLS = [
     {
         "perm": "block_edit", "kind": "edit", "scopes": ("folder", "page"), "mutating": True, "run": _run_edit_block,
-        "preview": _preview_edit_block, "tracked": True,
+        "preview": _preview_edit_block, "tracked": True, "page_write": True,
         "spec": {
             "name": "edit_block",
             "description": (
@@ -761,7 +761,7 @@ TOOLS = [
     },
     {
         "perm": "block_edit", "kind": "create", "scopes": ("folder", "page"), "mutating": True, "run": _run_create_block,
-        "preview": _preview_create_block, "tracked": True,
+        "preview": _preview_create_block, "tracked": True, "page_write": True,
         "spec": {
             "name": "create_block",
             "description": (
@@ -790,7 +790,7 @@ TOOLS = [
     },
     {
         "perm": "block_edit", "kind": "move", "scopes": ("folder", "page"), "mutating": True, "run": _run_move_block,
-        "preview": _preview_move_block, "tracked": True,
+        "preview": _preview_move_block, "tracked": True, "page_write": True,
         "spec": {
             "name": "move_block",
             "description": (
@@ -809,7 +809,7 @@ TOOLS = [
     },
     {
         "perm": "block_edit", "kind": "delete", "scopes": ("folder", "page"), "mutating": True,
-        "run": _run_delete_block, "preview": _preview_delete_block, "tracked": True,
+        "run": _run_delete_block, "preview": _preview_delete_block, "tracked": True, "page_write": True,
         "spec": {
             "name": "delete_block",
             "description": (

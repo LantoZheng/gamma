@@ -29,8 +29,8 @@ def _plan_write(conn, scope: dict, args: dict, *, mark: bool = False):
     needs a passage or a range); the page by ``page_id``, a work folder's
     ``path``, a ``block_id``'s page, else a page chat's. ``(None, answer)``
     for a call that cannot write: a thread or a page out of reach, a place
-    not found, a passage or a range where the account may not edit
-    (``hand.may_mark``)."""
+    not found, a passage or a range where the account may not edit, or on
+    a page it set to Reading (``hand.may_mark``)."""
     from ..annotations import hand, places
 
     thread_id = args.get("thread_id")
@@ -59,7 +59,7 @@ def _plan_write(conn, scope: dict, args: dict, *, mark: bool = False):
     try:
         place = places.find(conn, scope["ws"], loaded[0], args, mark=mark)
         if writer and not place.block_id:
-            hand.may_mark(writer, scope["ws"])
+            hand.may_mark(writer, scope["ws"], conn=conn, page_id=loaded[0])
     except ValueError as e:
         return None, f"error: {e}"
     return {"page_id": loaded[0], "title": loaded[1], "place": place}, None
@@ -260,7 +260,7 @@ TOOLS = [
     },
     {
         "perm": "comment", "kind": "highlight", "scopes": ("folder", "page"), "mutating": True, "commenting": True,
-        "run": _run_highlight, "preview": _preview_highlight, "tracked": True,
+        "run": _run_highlight, "preview": _preview_highlight, "tracked": True, "page_write": True,
         "spec": {
             "name": "highlight",
             "description": (

@@ -61,8 +61,9 @@ from .server_settings import mcp_allowed_hosts
 from .mcp_export import EXPORT_DESCRIPTION, EXPORT_SCHEMA, export_page
 from .mcp_links import LINK_SCHEMA, holders, resolve_link
 from .mcp_upload import UPLOAD_DESCRIPTION, UPLOAD_SCHEMA, upload_file
-from . import agent_changes
+from . import agent_changes, page_reading
 from .ai_revert import RevertError
+from .db import connect_pages_db
 from .workspaces import is_deleting
 from .version import VERSION
 from .workspaces import list_for_user
@@ -490,9 +491,21 @@ def _undone_already(change: dict) -> CallToolResult:
     return _answer(f"ok — “{change['summary']}” was undone already")
 
 
+def _reading_refusal(connection: Connection, ws: str, change: dict) -> str:
+    """The model's words when undoing ``change`` would write a page the
+    account set to Reading (gamma/page_reading.py ``record_lock``: its
+    page, and a move's other one), "" when it may."""
+    with connect_pages_db(ws) as conn:
+        page = page_reading.record_lock(conn, connection.user_id, change["kind"], change["block_id"],
+                                        change["revert"], page_id=change["page_id"])
+        return page_reading.refusal(conn, connection.user_id, page) if page else ""
+
+
 def _change_of(connection: Connection, arguments: dict):
     """``(ws, change)``: the connection's own change ``change_id`` in the
-    workspace named, else in any it edits; or the refusal."""
+    workspace named, else in any it edits; or the refusal, one whose undo
+    would write a page the account set to Reading included, before anyone
+    is asked."""
     names = {w["id"]: w["name"] for w in list_for_user(connection.user_id) if w["id"] in connection.workspaces}
     try:
         spaces = _edited_spaces(connection, names, "undo_change", arguments.get("workspace"))
@@ -502,7 +515,8 @@ def _change_of(connection: Connection, arguments: dict):
     for ws in spaces:
         change = agent_changes.find(ws, change_id)
         if change and change["token_id"] == connection.token_id:
-            return ws, change
+            refused = _reading_refusal(connection, ws, change)
+            return _error(refused) if refused else (ws, change)
     return _error("No change of this connection is " + repr(change_id) + " where it edits; list_changes names them.")
 
 
@@ -543,7 +557,10 @@ def _changes(connection: Connection, base: str, name: str, arguments: dict, name
     if is_deleting(ws):
         return _error("This workspace is being deleted — no changes are possible.")
     try:
-        agent_changes.undo(ws, change, actor=connection.user_id, force=arguments.get("force") is True)
+        agent_changes.undo(ws, change, actor=connection.user_id, force=arguments.get("force") is True,
+                           reader=connection.user_id)
+    except page_reading.PageReading:  # set to Reading since _change_of read it
+        return _error(_reading_refusal(connection, ws, change))
     except RevertError as exc:
         if exc.status == 409 and exc.conflict in ("filled", "changed", "moved"):
             lost = "".join(text for kind, text in (exc.preview or {}).get("diff") or () if kind == "del").strip()

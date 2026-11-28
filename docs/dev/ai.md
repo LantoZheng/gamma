@@ -9,8 +9,10 @@ loop runs, and what the user controls. The tools themselves are catalogued in
 `gamma/ai_protocols/` (one adapter per wire), `gamma/ai_client.py`,
 `gamma/ai_catalog.py`, `gamma/ai_context.py`, `gamma/ai_tools/`,
 `gamma/chatgpt_oauth.py`, `gamma/gemini_oauth.py`, `gamma/routers/ai.py`,
-`gamma/routers/agent_changes.py` (an agent's changes accepted, rejected
-and undone). PDF translation
+`gamma/routers/agent_changes.py` (an agent's or a person's changes
+accepted, rejected and undone), `gamma/change_tracking.py` (a person's
+changes as suggestions), `gamma/page_reading.py` and
+`gamma/routers/page_reading.py` (a page set to Reading). PDF translation
 (`gamma/routers/translate.py`), the handwriting selection's Redraw as
 shapes and Convert to text (`gamma/routers/ink_ai.py`) and the stored chat
 conversations have their own documents: [translation.md](translation.md),
@@ -2194,7 +2196,7 @@ gives one document to a second agent and keeps only its cited answer
 per-chat-kind: they change how a tool's work runs rather than what a chat
 may reach. Whether an agent's note and drawing changes ask first or land
 as suggestions is the account's review mode, set from the page header,
-not here ([Reviewing an agent's changes](#reviewing-an-agents-changes)).
+not here ([Reviewing changes](#reviewing-changes)).
 
 Which tools a chat may use is configured per chat KIND — there are three
 (`CHAT_KINDS` in `app/prefDefs.js`, `CHAT_KIND_ROWS` in `settings/AssistantTools.jsx`):
@@ -2210,7 +2212,7 @@ server, `chat/chatSettings.js` in the client):
 - **Ask**: its tools are offered, and each call waits for the user's answer
   on an approval card in the reply ([Asking before a call](#asking-before-a-call-approvals)).
   In Reviewing, a tracked tool's call does not wait: its change is made as
-  a suggestion ([Reviewing an agent's changes](#reviewing-an-agents-changes)).
+  a suggestion ([Reviewing changes](#reviewing-changes)).
 - **Off**: its tools are not offered, and a call is refused, in either
   review mode.
 
@@ -2465,10 +2467,12 @@ would learn of it only once it is collected. `wait_for` then returns `"stopped"`
 ends. Nothing runs for that call, not even one allowed a moment before, and
 no further provider round is opened.
 
-In Reviewing ([Reviewing an agent's changes](#reviewing-an-agents-changes)),
+In Reviewing ([Reviewing changes](#reviewing-changes)),
 `ApprovalGate.asks` is false for a tracked tool (`TRACKED_TOOLS`): its call
 gets no card and its change is made at once, as a suggestion. Every other
-asking tool asks as in Editing.
+asking tool asks as in Editing. A call that would change a page the
+account set to Reading is refused by its plan, so it gets no card either
+([Reading a page](#reading-a-page)).
 
 Only a streamed request of a signed-in account can ask (`_chat_scope`'s
 `can_ask`). A request without a stream arms no asking tool, and the context
@@ -2508,7 +2512,7 @@ The buttons never take the focus themselves, so typing in the composer
 cannot answer a card. A deletion's card (`isDeletion`: a `delete_*` tool)
 has the same four, its Allow once `primary danger`. A change allowed on
 its card is journaled kept. It is drawn only while its row in the chat
-shows it ([Reviewing an agent's changes](#reviewing-an-agents-changes)).
+shows it ([Reviewing changes](#reviewing-changes)).
 
 The two grants:
 
@@ -2758,26 +2762,32 @@ notes panel shows where the agent is, not just what it did.
   start. For a create, a ghost row appears under the named parent after the
   named sibling. When the action lands, the reload swaps in the real block.
   Only armed edit/create tools are previewed; other tools' arguments are
-  never streamed. Non-stream callers never see progress lines.
-- In Reviewing, a change is drawn where it landed as a suggestion until the
-  person accepts or rejects it, and in either mode a press on its row in
-  the chat shows it there: [Reviewing an agent's changes](#reviewing-an-agents-changes).
+  never streamed. Non-stream callers never see progress lines. App drops
+  `progress` on a page the account set to Reading, where the call will be
+  refused ([Reading a page](#reading-a-page)).
+- In Reviewing, a change is drawn where it landed as a suggestion until
+  someone who edits the page accepts or rejects it, and in either mode a press on its row in
+  the chat shows it there: [Reviewing changes](#reviewing-changes).
 
 The marks, previews and the scan are display-only: they live in App state
 (`aiMarks`, `aiLive`, `aiScan` → `rowProps` → `BlockRow`/`BlockTree`),
 clear on page switch and when the reply ends, and never enter the block
 tree, the undo history or the op queue.
 
-### Reviewing an agent's changes
+### Reviewing changes
 
-The account takes its agents' changes in one of two modes, Editing or
-Reviewing, as Overleaf's editor and Word's Track Changes offer them. Gamma
-AI's changes in the chat and an assistant's over MCP
-([mcp.md](mcp.md#undoing-a-change)) are one kind of change, in one journal.
-Every place that decides one decides the same change: where it is drawn,
-the page header's menu, the reply's row in the chat, the connection's
-Changes in Settings and MCP's `undo_change`. The survey behind the journal,
-and the design this mode replaced, is
+The account takes changes to its pages in one of two modes, Editing or
+Reviewing, as Overleaf's editor and Word's Track Changes offer them. In
+Reviewing, the person's own edits and their agents' are suggestions. Gamma
+AI's changes in the chat, an assistant's over MCP
+([mcp.md](mcp.md#undoing-a-change)) and a person's own are one kind of
+change, in one journal. Every place that decides one decides the same
+change: where it is drawn, the page header's menu, the reply's row in the
+chat, the connection's Changes in Settings and MCP's `undo_change`. In a
+shared workspace every member who edits sees and decides every suggestion
+on a page, whoever made it (below). A third choice in the same menu,
+Reading, locks one page for the account alone ([Reading a page](#reading-a-page)).
+The survey behind the journal, and the design this mode replaced, is
 [research/ai-change-review.md](../research/ai-change-review.md).
 
 **The two modes.** The mode is the account pref `ai-review`
@@ -2786,19 +2796,26 @@ Reviewing; `false` or unset is Editing. The server reads it with
 `agent_changes.reviewing(account)`, and no account (a share link's
 visitor) is Editing.
 
-- **Editing**, the default. A change waits for consent as the permissions
-  say: the chat's approval card ([Asking before a call](#asking-before-a-call-approvals))
-  or the MCP client's own question ([mcp.md](mcp.md#asking-first)).
+- **Editing**, the default.
+  - A person's edit goes through untracked. It closes the suggestions it
+    makes moot ("What every other batch settles", below).
+  - An agent's change waits for consent as the permissions say: the chat's
+    approval card ([Asking before a call](#asking-before-a-call-approvals))
+    or the MCP client's own question ([mcp.md](mcp.md#asking-first)).
   - Once allowed it is written and journaled kept, and nothing is drawn. A
     press on its row in the chat shows its diff where it landed, until it is
     hidden (below).
-- **Reviewing.** A tracked tool's change is written at once, without
-  asking. The chat shows no card, and MCP sends no question.
-  - A permission set to Off still blocks the tool: it is not armed.
-  - The change is journaled open: a suggestion, drawn where it landed until
-    the person accepts or rejects it.
-  - Every other change asks, or not, as in Editing, and is kept: a page
-    tool, `create_page`, a folder or label, a comment or a resolve,
+- **Reviewing.**
+  - Every change the person makes to a page from their own session is
+    written at once and journaled open, authored by them ("A person's
+    changes", below).
+  - A tracked tool's change is written at once, without asking. The chat
+    shows no card, and MCP sends no question. A permission set to Off still
+    blocks the tool: it is not armed.
+  - Both are suggestions, drawn where they landed until someone who edits
+    the page accepts or rejects them.
+  - Every other agent change asks, or not, as in Editing, and is kept: a
+    page tool, `create_page`, a folder or label, a comment or a resolve,
     `undo_change`.
 - **The tracked tools** (`ai_tools.registry.TRACKED_TOOLS`, the TOOLS
   entries with `tracked: True`) are those whose change Gamma draws where it
@@ -2806,19 +2823,22 @@ visitor) is Editing.
   `delete_block`, `highlight`, `draw`, `add_text_box`, `place_picture` and
   `add_sheet`.
 - **When the mode is read.** The chat reads it once per request
-  (`_chat_scope`'s `reviewing`), MCP once per tracked call (`call_tool`).
-  A suggestion stays one after the account goes back to Editing, until it
-  is decided.
+  (`_chat_scope`'s `reviewing`), MCP once per tracked call (`call_tool`),
+  and a person's write once per request (`auth.person_of`). A suggestion
+  stays one after the account goes back to Editing, until it is decided.
 - **Where it is set.** The page header's switch sets it
   (`editor/ReviewMode.jsx`, below), through `/api/prefs/ai-review`
-  ([api.md](api.md)). It never syncs to Gamma Cloud: the suggestions are
-  this server's.
+  ([api.md](api.md)). A write of it tells the account's open tabs
+  `{t: "review_mode"}` (`routers/prefs.write_pref`), and each reads the
+  mode again. It never syncs to Gamma Cloud: the suggestions are this
+  server's.
 
 **What the model is told.**
 
 - A suggestion's tool result ends with `agent_changes.SUGGESTED`. It says
-  the change is made as a suggestion the user accepts or rejects in Gamma,
-  and not to make it again. MCP's answer carries the same line.
+  the change is made as a suggestion the user or a collaborator accepts or
+  rejects in Gamma, and not to make it again. MCP's answer carries the same
+  line.
 - In Reviewing, a `delete_block` whose subtree would pass
   `_DELETE_REVERT_MAX` is refused, since Reject could not put it back. The
   model is told to ask the user to delete it, or to switch Gamma to Editing.
@@ -2839,45 +2859,196 @@ visitor) is Editing.
 - The system prompt does not name the mode, so a switch keeps the cached
   prefix. Its sentence about asking follows the permissions alone.
 
+**A person's changes** (`gamma/change_tracking.py`, called from
+`gamma/ops.py`).
+
+- **Who is a person.** `ops.Person(account, tracked)` names the account a
+  batch is from and whether it was Reviewing when the request came. Only a
+  person's own session routes pass one: `POST /pages/{id}/ops`, the
+  `/blocks` routes and the cross-page reorder
+  ([collab.md](collab.md#who-a-batch-is-from)). `auth.person_of` answers
+  None for an integration token, a share link (`?share=`, its visitor
+  signed in or not), no account and the clients `sync` and `disk`. The
+  machines never track: the mirror, the vault, Zotero, the metadata, OCR,
+  the imports, the clip, the seed, the agents (`ai`) and a revert
+  (`revert`).
+- **What a batch captures.** `ops._Batch` collects a step per op while it
+  holds each one's before and after, for a tracked person, outside the
+  folder and label trees and never for the page root.
+  - A `set` records the text before and after and the changed keys' old
+    and new values. A set that changes nothing records nothing.
+  - An `insert` records only a real insert, never the create-if-absent
+    echo.
+  - A `move` reads the old place first, and a move that changes nothing
+    records nothing.
+  - A `delete` records the subtree rows. A `merge` records nothing of its
+    own: its moves, set and delete do.
+  - The properties no person reviews (`ops.UNTRACKED_PROPS`: `collapsed`,
+    a fold; `t0`, a new object's stamp; `recording`, a recording's own
+    state) make no row. They are kept current in the author's own open
+    create, so a Redo of a rejected new recording puts back its segments.
+  - An ink group's `ink_url`, `ink_strokes` and `pdf_position`
+    (`ops.INK_KEYS`) are recorded together.
+- **Journaled in the batch.** `change_tracking.track` writes, folds or
+  drops rows on the batch's own connection, under its write lock, before
+  it commits. The change and its suggestion stand or fall together.
+- **A person's row** has `source` `person` (`agent_changes.PERSON`),
+  `account` the author, `token_id` `''` and `agent` `{}`. Its `tool` comes
+  from the block's kind: `create_block`, `edit_block`, `move_block` or
+  `delete_block` for a note, `highlight`, `draw` for an ink group,
+  `add_text_box`, `place_picture` or `add_sheet`. Its `kind` is `edit`,
+  `create`, `move`, `delete` or `props`, and its `summary` a short English
+  line.
+- **Its record** is the agents' shape ([ai_tools.md](ai_tools.md#reverting-a-note-change)).
+  A block with the blocks made under it in the same batch, or later under
+  the author's own open create, is one paste (`{blocks}`, parent first).
+  A change of an existing block's properties is the kind `props`,
+  `{before: {key: value | null}, after}`.
+- **Rows per author and block.** A step folds into the author's newest
+  open row of its kind on the block while no one else's open row on it is
+  newer and the block, just before the write, is as that row left it
+  (`_Journal._foldable`). So many saves of one person's typing, strokes or
+  drags on one block are one suggestion. A step never folds into another
+  author's row, so a Reject never takes someone else's work with it.
+- **The fold rules.**
+  - A text folds into the author's `edit` (its `after`), or into the text
+    of their create or its paste entry. Typed back to its `before`, the
+    `edit` row goes.
+  - Properties fold into their `props` row, each key's first `before`
+    kept, or into their create's `props`. All back as they were, the row
+    goes.
+  - A block made under one the author's own open create covers joins that
+    row as a paste entry. A new note with its children, or a page of paper
+    with its drawings, is one suggestion.
+  - A move folds into their `move` (its `to`; back where it was, the row
+    goes), or into their create's place. A block moved out of its own
+    paste's tree becomes a create of its own there, and one moved into
+    another of their creates joins it.
+  - Deleting blocks that are all the author's own new ones takes their rows
+    away and journals nothing. It does so only while each block is as their
+    create left it (its text and the properties anyone sees), and no one
+    else's row and no comment thread is on them. Otherwise the deletion is
+    a `delete` row, and a Reject brings the block back.
+  - Putting back the top of the author's own open `delete` takes that row
+    away. Putting back the top of someone else's closes that row as undone,
+    and the insert is the author's own create.
+  - Everything else is a new row.
+- **When a row is made.** A row's `at` is when it was made, never moved by
+  a fold. The rows one batch makes are a microsecond apart in op order, so
+  Reject all walks them newest first.
+- **Too large to keep.** A row whose record would pass
+  `PERSON_REVERT_MAX` (2 000 000 characters) refuses one op:
+  `OpError(403, TOO_LARGE, conflict="untrackable")`
+  (`ops.UNTRACKABLE`). For a new row that is its first op (a paste's top),
+  so the client drops the paste whole. For an older row it is the op that
+  last changed it. The rest of the batch goes. A block that would push an
+  earlier batch's create past the limit does not join it: the batch's
+  blocks under it are a create of their own, so a paste longer than a batch
+  is one suggestion per batch past the limit.
+- **Pruning.** A new row prunes the author's decided person rows to the
+  newest `KEEP_PER_PERSON` (100), none older than `KEEP_DAYS`. A fold
+  prunes nothing.
+- **A move to another page** (`ops.move_across_pages`) carries the open
+  rows on the subtree to the destination page (`change_tracking.carry`),
+  whoever moves it. A Reviewing person's move is then journaled there,
+  folding into or withdrawing what it carried: a new note moved on is still
+  one suggestion, and a note moved away and back is none. Both pages are
+  nudged.
+
+**What every other batch settles** (`change_tracking.settle`). An Editing
+person's batch, an agent's, a machine's and a revert's go through
+untracked. In the same transaction they close what their writes make moot.
+No open row outlives its block unless an open `delete` row covers that
+block.
+
+- An Editing person's text written into a block closes as kept the open
+  rows on it made for the same account: their own AI's, and their own
+  earlier suggestions (a paste row that covers the block included). The
+  words are theirs now. Other authors' rows stay open and draw as "edited
+  since". The client accepts nothing on typing.
+- A deletion closes as undone the open rows, but delete rows, on every
+  block it took and did not insert again. An agent's deletion
+  (`ops.AGENT_CLIENT`) is a suggestion in Reviewing, so the registry closes
+  them once it is journaled kept or not journaled
+  (`change_tracking.close_deleted`). An accepted `delete` row does the same.
+- A join (`merge`) closes as kept the open rows on the joined block: their
+  words stand in the block it joined.
+- Inserting the top of an open `delete` row again closes that row as undone,
+  by any writer.
+
 **The journal** (`gamma/agent_changes.py`, the table `agent_changes` in the
 workspace's `pages.db`).
 
 - **What is journaled.** `ai_tools.registry.run_agent_tool` journals each
-  change whose revert record `ai_revert` takes back (`agent_changes.KINDS`):
-  an edit, a new note or paste, a move, a deletion, a drawing, a highlight,
-  a page made.
+  agent change whose revert record `ai_revert` takes back
+  (`agent_changes.KINDS`): an edit, a new note or paste, a move, a deletion,
+  a property change, a drawing, a highlight, a page made.
   - It does so when the scope names its `journal`, `{source, token}`. The
     chat's router sets `chat` and the token that drives it. MCP's `_writes`
     sets `mcp` and the connection.
   - The action carries the row's `change_id`, so the conversation and the
     journal name the same change. Its `change_state` is the state it starts
     in: `open` for a tracked tool in Reviewing, else `kept`.
-- **A row** holds the account it was made for, the agent's stamp, the tool,
-  the kind, the block and page, and the revert record (before and after).
-  Two times record what was decided, `kept_at` and `undone_at`, both `''`
-  while it is a suggestion.
-- **Its state.** A suggestion is **open** until the person accepts it
+  - A person's rows are written by the op batch (above).
+- **A row** holds the account it was made by or for, the agent's stamp, its
+  `source` (`chat`, `mcp` or `person`), the tool, the kind, the block and
+  page, and the revert record (before and after). Two times record what was
+  decided, `kept_at` and `undone_at`, both `''` while it is a suggestion.
+  The open rows of a page are read through `idx_agent_changes_open`, and the
+  prune through `idx_agent_changes_bucket`.
+- **Its state.** A suggestion is **open** until someone accepts it
   (**kept**) or rejects it (**undone**). A kept change can still be undone,
   and a redo of an undone one keeps it.
-- **The nudge.** Each write sends the account's open page sockets a
-  content-free `{t: "ai_changes", ws, page_id}` (`collab.publish_account`).
-  The tabs hear it as the window event `gamma:ai-changes`
-  ([collab.md](collab.md)).
+- **The nudge.** Each change of a row (made, dropped, closed or decided,
+  not a fold) sends a content-free `{t: "ai_changes", ws, page_id}` to the
+  tabs that may draw the page and to the author's
+  (`agent_changes.nudge`, `collab.publish_page`,
+  [collab.md](collab.md#rooms-and-the-socket-gammacollabpy-routerscollabpy)).
+  The tabs hear it as the window event `gamma:ai-changes`.
+- **Rows travel with the batch.** The rows a batch made or updated, the
+  ids it dropped and the ones it closed ride on the batch's answer and its
+  fan-out as `changes` (`{rows, dropped, closed: {id: kept
+  | undone}}`), to the peers that see suggestions. So no tab reads the page
+  again while someone types ([collab.md](collab.md#who-a-batch-is-from)).
 - **What the journal holds.** Of the decided changes, it holds the newest
-  `KEEP_PER_CONNECTION` (500) per account and connection, none older than
-  `KEEP_DAYS` (30). A suggestion stays until it is decided.
-  - The table is private (`ws_backup.PRIVATE_TABLES`): no backup, mirror or
-    Gamma export carries it.
+  `KEEP_PER_CONNECTION` (500) per account, source and connection, a
+  person's `KEEP_PER_PERSON` (100), none older than `KEEP_DAYS` (30). A
+  suggestion stays until it is decided.
+  - The table is this copy's alone (`ws_backup.PRIVATE_TABLES`): no backup,
+    mirror or Gamma export carries it. A backup restored over the
+    workspace keeps every open row as kept (`agent_changes.keep_open`),
+    since the notes no longer read as they recorded, and nudges their pages.
+  - A page deleted for good takes its rows with it (`ops._purge`), so the
+    files only their records named are collected
+    ([user_db.md](user_db.md#stored-files)).
   - Migration step 74 drops `cleared_at` and keeps the rows still open from
     before the mode existed ([migrations.md](migrations.md)).
 
+**Who sees and decides** (`routers/agent_changes.py`). A page's suggestions
+are its editors'.
+
+- A member whose role edits (`integrations.EDITING_ROLES`: owner, editor)
+  sees every open row on a page, whoever made it or had it made, and may
+  accept or reject any of them from a signed-in session.
+- A viewer and a share link's view read none (an empty answer, not a 403),
+  so their watch stays quiet.
+- Accepting is a session's. An integration token gets 403
+  (`auth.TOKEN_REFUSAL`) for it, and undoes or redoes only the changes made
+  for its own account (404 for another's), as its `undo_change` does.
+- A decision on a page the caller set to Reading, or an undo or redo that
+  would write one, is refused ([Reading a page](#reading-a-page)).
+
 **The routes** ([api.md](api.md)):
 
-- `GET /api/ai/changes?page_id=` lists the account's suggestions on a page,
-  oldest first, each with `state` `open`. `?ids=` reads the states of
-  those changes instead (`{states}`), which a reply's rows show.
-- `GET /api/ai/changes/{id}` reads one change with its state, for the page
-  it landed on to show its diff. Settings' **Open** uses it.
+- `GET /api/ai/changes?page_id=` lists the open rows on a page, any
+  author's, oldest first, each with `state` `open` and its `author` (the
+  username of its `account`, `agent_changes.wire_rows`). `?ids=` reads the
+  states of those changes in the workspace instead (`{states}`), which a
+  reply's rows show, for any member.
+- `GET /api/ai/changes/{id}` reads one change with its state and author,
+  for the page it landed on to show its diff. Settings' **Open** uses it.
+  An editor reads any change; anyone else reads their own. An integration
+  token gets 403.
   - A row an MCP connection journaled before step 73 has `account` `''`.
     It is the caller's when its `token_id` is a connection of theirs that
     reads the workspace (`routers/integrations.token_workspaces`, which the
@@ -2885,34 +3056,61 @@ workspace's `pages.db`).
 - `POST /api/ai/changes/{id}` with `{decision: keep | undo | redo, force}`
   decides one and answers the change's state after it. Accept is `keep`,
   and Reject is `undo`.
-  - A keep with nothing to keep (undone or kept meanwhile, in another tab
-    say) answers the journal's state with `noop`. It never answers "kept"
-    for a change that is not.
+  - A decision with nothing to do answers the journal's state with `noop`:
+    a keep of a change undone or kept meanwhile, an undo of one undone, a
+    redo of one not undone. A redo is never an Accept.
   - Undo and redo are `ai_revert.revert_change`'s, with `/api/ai/revert`'s
-    409s ([ai_tools.md](ai_tools.md#reverting-a-note-change)).
+    409s ([ai_tools.md](ai_tools.md#reverting-a-note-change)). The change
+    is read again under the revert's write lock and its new state written
+    in the revert's transaction (`revert_change(prepare=)`). So a save that
+    folded into the suggestion before is taken back with it, and one after
+    finds it decided. A row gone meanwhile is 404 "That change is gone."
 - `POST /api/ai/changes/keep` with `{ids}` accepts several (Accept all) and
-  answers the ids it kept.
-- **Who decides.** Only the account a change was for. Another account gets
-  404, and a share link's visitor has none.
-  - Accepting, and reading one change, are the person's, from a signed-in
-    session. An integration token gets 403 (`auth.TOKEN_REFUSAL`), the MCP
-    connection's own (which may have made the change) among them.
-  - Undo and redo need a workspace editor, as the chat's writes do.
+  answers the ids it kept. A row on a page the caller set to Reading stays
+  open and is left out.
+- An accepted `delete` row closes the open rows on the blocks it took as
+  undone (`change_tracking.close_deleted`).
+
+**Taking back a person's change.** Reject and Undo are the agents' revert
+([ai_tools.md](ai_tools.md#reverting-a-note-change)).
+
+- A `props` row goes back by `ai_revert._plan_props`. An ink group's
+  strokes merge back (`ops.merged_ink`), so others' strokes stay and it
+  never stops. A text box's or a picture's frame goes back key by key
+  (`ops.placed_again`). A plain key is last-writer-wins, with 409 `changed`
+  (forceable) when the stored value is neither side's.
+- A new drawing someone drew into since merges to empty: their strokes
+  stay, and the block goes only when nothing of anyone else's is left. A
+  page of paper whose drawings someone drew into keeps those drawings and
+  the blocks above them.
+- An ink merge that kept others' strokes says so (`detail`, "n strokes
+  someone changed since were kept").
+
+**Scope limits.**
+
+- Share-link editors, signed in or not, neither author tracked edits nor
+  see suggestions.
+- A page's title, its filing and its folds are untracked.
+- The journal never crosses a mirror or a backup. A mirror's writes land
+  untracked on the other side, and a restored backup keeps every open row
+  as kept.
 
 **The client** keeps one store every surface reads (`chat/noteReview.js`).
 It holds:
 
 - The account's mode (`reviewing`, `useReviewing`). `loadMode` reads
   `/api/prefs/ai-review`; `setReviewing(on)` shows the switch at once,
-  writes it, and puts it back when the write fails.
+  writes it, and puts it back when the write fails. The `review_mode` nudge
+  reaches it as the window event `gamma:review-mode`, which App turns into
+  `loadMode()`, and so does a socket's rejoin.
   - A read is left when a newer read was sent, or when a write was on its
     way as it was sent or was sent since, so a read never undoes a switch.
     A failed write puts the mode back unless a newer write was sent.
 - The suggestions of the pages on screen (`pages`, read through `watch`,
-  below).
-- A reply's change as it lands in this tab (`landed`), in the state its
-  action's `change_state` names. A suggestion on a watched page is drawn at
-  once, before the server's word.
+  below), each row with its `author`.
+- A reply's change as it lands in this tab (`landed`, `source` `chat`, the
+  action's own stamp), in the state its action's `change_state` names. A
+  suggestion on a watched page is drawn at once, before the server's word.
 - The change shown from a reply's row (`shown`: `reveal`, `hide`), one at
   a time. While it shows, one listener on the document hides it on Esc or
   a press outside it. What draws it carries `data-review-shown`
@@ -2928,20 +3126,37 @@ It holds:
 
 The store's rules:
 
-- **What a change draws** comes from its revert record (`noteChanges`). It
-  is an edit's text before and after, a new note's text (each block of a
-  paste), a move, or a placed block drawn as it is (a drawing, a text box, a
-  picture, a page of paper, a highlight).
+- **What a change draws** comes from its revert record (`noteChanges`,
+  dispatching on `changeKind`). It is an edit's text before and after, a
+  new note's text (each block of a paste), a move, a property change of a
+  placed block (type `object`, with its `before` and `after` props), or a
+  placed block drawn as it is (a drawing, a text box, a picture, a page of
+  paper, a highlight).
   - A deletion draws the note that went: its text, its parent, its sibling
-    key and the notes that went with it.
+    key and the notes that went with it. A deleted placed block is put on
+    its surface instead.
   - Several edits of one block in a row are one change, from the text before
     the first to the text after the last (`withChange`).
   - A move or a placed block joins the block's change. An edit after a move
-    is drawn as the edit, the move kept in it.
+    or after a note's own property change is drawn as the edit, the earlier
+    steps kept in it. A text after a placed block's property change stays
+    the object, with its text diff (`drawsText`), so a highlight keeps its
+    frame in either order.
   - An edit that starts from a text the change did not leave (the block was
     typed in since) is drawn alone. The earlier steps still open are kept in
     it, so Accept and Reject reach them all.
   - A deletion takes in the changes of the notes that went with it.
+  - A change whose steps all name one other block, and whose ids are all in
+    that block's change, is part of it (`topId`): a paste's notes, an
+    outline typed under a new note, a page of paper's drawings. The header
+    counts and steps through it once, and its buttons are on the top block.
+  - A change keeps its steps' authors (`authors`, in the order they first
+    acted): `{person: username}` for a person's row, `{stamp}` for an
+    agent's.
+- **Rows ride the batches.** `noteReview.merge(pageId, changes)` applies a
+  batch's `changes`: rows upserted in their `at` order (a fold replaces its
+  row), `dropped` removed, `closed` settled with its state. A read on its
+  way records each merge and replays it over its answer.
 - **Accept** (`accept`, `acceptBlock`, `acceptPage`) keeps a change's open
   steps. **Reject** (`rejectBlock`, `rejectPage`) undoes its steps newest
   first, and stops at the first that stops.
@@ -2954,7 +3169,8 @@ The store's rules:
 - **Each surface reads its own slice**, so a change elsewhere renders
   nothing there. A row reads `useNoteChange(blockId)`, a parent
   `useDeletedByParent`, a surface `useSurfaceChanges(surfaceKey(page,
-  surface))` and the header `usePageChanges(pageId)`.
+  surface))` and `useChangesOf(ids)`, a PDF page `useHighlightChanges`, and
+  the header `usePageChanges(pageId)`.
 
 **Watching a page.** A page's suggestions are read while anything on
 screen draws the page (`noteReview.watch(pageId)`, which returns its
@@ -2968,20 +3184,28 @@ unwatch; `useWatchPage(pageId, enabled)` in a component).
   the page reads them again (`gamma:ai-changes`, heard by one window
   listener while any page is watched).
   - So does each hello of the page's socket, which covers a nudge missed
-    while the socket was down ([collab.md](collab.md)).
+    while the socket was down, and the poll that stands in for a socket
+    ([collab.md](collab.md)).
+  - One read is in flight per page. A call while one is out sends one
+    trailing read after its answer.
+- Between reads, the rows come with the page's batches (`merge`, above):
+  from this tab's `/ops` answer and from every `ops` message, its own
+  included, before the batch's ops land, so one render sees the tree and
+  its rows.
 - Once the last watcher goes, they are dropped a microtask later. So a
   surface mounted again in the same render neither drops nor reads them.
-- A page's reads may answer in any order. One older than an answer applied
-  already is left, as is one sent before its page was dropped.
 - A viewer and a share link watch nothing.
 
 **Where it is drawn.** A suggestion is drawn until it is decided, whatever
 the mode is since. The change shown from a reply's row is drawn the same
 way, until Esc, a press outside it or its Hide hides it, or it is decided.
+What draws one reads App's `review`: `"decide"` draws it with its buttons,
+`"draw"` (a page the account set to Reading) draws it with a quiet label
+instead, and null (a viewer, a share link) draws nothing.
 
 - **In the note** (`editor/BlockTree.jsx`, `editor/mdDiff.js`,
   `editor/PictureDiff.jsx`). An edit is drawn as tracked changes while the
-  block says what the agent wrote.
+  block says what its author wrote.
   - `editor/mdDiff.js` merges the two texts into one Markdown source with
     marks around what changed. It compares lines first, then the words of
     two lines of the same shape.
@@ -3016,10 +3240,13 @@ way, until Esc, a press outside it or its Hide hides it, or it is decided.
   - A block typed in since shows its text as it is, with the buttons. Their
     tooltips say "Changed by Codex, and edited since", and Reject merges, as
     every undo does.
-  - The person's own typing in a suggested note accepts it, since the words
-    are theirs now (`acceptBlock`).
+  - While this tab's own text for the block is on its way
+    (`collab.textPending`), a change that does not fit the block's text
+    draws nothing until the text lands, so there is no "edited since" flash.
   - An open editor, the text being written and a row that cannot be edited
     show the text as it is. A preview tree (a split pane) draws none of it.
+  - While the account is Reviewing, the open editor carries `tracked`
+    (`.blockEditorCm.tracked`, an accent edge outside the text).
 - **A deleted note** (`DeletedRow` in `editor/BlockTree.jsx`) is a ghost row
   at the place it had among its parent's notes (`deletedAt`, by its sibling
   key).
@@ -3029,9 +3256,22 @@ way, until Esc, a press outside it or its Hide hides it, or it is decided.
     ids.
   - A parent left with no notes under it still holds the row.
 - **The buttons** (`ReviewButtons` in `editor/ReviewButtons.jsx`) sit in
-  one pill at the row's right edge, before its comment control.
+  one pill at the row's right edge, before its comment control. A part of
+  another block's change (`topId`) has the tint without buttons.
   - A suggestion has ✓ Accept and ✗ Reject. Their tooltips say what the
-    change was, by which agent and when ("Accept: Edited by Codex · …").
+    change was, by whom and when ("Accept: Edited by alice and Gamma AI ·
+    …"). Its aria label is "Suggestion"; the shown change's is "Change".
+  - Its authors are named in the order they acted: a person by username,
+    the viewer as "you" through keys of its own ("Edited by you", "Edited
+    by Codex and you"), an agent as the app names one (`stampLabel`, the
+    person it acted for only when that is not the viewer). Several are
+    joined "a, b and c"; with the viewer among them, the others are joined
+    by commas (`agents.namedAuthors`).
+  - A placed block's change reads "Added by…" when a step made it, else
+    "Changed by…".
+  - With `review` `"draw"` the pill is a quiet label with the sentence and
+    no ✓ or ✗ (`.reviewBtns.reviewWho`). In a note row it takes at most 30%
+    of the row and ellipsizes.
   - The shown change has Hide alone (an eye struck through). Its Undo stays
     on the chat's row.
   - A deleted note's ghost row has no comment control or ×: stand-ins of
@@ -3041,18 +3281,15 @@ way, until Esc, a press outside it or its Hide hides it, or it is decided.
     anyway would write, the button that forces it where it can be forced,
     and **Keep it**.
   - An Accept that fails (the server away, say) says why in the same card,
-    with **Dismiss**. So does the accept that typing makes.
-  - The agent is named as the app names one (`stampLabel`): the person it
-    acted for only when that is not the viewer.
+    with **Dismiss**.
 - **On a PDF page or a page of paper** (`markup/ReviewLayer.jsx`, mounted by
-  `markup/MarkupLayers.jsx` over every surface's layers). `PageTools`'
-  `pageId` names the page its PDF is.
+  `markup/MarkupLayers.jsx` over every surface's layers, with the surface's
+  marks). `PageTools`' `pageId` names the page its PDF is.
   - Each surface watches its page (`useWatchPage`). So the PDF draws the
     page's suggestions with the notes closed or the page empty of notes.
-  - It draws only where the page tools carry `review`: the account's own
-    page, not read-only and not through a share link, whose visitor has no
-    journal to read. A tab group's view of a page (`workspace/PagePane.jsx`)
-    draws none.
+  - It draws only where the page tools carry `review`: not for a viewer and
+    not through a share link. A tab group's view of a page
+    (`workspace/PagePane.jsx`) draws none.
   - The block is on the page as itself. A suggestion, and the shown change,
     is framed in green (`.reviewObjectFrame`), its buttons in a tag ending
     at the frame's right edge (`.reviewTag`).
@@ -3062,22 +3299,49 @@ way, until Esc, a press outside it or its Hide hides it, or it is decided.
   - The frames take no pointer. The buttons do, and a press on them is
     theirs, never an armed pen's or text tool's (`PAGE_CONTROLS` in
     `ink/InkLayer.jsx`).
-  - Where it sits comes from its revert record (`objectFrame` in
-    `chat/noteReview.js`). That is a highlight's or a drawing's
-    `pdf_position`, or a text box's or a picture's frame, on its PDF page or
-    on the page of paper it was made under.
-  - A drawing on a page of paper keeps its strokes in its file, so its row
-    in the notes draws it alone.
+  - A block the surface holds is framed as it is drawn now
+    (`useChangesOf`). A text box is measured from its drawn element
+    (`.textBox[data-box-id]`, again on each resize), a picture by its turned
+    frame (`noteReview.placedBox`), a highlight by the union of its drawn
+    rectangles (`[data-hl-id]`), so a recolour is framed too. A drawing is
+    framed by the box of its stroke diff, else its loaded file's bounds,
+    else its `pdf_position`.
+  - A block the surface does not hold is framed from its revert record
+    (`objectFrame`, `placedFrame` in `chat/noteReview.js`): a highlight's or
+    a drawing's `pdf_position`, or a text box's or a picture's frame, on its
+    PDF page or on the page of paper it was made under.
+  - A property change that moved or resized its block also draws a dashed
+    ghost where its first step found it (`.reviewObjectFrame.was`), on the
+    surface its `before` names.
+  - A deleted placed block is a dashed red frame at its old place
+    (`.reviewObjectFrame.gone`) with its buttons; a deleted drawing also
+    shows its strokes faded (`.reviewGoneInk`).
+  - A new page of paper is framed whole. Its own drawings get no frame or
+    tag inside it.
+  - An ink `props` change draws the strokes it added or changed tinted over
+    the group and those it erased faded under it
+    ([handwriting.md](handwriting.md#client)).
+  - While the viewer writes (an ink or text tool armed, the text
+    highlighter armed, or a stylus where a pen writes), a change whose
+    authors are all the viewer is framed without its tag, so the pen never
+    meets ✓ or ✗.
 - **The page header's switch** (`editor/ReviewMode.jsx`, among
   `app/App.jsx`'s page actions, none through a share link or for a viewer).
-  It reads "Editing ▾" or "Reviewing ▾" (`.reviewModeBtn`, in the accent
-  while Reviewing).
-  - Its menu has the two modes, each with a line saying what it does. The
-    mode is read again as the button mounts and as the menu opens, so a
-    switch in another tab or on another device shows.
+  It reads "Editing ▾", "Reviewing ▾" or "Reading ▾" (`.reviewModeBtn`,
+  in the accent in Reviewing and Reading).
+  - Its menu has the three choices, each with a line saying what it does
+    (Reviewing: "Your edits and AI edits become suggestions others can
+    accept or reject"; Reading: "This page, for you only: neither you nor
+    your AI can change it"). The mode is read again as the button mounts and
+    as the menu opens, so a switch in another tab or on another device
+    shows.
+  - Choosing Reading sets the page to Reading (`onReading`, App's
+    `enterReading`). Choosing Editing or Reviewing on a Reading page lifts
+    its Reading and sets the account's mode.
   - While the page has suggestions, the menu adds "3 suggestions on this
     page", **Previous suggestion**, **Next suggestion**, **Accept all** and
-    **Reject all**.
+    **Reject all**. Accept all and Reject all decide everyone's suggestions
+    on the page. On a Reading page only Previous and Next show.
   - Previous and Next step through them in the order of the page's tree,
     notes under a folded one included, a deleted note at its old place. They
     keep the menu open.
@@ -3087,8 +3351,8 @@ way, until Esc, a press outside it or its Hide hides it, or it is decided.
   - Reject all goes newest first and stops at the first Reject that stops.
     The menu then lands on it, and its buttons say why.
   - It watches the page while it shows. So a suggestion made in another
-    tab, on another device or by an assistant over MCP is drawn while the
-    page is open.
+    tab, on another device, by a collaborator or by an assistant over MCP
+    is drawn while the page is open.
 - **The reply's rows** (`chat/AgentChanges.jsx`). A change the journal holds
   goes by its state.
   - A suggestion is tagged **Suggestion** and has a check (Accept this
@@ -3098,6 +3362,10 @@ way, until Esc, a press outside it or its Hide hides it, or it is decided.
   - The head's **Accept all** accepts the reply's suggestions, shown while
     it has one. One that fails says why under the head, as a row's Accept
     does.
+  - On a page the account set to Reading, a row's Accept, Undo, Redo and
+    forced undo are disabled, titled "This page is set to Reading", and
+    Accept all leaves its changes out. The **Undo…** dialog
+    (`chat/RevertChanges.jsx`) neither ticks nor undoes them.
   - A highlight's row undoes and redoes it as a note the agent made.
     `chat/aiRevert.js` takes it back as a new block, as
     `agent_changes.revert_kind` does.
@@ -3135,11 +3403,190 @@ change's link in a reply opens where it landed and shows its diff there
   (`noteReview.hide`), and so does deciding it.
 - In Settings → AI → Integrations, a connection's change in the open
   workspace has **Open**. It reads the change (`GET /api/ai/changes/{id}`),
-  closes Settings and opens it as a reply's row does.
+  closes Settings and opens it as a reply's row does. On a page the account
+  set to Reading its Accept, Undo and forced undo are disabled.
 
-The guide's hint on the first suggestion drawn (`note.aiChange`, from the
-note's row or a deleted note's ghost row; anchor `notes.review`, the
-buttons) says ✓ accepts it and ✗ rejects it ([onboarding.md](onboarding.md)).
+The guide's hint on the first suggestion drawn with buttons (`note.aiChange`,
+from the note's row or a deleted note's ghost row; anchor `notes.review`,
+the buttons) says that in Reviewing edits are suggestions, the viewer's, a
+collaborator's or the AI's, and that ✓ accepts one and ✗ rejects it
+([onboarding.md](onboarding.md)).
+
+### Reading a page
+
+Reading locks one page for one account: "this page, for me only". On a
+page the account set to Reading, nothing it does changes the page, and its
+agents (Gamma AI in the chat, an MCP connection, a computer agent) are
+refused when a call would change it. Collaborators are unaffected. It is
+the third choice of the page header's menu beside Editing and Reviewing
+([Reviewing changes](#reviewing-changes)), which stay account-wide.
+
+**Stored** (`gamma/page_reading.py`). A row per account and page of the
+workspace's `page_reading` table (`db.PAGES_SCHEMA`: `user_id`, `page_id`,
+`at`). The table is additive, with no migration step
+([migrations.md](migrations.md)).
+
+- It is the account's own, as its prefs are: a backup carries none
+  (`ws_backup.PRIVATE_TABLES`), and the rows go with its membership
+  (`db.delete_workspace_prefs`).
+- A page keeps its rows through Recently deleted and back. Deleting it for
+  good deletes them (`ops._purge`).
+- `page_reading.reading(conn, account, page_id)` reads one;
+  `pages(ws, account)` lists the account's; `set_reading(ws, account,
+  page_id, on)` writes one and tells the account's open tabs
+  `{t: "reading", ws, page_id, on}` (`collab.publish_account`).
+
+**The routes** (`routers/page_reading.py`, [api.md](api.md)):
+
+- `GET /api/reading` → `{pages}`, the ids of the account's Reading pages in
+  the workspace, for any member's session.
+- `PUT /api/pages/{page_id}/reading` with `{on}` → `{page_id, on}`, for a
+  member whose role edits. 404 for a block that is no page, or a page in
+  Recently deleted.
+- Both are 403 through a share link and to an integration token
+  (`TOKEN_REFUSAL`): an agent never lifts the lock it is held to.
+- `GET /api/blocks/{id}/subtree` answers `reading` for the caller, so the
+  page is known in the answer that loads it. Through a share link it is
+  false.
+
+**What the server refuses.** Every check reads the lock when it runs, never
+once per request, so a lock set while a reply runs stops its next write.
+
+- **The account's agents.**
+  - The TOOLS entries that change a page carry `page_write: True`: the
+    tracked tools, `rename_page` and `delete_page`. `run_agent_tool` and
+    `approval_preview` put `writes_page` on the scope.
+  - With it, `ai_tools.base._load_scoped_page` refuses a Reading page with
+    `page_reading.refusal(...)`. `_load_scoped_block` passes that refusal
+    through unchanged.
+  - The refusal starts with `READING_PREFIX` ("error: the user set this
+    page to Reading"), names the page and says commenting still works. The
+    chip is an error with `reading: true` (`registry.settled_action`).
+  - It is the plan's, so the chat shows no approval card, MCP asks no
+    question, and in Reviewing nothing is journaled.
+  - `annotations.hand.may_mark` refuses a new highlight or a comment on a
+    new passage there.
+  - `delete_page` is refused for a page with a Reading page inside it
+    (`ai_tools.organizing._plan_trash_one`): it would go to Recently deleted with
+    it. In a call naming several pages, the others still go.
+  - MCP's `undo_change` is refused before its question (`mcp_server._change_of`),
+    and so is Settings' undo of a connection's change
+    (`routers/integrations.undo_token_change`), when the undo would write a
+    Reading page.
+- **The account's own session.**
+  - `ops._apply` refuses a person's batch on a Reading page before its op
+    loop: 423 `page_reading` (`page_reading.PageReading`), never a 409 or a
+    `conflict` ([collab.md](collab.md#who-a-batch-is-from)).
+  - It allows a set of the page root with no text whose keys are all
+    filing (`ops.READING_FILING`: `folders`, `labels`, `parent_page`,
+    `pinned`, `library`), a set of a note whose keys are all
+    `UNTRACKED_PROPS` (a fold, a recording under way saving), and an empty
+    set.
+  - The cross-page reorder checks both pages.
+- **Decisions and reverts.** `page_reading.record_lock` answers the first
+  Reading page among those an undo, a redo or a reply's revert would
+  write: the page a change is drawn on, its block's page, a move's both
+  pages, a create's or a deletion's parent, and a page tool's named or
+  renamed pages (filing aside). It is read under the revert's write lock.
+  - It refuses `POST /api/ai/changes/{id}`, `POST /api/ai/revert`,
+    Settings' undo and MCP's `undo_change`. The decision routes answer 403
+    with the `page_reading` body.
+  - Accept all leaves the caller's Reading pages out
+    (`agent_changes.keep`).
+- **Gamma Connector and imports.**
+  - The clip's append into an existing page with a selection, and
+    `/clip/note` into an existing page, answer 423
+    ([extension.md](extension.md)). A re-clip without a selection still
+    files the page.
+  - No metadata lookup starts for a Reading page
+    (`routers/clip._maybe_start_metadata`, which `save_paper` shares).
+  - The PDF annotations import and Logseq's answer 423. A Zotero import
+    skips an item that would merge into a Reading page, with the reason
+    `page_reading.DETAIL` ([import_export.md](import_export.md)).
+- **The answer.** `PageReading(page_id, status=423)` is answered
+  `{detail: "You set this page to Reading.", error: "page_reading",
+  page_id}` with the header `X-Gamma-Page-Reading: <page>` (the app's
+  `page_reading_refused`, as `workspace_deleting` is).
+
+**What stays allowed.** Comments on the page and its notes, replies and
+resolving; `clip_region`; `create_page` under it; `move_page`,
+`label_page` and folders; moving it to Recently deleted from the library.
+The machines are never refused: the vault, a mirror and the background
+jobs.
+
+**The client** (`editor/pageReading.js`, the store of the account's
+Reading pages in the open workspace).
+
+- `loadReading()` reads `GET /api/reading` as a workspace is applied, on
+  each socket hello and as the window regains focus. Only the newest read
+  is taken.
+- `knowReading(pageId, on, since)` learns one page from its tree's answer,
+  in the batch that loads the page. A read is stamped when sent
+  (`pageReading.mark()`), and its answer is left when the page was
+  switched, heard of or had a switch answered since.
+- The `reading` nudge reaches it as `gamma:reading {ws, pageId, on}`
+  (another workspace's is ignored), and a refusal as `gamma:page-reading
+  {pageId}`: the fetch wrapper (`shared/lib/utils.js`) fires it for any
+  answer with the header, 423 or 403.
+- `setReading(pageId, on)` shows at once, writes through `PUT
+  /api/pages/<id>/reading` and is put back when the write fails, unless a
+  newer switch was sent. While a write is on its way, nothing heard of the
+  page counts.
+- Hooks: `useReadingStore` (App's), `useReading(pageId)`,
+  `useReadingPages()`.
+
+**App's lock.** App keeps the role's lock as `viewOnly` and derives
+`readOnly = viewOnly || readingHere`, where `readingHere` is
+`useReading(focusedBlockId)` outside a share link. `readOnly` locks the
+page's tools as a viewer's are: the notes, typing, the title, the PDF
+tools, ink, text boxes, pictures and pages of paper.
+
+- What is not this page's goes by `viewOnly`: the ReviewMode mount (or
+  there would be no way out), the delete button, a tab group view's
+  `canWrite`, the workspace-level choices (OCR, the publish popover, Add to
+  library on a file chip, the translation settings).
+- `review` is `null` for a viewer or a share link, `"draw"` on a Reading
+  page and `"decide"` elsewhere (BlockTree's `rowProps`, the page tools,
+  `paneShared`).
+- Collab's `canWrite` and the autosave go by `viewOnly`. A page set to
+  Reading saves as any other: a fold goes through, and anything else is
+  refused with 423. The session drops that batch, refetches the page and
+  says "This page is set to Reading, so that edit was not saved." Nothing
+  waits for the lift.
+
+**Entering Reading** (App's `enterReading`).
+
+- It is refused while a recording runs on the page ("A recording is
+  running on this page: stop it first, then set the page to Reading.").
+- On the open page it lands what is being written first: it closes the row
+  editor, deselects the text box and the picture, clears the lasso, closes
+  the ink strip and ends a highlight's wait for a note. Then `await
+  collab.flush()` and `flushInk()`.
+- When this page's edits (`collab.hasPending(pageId)`) or ink are still
+  unsaved, it says "Your latest edits are not saved yet, so this page was
+  not set to Reading." and does not lock.
+
+**The rest of the client on a Reading page.**
+
+- A tab group's view of it is a viewer's (`PagePane`'s `canWrite`).
+- An agent's live preview (`progress`) is not drawn on it
+  ([Watching the agent work](#watching-the-agent-work-live-footprint)).
+- The library does not rename it (F2 says "This page is set to Reading, so
+  its title stays as it is."), and the Move to page picker leaves it out
+  ([home_library.md](home_library.md)).
+- A restored handwriting draft waits (`inkStore.holdRestores`) until
+  Reading is lifted ([handwriting.md](handwriting.md#client)).
+- Ctrl+Z says "This page is set to Reading, so nothing is undone."
+- The writers that finish later stop there: a picture or file whose upload
+  lands after the lock, a highlight's link, a recording block, an import of
+  the open PDF's annotations, an automatic metadata lookup or slide
+  citation (Regenerate is hidden).
+- A reader keeps the read tools. The PDF selection popup shows Copy, Copy
+  with citation, Translate and the paragraph's ⋯ (PdfViewer's
+  `selectable`; [ui-design.md](ui-design.md)), and the notes can be
+  selected and copied. A translated paragraph's menu keeps its translate
+  and show-original rows ([translation.md](translation.md)). A viewer gets
+  the same.
 
 ### Replay across turns
 
@@ -3159,11 +3606,11 @@ it is undone except on that many pages (`_REVERTED_KEPT_NOTE`). A redo that left
 `kept` without the mark, and the note says it was redone except on those
 (`_REDONE_KEPT_NOTE`) ([ai_tools.md](ai_tools.md) "Reverting a note change").
 An action that names a change of the journal (`change_id`) is marked by what
-the journal says now, wherever the person decided it (its row, where it
-landed, the dialog, another tab). `agent_changes.mark_history` runs on the request's
+the journal says now, wherever anyone who may decided it (its row, where it
+landed, the dialog, another tab, another member). `agent_changes.mark_history` runs on the request's
 history before the turns are built. It sets `reverted` while the change is
 undone and clears it once redone. One the journal no longer holds keeps the
-mark its conversation saved ([Reviewing an agent's changes](#reviewing-an-agents-changes)).
+mark its conversation saved ([Reviewing changes](#reviewing-changes)).
 Results share `TOOL_REPLAY_BUDGET` chars newest-first
 (older ones elided). A reply replays at most its newest `REPLAY_CALLS`
 (200) calls. The older ones become one line in front of them, how many

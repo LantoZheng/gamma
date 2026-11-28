@@ -2423,7 +2423,7 @@ def _v69_far_answers(ws: str, pages: sqlite3.Connection, data) -> None:
 def _v73_agent_changes(ws: str, pages: sqlite3.Connection, data) -> None:
     """Every agent's changes are journaled, Gamma AI's in the chat as an
     MCP connection's, and each waits for the person's review
-    (docs/dev/ai.md "Reviewing an agent's changes"): ``agent_changes``
+    (docs/dev/ai.md "Reviewing changes"): ``agent_changes``
     gains ``account`` (the account a change was for), ``source`` (``chat``
     or ``mcp``), ``kept_at`` (when the person kept it) and ``cleared_at``
     (when they cleared a kept one's mark). Every row so far is an MCP
@@ -2446,7 +2446,7 @@ def _v73_agent_changes(ws: str, pages: sqlite3.Connection, data) -> None:
 
 def _v74_review_mode(ws: str, pages: sqlite3.Connection, data) -> None:
     """An agent's change is a suggestion only while its account reviews its
-    agents' changes (Reviewing, docs/dev/ai.md "Reviewing an agent's
+    agents' changes (Reviewing, docs/dev/ai.md "Reviewing
     changes"), and a kept change leaves no mark: ``agent_changes`` loses
     ``cleared_at`` (when a kept change's mark was cleared), and every change
     that still waits for the person is kept as of when it was made, since

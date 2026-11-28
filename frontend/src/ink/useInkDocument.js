@@ -18,7 +18,8 @@ import { foldInto, passFold, picturesStayed, recordEntry, stepChanges, stepWaits
 import * as inkStore from "./inkStore";
 
 // focusedBlockId: the open page; leaving it empties the history.
-// readOnly: nothing is edited. blocksRef: the page's tree, read when an
+// readOnly: nothing is edited. reading: the account set the open page to
+// Reading (editor/pageReading.js). blocksRef: the page's tree, read when an
 // edit runs; setBlocks: its writer, which puts back a group's block.
 // inkBySurface, inkPageNumber: the page's groups by surface and what
 // messages call a surface (useInkSurfaces.js). inkEraserFilter: the
@@ -33,7 +34,7 @@ import * as inkStore from "./inkStore";
 // false otherwise. sayUndoable(msg, run): App's pill with Undo.
 // setStatus: the status pill. setInkFingerUndo: this browser's
 // finger-undo preference, which the first chord's pill turns off.
-export function useInkDocument({ focusedBlockId, readOnly, blocksRef, setBlocks, inkBySurface, inkPageNumber,
+export function useInkDocument({ focusedBlockId, readOnly, reading = false, blocksRef, setBlocks, inkBySurface, inkPageNumber,
   inkEraserFilter, scheduleInk, liveRemoved, clearInkSelection, boxUndo, undoBlocks, undoLinked, sayUndoable,
   setStatus, setInkFingerUndo }) {
   // Stroke-level history for the strip's Ctrl+Z and Undo/Redo buttons
@@ -187,11 +188,18 @@ export function useInkDocument({ focusedBlockId, readOnly, blocksRef, setBlocks,
   // (ink/inkStore.js onInkRestored): its draft saves like an edit, and the
   // pill offers Discard — the restored change taken back (restored → the
   // file it was laid over, applied onto the group as it is now, as an undo
-  // is) as one undoable entry. Only while the group is on this page.
+  // is) as one undoable entry. Only while the group is on this page. On a
+  // page set to Reading nothing is restored: the entries wait in the
+  // journal as they are (inkStore.holdRestores, read as the page's layers
+  // draw, so a page opened Reading restores nothing), and come back once it
+  // is lifted, the page's groups shown again (releaseRestores).
   const inkRestoreRef = useRef(null);
   inkRestoreRef.current = {
+    reading,
     schedule: () => scheduleInk(),
+    // nothing taken back on a page read-only since (set to Reading after the restore)
     discard: (id, restored, prior) => {
+      if (readOnly) { setStatus(t("This page can't be changed now, so the handwriting stays as it is.")); return; }
       const block = flattenBlocks(blocksRef.current).find((b) => b.id === id);
       const now = block ? inkOf(id) : null;
       if (!now) return;
@@ -206,6 +214,11 @@ export function useInkDocument({ focusedBlockId, readOnly, blocksRef, setBlocks,
     setStatus(t("Unsaved handwriting from a previous visit was restored."),
       { label: t("Discard"), run: () => inkRestoreRef.current.discard(id, ink, prior) });
   }), [setStatus]);
+  useEffect(() => {
+    inkStore.holdRestores(() => inkRestoreRef.current.reading);
+    return () => inkStore.holdRestores(null);
+  }, []);
+  useEffect(() => { if (!reading) inkStore.releaseRestores(); }, [reading]);
   // Two fingers tapped together undo, three redo (ink/fingerChords.js):
   // exactly what the strip's buttons do — the block history while the Text
   // tool or a text box has it, else the stroke history; with nothing to

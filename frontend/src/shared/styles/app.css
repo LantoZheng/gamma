@@ -560,6 +560,21 @@ html[data-shell] .app { padding-bottom: env(safe-area-inset-bottom); }
    indistinguishable from the rendered view's typography so entering/leaving
    edit mode doesn't shift the text. */
 .blockEditorCm { min-height: 1.45em; overflow: visible; } /* one line, as rendered */
+/* A note's open editor while the account reviews (editor/BlockTree.jsx
+   `tracked`): what is typed is a suggestion, so an accent edge runs down
+   its left, outside the text, as a change's mark runs down its row. */
+.blockEditorCm.tracked { position: relative; }
+.blockEditorCm.tracked::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: calc(-1 * var(--space-2));
+  width: 2px;
+  border-radius: var(--radius-xs);
+  background: var(--accent);
+  pointer-events: none;
+}
 .blockEditorCm .cm-editor { background: transparent; }
 .blockEditorCm .cm-editor.cm-focused { outline: none; }
 .blockEditorCm .cm-scroller {
@@ -1706,12 +1721,13 @@ html[data-shell] .app { padding-bottom: env(safe-area-inset-bottom); }
   animation: aiCaretBlink 0.9s steps(1) infinite;
 }
 @keyframes aiCaretBlink { 50% { opacity: 0; } }
-/* An AI's change drawn in its note as tracked changes (editor/mdDiff.js,
+/* A suggestion, a person's or an agent's, or the change the chat shows,
+   drawn in its note as tracked changes (editor/mdDiff.js,
    chat/noteReview.js). The words' marks are the word diff's (del.mdDiff,
    ins.mdDiff, with the approval card's below); a code block or display
    formula that went or came is marked whole, by a bar at its side and the
-   tint; a note the AI made is all new, its text as it renders on the
-   inserted tint. At the row's right edge, the buttons of
+   tint; a new note is all new, its text as it renders on the inserted
+   tint. At the row's right edge, the buttons of
    editor/ReviewButtons.jsx (.reviewBtns). */
 /* In a note's own reading size what went reads as gone: its line the full
    red (the tint under it would swallow a paler one in a dark theme), its
@@ -1797,8 +1813,8 @@ ins.mdDiff img { outline-color: color-mix(in srgb, var(--ok) 60%, transparent); 
   border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--ok) 10%, transparent);
 }
-/* An agent's change marks its row's left edge, as a diff's gutter marks a
-   line (chat/noteReview.js): the accent for an edit or a move, green for
+/* A change drawn in its note marks its row's left edge, as a diff's gutter
+   marks a line (chat/noteReview.js): the accent for an edit or a move, green for
    what was added (a note, a drawing, a text box, a picture, a highlight,
    a page of paper), red for a deletion. A pseudo-element, never the row's
    own box-shadow, which the fading tint of an agent's edit (.ai-edit)
@@ -1853,6 +1869,24 @@ ins.mdDiff img { outline-color: color-mix(in srgb, var(--ok) 60%, transparent); 
 .reviewBtns > .ctlBtn { width: var(--ctl-close-sm); height: 100%; border-radius: var(--radius-full); }
 .reviewBtns > .ctlBtn.reviewAccept { color: var(--ok); }
 .reviewBtns > .ctlBtn.reviewAccept:hover:not(:disabled) { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+/* Where the viewer reads the page and decides nothing (a page they set to
+   Reading), the pill says who made the change, quietly, in its place. */
+.reviewBtns.reviewWho {
+  display: inline-block;
+  max-width: 16rem;
+  line-height: calc(var(--ctl-icon-btn-xs) - 2px);
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: default;
+}
+/* In a note's row it gives way to the note: a part of the row at most,
+   shortened with an ellipsis (its title says it whole), the text keeping
+   the rest however narrow the pane. */
+.blockRow > .reviewBtns.reviewWho { flex-shrink: 1; min-width: 0; max-width: min(16rem, 30%); }
 .reviewRefusal {
   position: absolute;
   top: calc(100% + var(--space-1));
@@ -4432,7 +4466,7 @@ html.appFocusFullscreen, html.appFocusFullscreen body { overflow: hidden; oversc
   overflow-wrap: anywhere;
 }
 /* A word diff's marks, here, on a highlight's review card (.hlReviewDiff,
-   pdf/HighlightReview.jsx) and in a note showing an AI's change (.mdDiff,
+   pdf/HighlightReview.jsx) and in a note showing a change (.mdDiff,
    editor/mdDiff.js; a note's own ~~strikethrough~~ is a plain <del>): what
    went struck out, what came tinted. */
 :is(.chatApprovalDiff, .hlReviewDiff) :is(del, ins), :is(del, ins).mdDiff { color: var(--text-primary); border-radius: 2px; }

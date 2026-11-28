@@ -56,6 +56,16 @@ These are the rules the code keeps.
   one box less than a second apart are one step, and so are a picture's.
 - **In the notes** a box is a row whose "T" marker shows it on its page. A
   box's editor and its row's are never open at once.
+- **As a suggestion** ([ai.md](ai.md#reviewing-changes)). In Reviewing, a
+  box made, typed in, moved, resized or restyled is a suggestion of its
+  author, many saves of one box one suggestion. Its green frame is measured
+  from the box as drawn (`.textBox[data-box-id]`, again as it resizes), not
+  from the stored `w` and `h`, so a box the AI grew from one line to three
+  is framed whole. A move or a resize also draws a dashed ghost where its
+  first step found the box. A deleted box is a dashed red frame at its old
+  place, with its buttons. Reject of a frame change writes the frame back
+  key by key (`ops.placed_again`); one whose every part changed since stops
+  with `changed`.
 
 ## Model
 
@@ -169,7 +179,8 @@ it was changed from merges key by key.
   and `blockOps.PLACED` on the client map each key that places an object,
   `text_box` and `picture`, to its normalizer and its merge. Every reader
   of the merge goes through the table: `ops.py`, the mirror's diff
-  (`sync_tree._set_op`) and resend (`sync_engine._placed_again`),
+  (`sync_tree._set_op`) and resend (`ops.placed_again`, which a Reject of
+  a suggested frame change uses too: `ai_revert._plan_props`),
   `diffTrees`, the live session (`ahead`, `storedPlaced`) and the undo
   history (`boxChange`, `rebaseHistory`). A picture's merge differs in one
   way: its frame merges as its size and its centre, not `x` and `y` key by

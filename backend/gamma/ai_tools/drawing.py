@@ -240,7 +240,7 @@ def _run_add_sheet(conn, ws: str, scope: dict, args: dict):
 TOOLS = [
     {
         "perm": "draw", "kind": "create", "scopes": ("folder", "page"), "mutating": True,
-        "run": _run_placed("draw"), "preview": _preview_placed("draw"), "tracked": True,
+        "run": _run_placed("draw"), "preview": _preview_placed("draw"), "tracked": True, "page_write": True,
         "spec": {
             "name": "draw",
             "description": (
@@ -301,6 +301,7 @@ TOOLS = [
     {
         "perm": "draw", "kind": "create", "scopes": ("folder", "page"), "mutating": True,
         "run": _run_placed("add_text_box"), "preview": _preview_placed("add_text_box"), "tracked": True,
+        "page_write": True,
         "spec": {
             "name": "add_text_box",
             "description": (
@@ -333,6 +334,7 @@ TOOLS = [
     {
         "perm": "draw", "kind": "create", "scopes": ("folder", "page"), "mutating": True,
         "run": _run_placed("place_picture"), "preview": _preview_placed("place_picture"), "tracked": True,
+        "page_write": True,
         "spec": {
             "name": "place_picture",
             "description": (
@@ -360,7 +362,7 @@ TOOLS = [
     },
     {
         "perm": "draw", "kind": "create", "scopes": ("folder", "page"), "mutating": True,
-        "run": _run_add_sheet, "preview": _preview_add_sheet, "tracked": True,
+        "run": _run_add_sheet, "preview": _preview_add_sheet, "tracked": True, "page_write": True,
         "spec": {
             "name": "add_sheet",
             "description": (

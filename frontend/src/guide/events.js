@@ -36,7 +36,7 @@ export const EVENTS = [
   "chat.cited",       // an AI reply finished with a citation link in it
   "chat.changed",     // an AI reply finished having changed the library or notes
   "chat.archived",    // {discard}: New chat kept the conversation in History (or, Alt+click, threw it away)
-  "note.aiChange",    // an agent's suggestion was drawn where it landed, with ✓ Accept and ✗ Reject
+  "note.aiChange",    // a suggestion (a person's or an agent's) was drawn where it landed, with ✓ Accept and ✗ Reject
   "ink.selected",     // handwriting was selected (the lasso, or a tap on ink)
   "bibtex.shown",     // {folder}: the export dialog shows a bibliography and its Overleaf link
   "citation.shown",   // a citation's quote was found and marked in the PDF

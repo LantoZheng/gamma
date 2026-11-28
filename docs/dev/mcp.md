@@ -14,7 +14,7 @@ Codex does not invoke Gamma's AI provider.
 |---|---|
 | `gamma/mcp_server.py`, `gamma/mcp_lazy.py` | the `/mcp` transport (official Python MCP SDK): the chat registry's read tools (`READ_TOOLS`), link reading, page export, the writing tools at the Comment level (`WRITING_TOOLS`), the note tools at Edit (`EDIT_TOOLS`); `mcp_lazy.py` authenticates the request and loads the SDK adapter on first use |
 | `gamma/annotations/hand.py`, `gamma/annotations/places.py` | what the writing tools write as the connection's agent, and the places they find ([annotations.md](annotations.md) "The writing tools") |
-| `gamma/agent_changes.py` | the journal of a connection's changes, one with the chat's, and the account's Editing or Reviewing mode ("Undoing a change", "Asking first") |
+| `gamma/agent_changes.py` | the journal of a connection's changes, one with the chat's and a person's, and the account's Editing or Reviewing mode ("Undoing a change", "Asking first") |
 | `gamma/mcp_oauth.py`, `gamma/mcp_oauth_provider.py` | discovery, dynamic registration, PKCE authorization and token exchange, the consent API (`/api/integrations/oauth/*`), `public_base`; the provider issues the 90-day token through `integrations.create_token` |
 | `gamma/mcp_links.py` | local page/block/share link resolution within the connected workspaces; which of them holds an id (`holders`: a block, a comment thread) |
 | `gamma/mcp_export.py` | `export_page`: a page as Markdown text or an embedded PDF, over `routers/export.py` |
@@ -749,11 +749,12 @@ way and not the client's own prompt or a step-up sign-in:
   (`ai_permissions.APPROVAL_TIMEOUT`), changes nothing, and the model hears
   `DECLINED` or `UNANSWERED`, worded as the chat's.
 - **In Reviewing, a drawn change asks nobody.** While the account reviews
-  its agents' changes ([ai.md](ai.md#reviewing-an-agents-changes)),
+  changes ([ai.md](ai.md#reviewing-changes)),
   `call_tool` sends no question for a tracked tool (`TRACKED_TOOLS`: the note
   tools but `clip_region`, and the drawing tools).
   - The call runs at once (`_call(reviewing=True)`), and its change is a
-    suggestion the person accepts or rejects in Gamma, where it landed.
+    suggestion the person or a collaborator who edits accepts or rejects in
+    Gamma, where it landed.
   - A `highlight`, which asks nobody at the Comment level, is a suggestion
     too. `create_page` and `undo_change` ask as in Editing.
 - **Storing asks nobody.** `clip_region` (the registry's `"stores": True`,
@@ -772,6 +773,13 @@ way and not the client's own prompt or a step-up sign-in:
     link.
   - A change undone already, or not this connection's, answers without
     asking.
+- **A page set to Reading asks nobody.** A call that would change a page
+  the account set to Reading ([ai.md](ai.md#reading-a-page)) is refused by
+  its plan, before any question (the tools with `page_write`,
+  `ai_tools.base._load_scoped_page`). `undo_change` is refused before its
+  question when the undo would write such a page, a move's other page
+  included (`_change_of`, `page_reading.record_lock`). The answer is an
+  error whose words name the page and say commenting still works.
 - **A new page and a deletion.** `create_page` asks "<who> wants to make
   the page “T” in <folder> / inside “P” / at the top of the library." And
   `delete_block` asks "<who> wants to delete a note in “T” with the N notes
@@ -812,11 +820,12 @@ then the primary Allow and Cancel.
 #### Undoing a change
 
 A connection's changes are journaled with the chat's, in one journal
-(`gamma/agent_changes.py`, SDK-free like `mcp_export.py`; [ai.md](ai.md#reviewing-an-agents-changes)).
+(`gamma/agent_changes.py`, SDK-free like `mcp_export.py`; [ai.md](ai.md#reviewing-changes)).
 In Editing a change is kept as it is written, once allowed. In Reviewing
 a tracked change is a suggestion, drawn where it landed under the
 connection's name ("Edited by Codex") with ✓ Accept and ✗ Reject, as the
-chat's are. The person's open tabs hear of it as it is made, and the
+chat's are, for every member who edits the workspace. The tabs that draw
+the page and the person's own hear of it as it is made, and the
 connection's Changes in Settings list it too (below).
 
 - **The journal.** After a change tool succeeds, `run_agent_tool` journals
@@ -838,19 +847,20 @@ connection's Changes in Settings list it too (below).
     `block_id`, `page_id`, `summary`, `revert` (the tool's record, as
     JSON), `kept_at` and `undone_at`.
   - A change starts kept, or open (a suggestion) for a tracked tool in
-    Reviewing. A suggestion's answer carries `agent_changes.SUGGESTED`,
-    and one the journal could not keep `agent_changes.UNTRACKED`.
+    Reviewing. A suggestion's answer carries `agent_changes.SUGGESTED`
+    (the user or a collaborator reviews it in Gamma), and one the journal
+    could not keep `agent_changes.UNTRACKED`.
   - An edit tool's answer ends "Change <id>: undo_change(change_id="<id>")
     takes it back.", and its structured content carries `change_id` and
     `change_state` (`_call` names them for `EDIT_TOOLS | DELETE_TOOLS`). A highlight's names none,
     though `list_changes` lists it and `undo_change` takes it back where the
     connection edits.
 - **What is kept.** Each write prunes the decided changes to the newest
-  `KEEP_PER_CONNECTION` (500) per account and connection, none older than
-  `KEEP_DAYS` (30 days). A suggestion stays until it is decided.
-  - The table is each account's own and of this server only. It is in
-    `ws_backup.PRIVATE_TABLES`, so a backup carries none and a restore keeps
-    the live rows, and no mirror or Gamma export carries it.
+  `KEEP_PER_CONNECTION` (500) per account, source and connection, none
+  older than `KEEP_DAYS` (30 days). A suggestion stays until it is decided.
+  - The table is this server's only. It is in `ws_backup.PRIVATE_TABLES`,
+    so a backup carries none and a restore keeps the live rows (the open
+    ones as kept), and no mirror or Gamma export carries it.
   - A revert record names blocks of this one database, so it means nothing
     elsewhere.
 - **`list_changes(limit?)`** lists this connection's own changes, newest
@@ -868,7 +878,8 @@ connection's Changes in Settings list it too (below).
   as they are now. An undone suggestion is rejected.
   - It takes back only this connection's own changes (`_change_of` looks in
     the workspaces it still edits), each once. A redo is the change made
-    again.
+    again. Over HTTP too, a token undoes and redoes only the changes made
+    for its own account; deciding anyone's is a signed-in member's.
   - A page it made goes to Recently deleted while it is empty
     (`ai_revert._plan_made`), so its notes are undone first. When several
     changes touch one note, the latest is undone first.
@@ -887,10 +898,13 @@ connection's Changes in Settings list it too (below).
     which rejects it. Accept is the ✓'s own decision, `POST
     /api/ai/changes/{id}`, posted with `?ws=` the change's workspace, since
     the list spans every workspace the connection reads.
+  - On a page of the open workspace the account set to Reading, Accept,
+    Undo and the forced undo are disabled, titled "This page is set to
+    Reading".
   - A kept one has **Undo**, an undone one an "Undone" tag.
   - A change in the open workspace has **Open**. It reads the change (`GET
     /api/ai/changes/{id}`), closes Settings and shows its diff where it
-    landed, as a reply's row does ([ai.md](ai.md#reviewing-an-agents-changes)).
+    landed, as a reply's row does ([ai.md](ai.md#reviewing-changes)).
     A change journaled before step 73, with no `account`, reads by its
     connection, the account's own.
   - A conflict is worded as the chat's revert words it
@@ -902,8 +916,9 @@ connection's Changes in Settings list it too (below).
     `POST /api/integrations/tokens/{token_id}/changes/{change_id}/undo`
     takes `{workspace_id, force}`.
   - The undo answers 409 `{detail, conflict, preview}` as `/api/ai/revert`
-    does, 404 for another connection's change or one gone, and 403 where
-    the account no longer edits.
+    does, 404 for another connection's change or one gone, 403 where the
+    account no longer edits, and 403 `page_reading` when it would write a
+    page the account set to Reading.
 
 ## Self-hosted and remote connections
 

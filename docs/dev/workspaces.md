@@ -249,7 +249,11 @@ in its browser tab). AI keys, provider choice and the preference profile
 belong to the account. Open tabs, recents, reading positions and saved
 layouts belong to an **account and workspace**; the server keeps the
 first three in the workspace's pages.db (`workspace_prefs`), and an
-account's go when it leaves the workspace or is deleted. Inbox items are
+account's go when it leaves the workspace or is deleted. So do the pages
+it set to Reading (`page_reading`, [ai.md](ai.md#reading-a-page)), a lock
+for that account alone. A page's suggestions are its editors': every owner
+and editor sees and decides them, whoever made them, and a viewer sees none
+([ai.md](ai.md#reviewing-changes)). Inbox items are
 the account's too, in users.db: an account's go when it leaves the
 workspace or is deleted, and a workspace's go with it
 (`workspaces._delete_rows`). So does a workspace's Zotero link
@@ -403,7 +407,11 @@ Exports transfer library content. Passwords, sessions and private AI
 credentials stay with the account, and so do each account's open tabs,
 recents and reading positions: a zip's pages.db has `workspace_prefs`
 empty, none of its bytes left (`ws_backup.PRIVATE_TABLES`), and a restore
-keeps the live rows.
+keeps the live rows. The same holds for the other private tables: the
+comment follows (`page_follows`), the computer chats, the journal of
+changes (`agent_changes`) and the Reading locks (`page_reading`). A replace
+restore closes the journal's open suggestions as kept, since the notes no
+longer read as they recorded (`agent_changes.keep_open`).
 
 A snapshot copies the databases first (the SQLite backup API) and lists the
 uploads only after that, so every file the copied pages name is on disk when
@@ -553,8 +561,8 @@ Reads, exports, the delete's own Stop and a person's preferences go on.
 The session's listing marks the workspace `deleting`. The web app's fetch
 wrapper and `xhrUpload` turn the header into a `gamma-workspace-deleting`
 event, on which the tab that has the workspace open acts as a viewer of it
-(`workspaceRoles.actingRole`: the notes, the library and the chats read
-only) and says on a pill that stays that changes are no longer saved, with
+(`workspaceRoles.actingRole`, App's `viewOnly`: the notes, the library and
+the chats read only) and says on a pill that stays that changes are no longer saved, with
 a Reload (`app/useWorkspaceDeleting.js`). A tab that opens it meanwhile
 starts that way, from the listing. A share view does the same: the
 refusal marks its share as read-only (`workspaceRoles.shareDeleting`), so
