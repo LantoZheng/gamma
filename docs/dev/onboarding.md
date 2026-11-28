@@ -272,7 +272,7 @@ an amber **Tip** chip over one plain sentence that says why it helps, with
 | Working together | another account or a link visitor comes onto the page (`peer.joined`; your own second tab or the desktop app beside the browser is nobody else) | the avatar stack (a face marks their block), undo |
 | Shared workspaces | the account belongs to a shared workspace (state) | the account menu's switcher and card |
 | hint: math keys | the live formula preview comes up (`math.previewed`); version 2 since Tab, not Enter, accepts a suggestion | the preview: Tab accepts or jumps on, `\` looks up a symbol |
-| hint: new-note key | Enter breaks a line in a note with text in it (`note.lineBreak`), where Enter is set to make a new line (`enterNewBlock: false`, Settings → Keyboard; a note is the default), unless a note was made already (`doneOn: block.created`) | the editor: Shift+Enter starts a note, Tab nests it |
+| hint: new-note key | Enter breaks a line in a note with text in it (`note.lineBreak`), where Enter is set to make a new line (`enterNewBlock: false`, Settings → Reading & editing › Notes; a note is the default), unless a note was made already (`doneOn: block.created`) | the editor: Shift+Enter starts a note, Tab nests it |
 | hint: / menu | the / menu comes up (`slash.opened`) — like Add, opening it is the intent | the menu: `/eq`, `/red` |
 | hint: Paste as | the chooser comes up after a paste (`paste.offered`) | the chooser: a block link can be a live Synced block |
 | hint: mentions | the @ menu comes up (`mention.opened`) | the menu: a page, a person, `@fri 3pm` for a reminder (dates are English words; the Chinese copy says so) |
@@ -340,7 +340,7 @@ Rules the engine keeps (`useGuide.js`, `triggers.js`):
 - **Once per version.** Showing an offer records it (`offered`); Not now,
   Esc or ×, Show me and Got it each settle it. Bump `version` only when a
   finished user should be offered it again.
-- **Suggest tours.** Settings → Help & diagnostics → Tours → **Suggest tours**
+- **Suggest tours.** Settings → Help & diagnostics → Support → **Suggest tours**
   (`suggestTours`, an account preference, default on). Off, nothing is
   offered by itself; the Tours menu still works. Nothing is offered before
   the account's synced profile has loaded, so a browser whose cached value
@@ -490,7 +490,7 @@ sub-dialogs.
 | Setup guide | Started from | Steps |
 |---|---|---|
 | Zotero link | the welcome deck's Zotero card (**Set it up**), the Tours menu, or offered after a Zotero library import | **Link a Zotero library…** in Settings → Workspaces (the dialog opening, `dialog.opened {name: "zotero-link"}`, ticks it); connect the account in the dialog (`optional`: the dialog asks only when none is connected, and says when it is, `zotero.connected`); **Link** (a clip of the workspace filling while the sync pill counts: `zotero-link`; `zotero.linked`, emitted before the app opens the linked workspace with a reload); the sync pill (`optional`), from the corner card after the reload |
-| Connect an assistant | the deck's assistants card (**Connect one**), the Tours menu | Settings → Integrations › Connect an assistant (a clip of the command typed, the workspace allowed and a question answered: `assistant-connect`), ticked by `mcp.connected`: the pane reads its list again when the window gets the focus back, and a connection not there before is the event; then a centred card on asking with @Gamma; then Connected assistants |
+| Connect an assistant | the deck's assistants card (**Connect one**), the Tours menu | Settings → Integrations › Connect an assistant (a clip of the command typed, the workspace allowed and a question answered: `assistant-connect`), ticked by `mcp.connected`: the pane reads its list again when the window gets the focus back, and a connection not there before is the event; then a centred card on asking with @Gamma; then Connections |
 | Notability, both ways | the deck's Notability card (**Show me how**), the Tours menu, or offered after a Notability import, which has ticked the import | the export in Notability (a drawing: `notability-export`); View → Import… → Notability & GoodNotes, waiting through the review and the job (`import.finished {source: "notability"}`), its card in the corner while the dialogs are up; the handwriting comes in live; Export → Notability sends a page back |
 | Push a LaTeX build to a page (id `tex-follow`, and its step ids, kept from when it said "follow": progress is stored by them) | the Tours menu, on a PDF page in the desktop app (`desktop`, `hasPdf`, `editable`) | Push from a file on this computer… in the Document menu (`page.pushFile`, behind `page.document`; the app's own picker makes a synced vault of one file and tells the page nothing, so the step only explains, [synced_vaults.md](synced_vaults.md#the-desktop-app)); the build run again (a clip of the new version arriving and the highlight moving down with its text: `tex-follow`), ticked by `page.fileReplaced` when the page's PDF is replaced from elsewhere; then the title bar's sync panel, which belongs to the desktop shell (`desktop/ui/bar.html`), on a centred card: pause it, sync it or remove the vault there |
 
@@ -871,7 +871,7 @@ PDF's review queue after a replacement is not empty, the reader may edit),
 `commentAgents` (a comment here can ask an agent: its field has the Send to tick),
 `notebookView`, `viewerTools`, `clonedWorkspace`, `installable`, `connectorHere`,
 `cloudLinkable`, `prefsChanged`, `enterNewBlock` (Enter starts a note, the default: Settings →
-Keyboard), `unverifiedMeta` (the open paper's ⓘ shows its red !, the button on
+Reading & editing › Notes), `unverifiedMeta` (the open paper's ⓘ shows its red !, the button on
 screen), `firstRunDone` (the first tour was done when this load's profile
 arrived), `guest` (a guest account: no Zotero link, assistant or Inbox),
 `desktop` (the desktop app), `demo`), the

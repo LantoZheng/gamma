@@ -1,0 +1,90 @@
+/* Settings › Maintenance (SettingsMaintenance.jsx): the papers table in its
+   ScrollBox, a grid row per paper under a head that stays put while the
+   rows scroll, its column names buttons that sort; and the batch row, the
+   box's foot. The cells' dots (.metaCell, .setDot) are settings.css's, since
+   the metadata popover shows them too; a cell's word is cut with an ellipsis
+   (.metaCellText), its title saying it whole. In a narrow pane a row takes
+   two lines: the checkbox, the title and the row's button, then the four
+   states under the title, the head's column names over them, the words'
+   columns wider than the dates' and the counts'. */
+.metaStatBox { margin-top: var(--space-2); }
+.metaStatTable { font-size: var(--fs-xs); }
+.metaStatRow {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 112px 72px 76px 76px 26px;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px;
+  min-height: 32px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.metaStatRow:last-child { border-bottom: none; }
+.metaStatRow:not(.metaStatHeader):hover { background: var(--bg-hover); }
+.metaStatRow input[type="checkbox"] { margin: 0; }
+.metaStatRow .searchToggle { width: var(--ctl-icon-btn-xs); height: var(--ctl-icon-btn-xs); color: var(--text-dim); }
+.metaStatRow .searchToggle:hover { color: var(--text-primary); }
+.metaStatHeader { position: sticky; top: 0; z-index: 1; background: var(--bg-surface); }
+.metaCellText { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.metaSortBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.metaSortBtn:hover, .metaSortBtn.on { color: var(--text-primary); }
+.metaStatTitleCell { display: flex; min-width: 0; }
+.metaStatTitle {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: inherit;
+  text-align: start;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.metaStatTitle { cursor: pointer; }
+button.metaStatTitle:hover { text-decoration: underline; }
+.metaStatEmpty { padding: var(--space-5) 12px; color: var(--text-dim); }
+/* the foot's end takes the line after the count: the selection or the
+   progress, then the buttons at its end */
+.metaStatBox .scrollBoxFootEnd { flex: 1 1 auto; }
+.metaStatBatch { display: flex; flex: 1 1 auto; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); min-width: 0; }
+.metaStatProgress {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container settings-pane (max-width: 32rem) {
+  .metaStatRow {
+    grid-template-columns: 18px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) 24px;
+    row-gap: var(--space-1);
+    padding: var(--space-2) 6px;
+    font-size: var(--fs-2xs);
+  }
+  .metaStatRow > [data-col="check"] { grid-area: 1 / 1; }
+  .metaStatRow > [data-col="paper"] { grid-area: 1 / 2 / 2 / 6; }
+  .metaStatRow > [data-col="act"] { grid-area: 1 / 6; }
+  .metaStatRow > [data-col="meta"] { grid-area: 2 / 2; }
+  .metaStatRow > [data-col="fetched"] { grid-area: 2 / 3; }
+  .metaStatRow > [data-col="text"] { grid-area: 2 / 4; }
+  .metaStatRow > [data-col="index"] { grid-area: 2 / 5; }
+  .metaStatRow:not(.metaStatHeader) .metaStatTitle { font-size: var(--fs-xs); }
+}

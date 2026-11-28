@@ -1,0 +1,146 @@
+/* Settings → AI → Usage (SettingsAiUsage.jsx, UsageChart.jsx): the period
+   line, the tiles (a .setStats.fit row of StatText; the first three the
+   chart's tabs), the chart, Plans, and the By task and By model tables.
+   Lazy, with the Settings chunk. */
+.aiUsagePeriod { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin: var(--space-5) 0 var(--space-4); }
+.aiUsagePeriod + .settingsPaneHint { margin-top: 0; }
+
+/* The chart: a bar per day or month, stacked by what its calls were billed
+   as, each kind in its own colour (bottom up: pay per token in the theme's
+   accent, subscription, shared, local, unknown), a 2px gap between them. */
+.usageChart { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; margin: var(--space-4) 0 12px; min-width: 0; flex-shrink: 0; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.usageChartFooter { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.usageChartLegend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--text-muted); font-size: var(--fs-2xs); }
+.usageChart > .usageChartLegend { margin: 0 0 12px; }
+.usageChartLegend > span { display: inline-flex; align-items: center; gap: 5px; }
+.usageChartSwatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
+.usageChartPlot { display: grid; grid-template-columns: 34px minmax(0, 1fr); grid-template-rows: 150px auto; gap: 10px 8px; }
+.usageChartAxis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; color: var(--text-dim); font-size: var(--fs-2xs); }
+.usageChartBars { position: relative; display: flex; gap: 3px; min-width: 0; }
+.usageChartGrid { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+.usageChartGrid i { border-top: 1px solid var(--border-subtle); }
+.usageChartBar { position: relative; flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: var(--radius-xs); }
+.usageChartFill { display: flex; flex-direction: column-reverse; gap: 2px; width: 100%; max-width: 38px; overflow: hidden; border-radius: var(--radius-xs) var(--radius-xs) 0 0; pointer-events: none; }
+.usageChartBar:not([data-value="0"]) .usageChartFill { min-height: 2px; }
+.usageChartBar[data-value="0"]::after { content: ""; position: absolute; bottom: 0; height: 2px; width: 100%; max-width: 38px; background: var(--border); }
+.usageChartBar:hover, .usageChartBar[aria-pressed="true"] { background: var(--bg-selected); }
+:is(.usageChartSeg, .usageChartSwatch)[data-kind="api"] { --usage-kind: var(--accent); }
+:is(.usageChartSeg, .usageChartSwatch)[data-kind="subscription"] { --usage-kind: var(--callout-tip); }
+:is(.usageChartSeg, .usageChartSwatch)[data-kind="shared"] { --usage-kind: var(--callout-warning); }
+:is(.usageChartSeg, .usageChartSwatch)[data-kind="local"] { --usage-kind: var(--callout-important); }
+:is(.usageChartSeg, .usageChartSwatch)[data-kind="unknown"] { --usage-kind: var(--text-dim); }
+.usageChartSeg { flex: 1 1 0; min-height: 1px; background: color-mix(in oklab, var(--usage-kind) 65%, var(--bg-surface)); }
+.usageChartSwatch, .usageChartBar:hover .usageChartSeg, .usageChartBar[aria-pressed="true"] .usageChartSeg { background: var(--usage-kind); }
+.usageChartDates { grid-column: 2; display: flex; justify-content: space-between; gap: 8px; color: var(--text-muted); font-size: var(--fs-2xs); }
+.usageChartDetail { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-subtle); color: var(--text-muted); line-height: 1.6; min-height: 54px; }
+.usageChartDetail strong { color: var(--text-primary); font-weight: 500; }
+.usageChartFooter { margin-top: 10px; color: var(--text-dim); font-size: var(--fs-2xs); }
+@container settings-pane (max-width: 35rem) {
+  .usageChart { padding: 12px; }
+  .usageChartBars { gap: 2px; }
+  .usageChartPlot { grid-template-columns: 28px minmax(0, 1fr); column-gap: 5px; }
+}
+
+/* Plans: a subscription a row of the section's card, its logo in the
+   rows' icon column (as a Models connection card's, modelsPane.css), its
+   name, then each window's line and meter. */
+.aiUsagePlan {
+  --set-rule-at: calc(var(--set-pad-x, 14px) + 39px);
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 11px;
+  align-items: start;
+  min-width: 0;
+}
+.settingsPane .setGroup > .aiUsagePlan:not(.setRow) { position: relative; margin: 0; padding: var(--space-5) var(--set-pad-x); }
+.setGroup > .aiUsagePlan + .aiUsagePlan::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--set-rule-at);
+  right: 0;
+  height: 1px;
+  background: var(--border-subtle);
+  pointer-events: none;
+}
+.aiUsagePlanLogo {
+  width: 28px;
+  height: var(--ctl-btn-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+.aiUsagePlanBody { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(200px * var(--ui-scale, 1)), 1fr)); gap: var(--space-3) var(--space-6); min-width: 0; }
+.aiUsagePlanName { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-3); min-height: var(--ctl-btn-sm); font-size: var(--fs-sm); font-weight: 500; color: var(--text-primary); }
+.aiUsagePlanName .uiTag { margin-left: 0; }
+.aiUsagePlanNote { grid-column: 1 / -1; font-size: var(--fs-2xs); color: var(--text-muted); }
+.aiUsagePlanNote.warn { color: var(--warn); }
+.aiUsageWindow { display: block; min-width: 0; }
+.aiUsageWindowHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: var(--fs-2xs);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.aiUsageWindowHead > :first-child { flex-shrink: 0; }
+.aiUsageWindowHead > :last-child { min-width: 0; overflow: hidden; color: var(--text-muted); text-align: right; text-overflow: ellipsis; }
+.aiUsageWindow .quotaMeter { max-width: none; }
+.aiUsageWindow .quotaBar { margin: 3px 0 2px; }
+
+/* By task and By model: a compact grid table, numbers right-aligned, the
+   headers sorting it; a task's name is the button that narrows By model,
+   its row lit while it does. */
+.aiUsageTable {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-xs);
+  margin: 6px 0 4px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.aiUsageRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px 56px 56px 52px 84px;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  min-height: 28px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.aiUsageRow > span:not(:first-child) { text-align: right; color: var(--text-muted); }
+.aiUsageRow:last-child { border-bottom: none; }
+.aiUsageRow .uiTag { margin-left: 0; }
+.aiUsageRow.on { background: var(--bg-selected); }
+.aiUsageHeader { font-weight: 600; color: var(--text-muted); background: var(--bg-surface); }
+.aiUsageHeader > span:first-child { color: var(--text-muted); }
+.aiUsageSort { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font-family: inherit; font-size: inherit; font-weight: inherit; cursor: pointer; }
+.aiUsageSort:hover { color: var(--text-primary); }
+.aiUsageKind { background: var(--bg-block); }
+.aiUsageModel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
+.aiUsageModel em { font-style: normal; color: var(--text-dim); }
+.aiUsagePick {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.aiUsagePick:hover, .aiUsagePick[aria-pressed="true"] { color: var(--accent); }
+.aiUsageMore { align-self: flex-start; margin-bottom: var(--space-2); }
+@container settings-pane (max-width: 35rem) {
+  .aiUsageRow { grid-template-columns: minmax(0, 1fr) 36px 48px 48px 64px; }
+  .aiUsageRow > span:nth-child(5) { display: none; }
+}

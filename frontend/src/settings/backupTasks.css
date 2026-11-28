@@ -1,15 +1,15 @@
-/* flex-shrink: 0 — a child of the scrolling settingsPane column; with
-   overflow: auto it would shrink to its border when the pane runs long. */
-.backupTaskTableWrap { margin: 16px 0; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: auto; flex-shrink: 0; }
-.backupTaskTable { width: 100%; min-width: 640px; border-collapse: collapse; font-size: var(--fs-xs); }
-.backupTaskTable th { padding: 12px 9px; text-align: left; color: var(--text-muted); background: var(--bg-elevated); font-weight: 600; white-space: nowrap; }
-.backupTaskTable td { padding: 14px 9px; vertical-align: middle; border-top: 1px solid var(--border); line-height: 1.5; white-space: normal; }
-.backupTaskTable td:first-child { min-width: 150px; max-width: 230px; }
-.backupTaskTable td:nth-child(2) { min-width: 96px; }
-.backupTaskTable td:nth-child(3), .backupTaskTable td:nth-child(4) { min-width: 84px; }
-.backupTaskTable .metaCell { white-space: nowrap; }
-.backupTaskTable .settingDesc { display: block; margin-top: 3px; overflow-wrap: anywhere; }
-.backupTaskTable td:first-child strong { display: block; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+/* Settings → Backups › Automatic backups (settings/BackupTasks.jsx): a row
+   per task in the section's card, its last run's state a dot where a row's
+   glyph goes (the word under the name in its colour, no second dot), its
+   snapshots a link; the row a snapshot's detail leads to takes the focus. */
+.backupTaskState { width: 30px; flex-shrink: 0; justify-content: center; align-self: center; }
+.backupTaskState .setDot { width: 9px; height: 9px; }
+.backupTaskRuns .metaCell { display: inline-flex; vertical-align: bottom; overflow: visible; white-space: normal; }
+.backupTaskRuns .crumbBtn { font-size: inherit; }
+.crumbBtn.backupTaskLink { padding: 0; color: var(--accent); }
+.settingsPane .backupTask:focus { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius-md); }
+
+/* The task editor (TaskEditor). */
 .reportModal.backupTaskDialog { width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 48px); }
 .backupTaskFields { border: 0; padding: 0; margin: 0; min-width: 0; }
 .backupTaskFields .setField { margin-bottom: 12px; }

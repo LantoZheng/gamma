@@ -305,7 +305,7 @@ function KeepUpToDate({ url, folder, bib }) {
   return <details className="transferHelp" data-guide={bib ? "transfer.bibLink" : undefined}>
     <summary>{bib ? t("Keep this .bib up to date") : t("Keep this file up to date")}</summary><div className="importSteps">
     {url ? <>
-      <CopyField label={t("Bibliography link")} value={url} action={t("Copy the bibliography link")} rows={1} />
+      <CopyField label={t("Bibliography link")} value={url} action={t("Copy the bibliography link")} />
       {bib ? <>
         <Step n={1} title={t("In Overleaf: Upload → From External URL")}
           hint={t("Paste this link and name the file references.bib. The Refresh button next to it fetches the current entries again.")} />

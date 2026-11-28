@@ -45,7 +45,7 @@ _LIST_CAP = 400         # lines one listing call shows: list_pages' `limit` at m
 _TITLE_MAX = 300
 # read_page's document-text window: what one call returns when the model
 # doesn't ask (default) and the most it may ask for (cap). The cap is the
-# Settings → AI → Tool usage "Read window" preference — requests carry it as
+# Settings → AI → Chat › What a message reads "Read window" preference — requests carry it as
 # read_char_limit and it rides in the scope dict; these are the fallbacks.
 READ_CHARS_DEFAULT = 6000
 READ_CHARS_CAP = 20000

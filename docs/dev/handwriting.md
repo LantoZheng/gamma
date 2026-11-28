@@ -798,14 +798,17 @@ Download SVG are [handwriting_ai.md](handwriting_ai.md).
 - **Settings** for handwriting sit in the Handwriting pane
   ([settings.md](settings.md) "Handwriting"). More → *Handwriting
   settings…* opens the pane.
-  - **Pens & eraser**, the account's: *Reset presets* on the section's
-    rule (off at the defaults, with Undo in the pill),
-    *Eraser returns to the last tool*, *Erases*, *Draw and hold*,
-    *Scribble to erase*. The presets themselves (`inkTools`) are the
-    account's too, though they are edited on the strip.
-  - **This device**, this browser's: *Draws with*, *Stylus draws on PDFs
-    right away*, *Pressure-sensitive strokes*, *Undo with fingers*, *Hover
-    preview*.
+  - **Your pens**, the account's: a picture of the strip's preset group
+    (`inkTools`), one bar with the presets drawn as the strip draws them
+    but flat, the hidden ones faded, read-only (a preset is edited on the
+    strip, as its caption says), and *Reset pens* on the section's rule (off
+    at the defaults, with Undo in the pill). The eraser's *Erases* and
+    *Back to last tool* have no row: the eraser's options row is their
+    one place.
+  - **Gestures**, the account's: *Draw and hold*, *Scribble to erase*.
+  - **This device**, this browser's: *Draws with* (on a touch screen),
+    *Stylus draws on PDFs right away*, *Pressure-sensitive strokes*,
+    *Undo with fingers* (on a touch screen), *Hover preview*.
   - **Apple Pencil** in the iPad app, **Stylus** in the Android app (the
     pen section, shown only under a host that forwards the pen's gestures),
     this browser's too: what the gestures do, *Double tap* and *Squeeze*
@@ -4647,7 +4650,7 @@ reach.
       shared `useDragOrder` (`shared/ui/useDragOrder.js`) in its "hold"
       start, its button the `data-order-id` slot and `.pdfInkBar` its
       bounds (the hook is in [ui-design.md](ui-design.md#reorder-by-dragging-shareduiusedragorderjs);
-      Settings' bar lists drag by a grip with it). The strip takes no
+      Settings' bar miniatures drag their chips across zones with it). The strip takes no
       `keyProps`: Move left / right in a preset's menu is its keyboard way.
       - A mouse past 6 px, or a touch or pen past `HOLD_MS` 500 ms from
         `shared/ui/press.js`, takes `setPointerCapture`, draws the

@@ -1,0 +1,46 @@
+/* Settings → Citations (SettingsCitations.jsx, CitationStyles.jsx). */
+
+/* The style's preview, a block of the Citation style card of its own under
+   the rows that make it (Style, Citation language), between the hairlines
+   the rows have, which start at the rows' text, as the preview does, on
+   every width: the sample's citation, then its bibliography, under
+   .citeLabel captions, set off by a rule at its left, not a box (the card
+   holds it). On a narrow pane the bibliography shows its first entry, so
+   Quick Copy and Your styles stay near. */
+.settingsPane .setGroup > div.citePreview {
+  --set-rule-at: calc(var(--set-pad-x) + 39px);
+  position: relative; margin: 0;
+  padding: var(--space-4) var(--set-pad-x) var(--space-4) var(--set-rule-at);
+}
+.setGroup > :is(.citePreview, .citePreview + .setRow)::before {
+  content: ""; position: absolute; top: 0; left: var(--set-rule-at); right: 0;
+  height: 1px; background: var(--border-subtle); pointer-events: none;
+}
+.citeSample {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-1) 0 var(--space-1) var(--space-5);
+  border-left: 2px solid var(--border-subtle);
+}
+.citeSample .citeHtml + .citeLabel { margin-top: var(--space-3); }
+@container settings-pane (max-width: 36rem) {
+  .citeSample > .citeHtml:last-child .csl-bib-body > .csl-entry:nth-child(n+2) { display: none; }
+}
+
+/* Your styles, a plain section: its notices and the credit at the label's
+   inset, around the box of styles, whose head holds Add style… at its end,
+   after the filter when there is one. */
+.settingsPane .citeNotice { margin: 0 var(--space-2) var(--space-3); }
+.scrollBoxHead > .citeAdd { margin-left: auto; flex-shrink: 0; }
+.citeCredit { margin: 0; padding: var(--space-3) var(--space-2) 0; }
+.citeCredit a { color: inherit; text-decoration: underline; }
+
+/* Add a citation style: the search, and its results scrolling under it in
+   a box of one height, so the dialog and its field stay put while the
+   hint, Searching…, the results and "no match" take turns; a gap before
+   the buttons. */
+.reportModal.citeStyleDialog { width: min(600px, calc(100vw - 32px)); }
+.citeStyleSearch { width: 100%; margin-bottom: 0; }
+.citeStyleResults { height: min(50vh, 420px); overflow-y: auto; margin-bottom: var(--space-5); }
+.citeStyleResults .settingsPaneHint { padding: 8px 4px; }

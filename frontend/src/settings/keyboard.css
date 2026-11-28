@@ -1,0 +1,124 @@
+/* Settings → Keyboard (SettingsKeyboard.jsx, ShortcutBrowser.jsx). */
+
+/* The head and the bar under it stay at the top of the pane while the list
+   scrolls under them, on the pane's own surface; 1 px above the edge, as
+   the pane index sits. They hold every list control: the filter, the
+   views, Find by keys, and Reset all with the account's tag at the end. */
+.keyBar {
+  position: sticky;
+  top: -1px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: 1px 0 var(--space-4);
+  background: var(--bg-surface);
+  box-shadow: 0 1px 0 var(--border-subtle);
+}
+/* One rule under the bar (its shadow), not the head's too. The filter
+   takes the head's end, a field's width at most; on a narrow pane it goes
+   under the title, the line's whole width, rather than squeeze it. */
+.keyBar .setHead { padding-bottom: 0; margin-bottom: 0; border-bottom: 0; }
+.keyBar .setHeadAction { flex: 0 1 calc(260px * var(--ui-scale, 1)); min-width: 0; }
+.keyBar .setHeadAction > .setFilter { max-width: none; }
+@container settings-pane (max-width: 32rem) {
+  .keyBar .setHeadAction { flex: 1 0 100%; }
+}
+/* The views and Find by keys, then Reset all at the line's end; on a line
+   too narrow for all three, Reset all goes under them, still at the end. */
+.keyTools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-4); }
+.keyTools > .keyReset { display: inline-flex; align-items: center; gap: var(--space-3); margin-left: auto; }
+.keyReset > .setScope { margin-left: 0; }
+.keyFinder { display: inline-flex; align-items: center; gap: var(--space-2); }
+/* Find by keys says so; on a phone it says the short "Keys", still beside
+   its glyph, so the views and it keep one line. */
+.keyFinderShort { display: none; }
+@container settings-pane (max-width: 25rem) {
+  .keyFinderLabel { display: none; }
+  .keyFinderShort { display: inline; }
+  .keyFinder > .keyChip { min-width: 0; }
+}
+.keyboardPane > .shareWarn, .keyboardPane > .aiKeysError, .keyboardPane > .settingsPaneHint { margin: var(--space-4) var(--space-2) 0; }
+
+/* The groups are the list's headings, in the label style every section's
+   label has (app.css's shared label rule styles .keyGroupLabel): each a
+   button that folds its card, after its chevron, its count dim. While the
+   list is narrowed the heading folds nothing (disabled) and reads as a
+   caption. */
+.keyGroups { display: flex; flex-direction: column; flex-shrink: 0; min-width: 0; margin-top: var(--space-5); }
+.keyGroup { display: flex; flex-direction: column; flex-shrink: 0; min-width: 0; }
+.keyGroup + .keyGroup { margin-top: var(--space-5); }
+.keyGroupHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--ctl-btn-sm);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: var(--fs-xs);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast);
+}
+.keyGroupHead:hover:not(:disabled) { background: var(--bg-hover); }
+.keyGroupHead:disabled { cursor: default; opacity: 1; }
+.keyGroupHead > .turnChev { color: var(--text-dim); flex-shrink: 0; }
+.keyGroupCount, .keyGroupNote { font-size: var(--fs-2xs); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.keyGroupNote { margin-left: auto; color: var(--text-muted); }
+.keyGroup > .collapse { margin-top: var(--space-2); }
+
+/* The group's rows in one card, as a Section's are: the card's rows
+   (`setRows`, settings.css) give the inset, the hairlines from their text,
+   the quiet icons and no hover fill, since only the chord takes a click;
+   the card is the frame, its rows denser than a section's. */
+.keyCard {
+  --set-row-pad: 5px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 2px 0;
+  background: var(--bg-block);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+.keyCard > .setRow.keyClash .settingDesc { color: var(--danger); }
+/* A row's chord stays on the row's line where a narrow pane stacks a row's
+   control under its text (settings.css): it is a chip's width, and stacked
+   the long list would double. Its column takes at most a little over half
+   the row, its chords wrapping in it (the built-in keys have up to four);
+   only a pane too narrow to leave the label a line stacks it. */
+.keyCard > .setRow.settingRow { grid-template-columns: 28px minmax(0, 1fr) fit-content(55%); }
+.keyCard > .setRow.settingRow > .keyBinding { grid-column: 3; grid-row: 1; justify-self: end; justify-content: flex-end; }
+@container settings-pane (max-width: 20rem) {
+  .keyCard > .setRow.settingRow { grid-template-columns: 28px minmax(0, 1fr); }
+  .keyCard > .setRow.settingRow > .keyBinding { grid-column: 2; grid-row: auto; justify-self: start; justify-content: flex-start; }
+}
+
+/* A chord: its caps on a small button (KeyBinding, KeyFinder, FixedKeys). */
+.keyBinding { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.keyChip { min-width: 72px; justify-content: center; }
+.keyChip:disabled { opacity: 1; cursor: default; }
+.keyChip .keyState { font-size: var(--fs-2xs); color: var(--text-muted); }
+.keyChip.recording { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+.keyChip.conflict .keyCap { border-color: var(--danger); color: var(--danger); }
+/* In a row, the chord at rest is its caps alone (they carry the outline),
+   or "Not bound", ending at the control column every other row's control
+   ends at: a short chord (F2) and a long one end on one line, the chip's
+   own inline padding hanging past the column (it is clear while at rest)
+   unless a reset button follows it. The chip's frame shows on the row
+   under a mouse, on the chip's hover and focus, and while it records, so
+   the column reads as keys, not a wall of buttons; a tap on a touch screen
+   leaves no frame behind. A built-in one never has a frame. */
+.keyBinding > .keyChip { justify-content: flex-end; }
+.keyBinding > .keyChip:last-child { margin-inline-end: calc(-1 * var(--space-5)); }
+.keyBinding > .keyChip:not(.recording) { border-color: transparent; background: none; box-shadow: none; }
+.keyBinding > .keyChip:not(.recording, :disabled):focus-visible { border-color: var(--border); background: var(--bg-elevated); }
+@media (hover: hover) {
+  .keyBinding > .keyChip:not(.recording, :disabled):hover,
+  .keyCard > .setRow:hover > .keyBinding > .keyChip:not(.recording, :disabled) { border-color: var(--border); background: var(--bg-elevated); }
+}

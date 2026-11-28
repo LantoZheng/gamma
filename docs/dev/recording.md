@@ -67,8 +67,10 @@ tests `backend/tests/test_recordings.py`, `frontend/tests/replay.test.mjs`,
   background job that writes the spoken words under the recording, one
   note per stretch of speech, each stamped with its moment: a transcript
   is searchable, exportable, shaded and tappable during playback, and
-  readable by the AI like any note. It uses the OpenAI-protocol connection
-  dictation uses, and asks for `whisper-1`'s timestamps.
+  readable by the AI like any note. It uses the Speech to text connection
+  (Settings → AI → Models › What each task uses, an OpenAI-protocol key,
+  the one the chat's dictation uses; the switch's line leads there, and
+  says so while none transcribes), and asks for `whisper-1`'s timestamps.
 - Constraints: the microphone needs a secure context (HTTPS, localhost,
   or the desktop app), so a server reached over plain HTTP on a LAN cannot
   record and the status pill says so; iPad Safari suspends capture when

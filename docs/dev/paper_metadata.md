@@ -353,7 +353,7 @@ the document cites, or be a plausible hallucination). Unverified
 records get a red "!" badge on the metadata button, a red Source row in the
 popover, a red "!" + source tag beside the slide citation in the share
 popover, and a red cell in the Settings → Maintenance table, whose
-Unverified filter and Fetch needed button take them all. The wording lives
+*to fetch* tile and *Fetch {n} records* button take them all. The wording lives
 in one place, `metaSourceInfo` in `frontend/src/shared/lib/metaSource.js`
 (re-exported by `utils.js`): a confirmed registry record's Source row says
 what tied it ("doi.org · confirmed by AI", "· title page match", "· via its

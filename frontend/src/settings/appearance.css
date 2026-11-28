@@ -1,0 +1,107 @@
+/* Settings › Appearance (SettingsAppearance.jsx), lazy with the Settings
+   chunk: the theme gallery and its dark-pages row, the colour pickers'
+   swatch strips, the colour groups and Library's live card. */
+
+/* Theme: the themes four to a row, each a small window of the app in that
+   theme (ThemePreview) over its name and a one-line hint. The gallery
+   keeps the card's inset, a little more air above and below. */
+.settingsPane .setGroup > div.themeGallery { margin: var(--space-4) var(--set-pad-x) var(--space-5); }
+.themeGallery .setPictureChoices { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
+.themeGallery .setPictureChoice.uiBtn {
+  position: relative; flex-direction: column; align-items: stretch; justify-content: flex-start;
+  gap: var(--space-3); padding: var(--space-2) var(--space-2) var(--space-3);
+}
+.themeGallery .setPicturePreview {
+  flex: none; width: 100%; height: auto; aspect-ratio: 16 / 10;
+  border-radius: var(--radius-md); box-shadow: 0 0 0 1px var(--border-subtle);
+}
+.themeGallery .setPictureCaption { flex: none; width: auto; gap: 1px; padding: 0 22px 0 var(--space-1); }
+.themeGallery .setPictureHint { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A narrow pane keeps the four to a row, smaller: each preview over its
+   name alone (the hint goes to the tile's title), centred, the check on the
+   preview's corner, so the eight take two short rows and the Dark PDF
+   pages row stays on the first screen of a phone. */
+@container settings-pane (max-width: 36rem) {
+  .themeGallery .setPictureChoices { gap: var(--space-3); }
+  .themeGallery .setPictureChoice.uiBtn { gap: var(--space-2); }
+  .themeGallery .setPictureCaption { position: static; padding: 0; align-items: center; text-align: center; }
+  .themeGallery .setPictureName { overflow-wrap: anywhere; }
+  .themeGallery .setPictureHint { display: none; }
+  .themeGallery .setPictureCheck { top: var(--space-3); right: var(--space-3); }
+}
+/* The Dark PDF pages row under the gallery: a hairline from its text, as
+   between rows; its icon is a page drawn light or dark. */
+.setGroup > .themeGallery + .setRow::before {
+  content: ""; position: absolute; top: 0; left: var(--set-rule-at); right: 0;
+  height: 1px; background: var(--border-subtle); pointer-events: none;
+}
+.setIcon > .appearancePdfPreview { width: 22px; height: 27px; }
+
+/* Colors: a picker's choice shows its group's first swatches before the
+   name, the name cut short before the trigger outgrows a narrow row (a
+   small phone at a large interface size); in its menu each row's swatches
+   end the row, the unchecked rows keeping the check's room so the strips
+   line up. The rule's two buttons go one under the other where the line
+   has no room for both beside the label. */
+.appearanceColorActions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); }
+.appearanceSettings .setSection.card > :not(.appearanceColorActions) { flex-shrink: 0; }
+.appearanceSettings .setRow > .uiSelectBtn { max-width: 100%; }
+.appearanceGroupChoice { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.appearanceGroupName { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.appearanceGroupTrail { display: inline-flex; margin-left: var(--space-5); }
+.appearanceGroupTrail.unpicked { padding-right: calc(14px + var(--space-4)); }
+
+/* The groups, in the Colors card under its four rows, at the rows' text
+   column (their names and swatches under the rows' labels) and between
+   the rows' hairlines, which start there too: its name with Duplicate and
+   Delete, a line of how many colors it holds, its swatches and the editor.
+   The name is a field at a row label's size, its edge shown while the
+   pointer or the focus is in the group. */
+.settingsPane .setGroup > div.appearanceGroup {
+  --set-rule-at: calc(var(--set-pad-x) + 39px);
+  position: relative; margin: 0; gap: var(--space-3);
+  padding: var(--space-4) var(--set-pad-x) var(--space-4) var(--set-rule-at);
+}
+.setGroup > :is(.setRow, .appearanceGroup) + .appearanceGroup::before {
+  content: ""; position: absolute; top: 0; left: var(--set-rule-at); right: 0;
+  height: 1px; background: var(--border-subtle); pointer-events: none;
+}
+.appearanceGroup .paletteGroupName { font-size: var(--fs-sm); font-weight: 500; }
+/* :where() keeps this at one class, under the field's own :focus edge. */
+:where(.appearanceGroup:hover, .appearanceGroup:focus-within) .paletteGroupName { border-color: var(--border-subtle); }
+.appearanceGroupMeta { margin-top: calc(-1 * var(--space-2)); font-size: var(--fs-2xs); color: var(--text-muted); }
+.appearanceGroupMeta .unused { color: var(--text-dim); }
+
+/* Interface: the size's stepper wraps its Reset under it on a narrow pane. */
+.appearanceSettings .stepper { flex-wrap: wrap; row-gap: var(--space-3); }
+
+/* Library (SettingsLibraryDisplay.jsx): a smaller live card beside its
+   three switches, which read as the card's rows: top-aligned, a hairline
+   between them from their text, each switch on the card's control edge.
+   A narrow pane puts the card over the switches, centred, the switches
+   still on their rows' line. */
+.settingsPane .setGroup > div.libraryDisplay {
+  display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr); align-items: start;
+  gap: var(--space-6); margin: 0; padding: var(--space-5) var(--set-pad-x);
+}
+.libraryDisplayExample { margin: 0; min-width: 0; }
+.libraryDisplayCard .pageCardBody { min-height: 97px; }
+.libraryDisplayCard .pageCardCover .tileGlyph { width: 48px; height: 48px; }
+.libraryDisplayControls { min-width: 0; }
+.libraryDisplayControls > .setRow {
+  --set-rule-at: 39px;
+  position: relative; grid-template-columns: 28px minmax(0, 1fr) auto; padding: var(--set-row-pad, 10px) 0;
+}
+.libraryDisplayControls > .setRow:first-child { padding-top: 0; }
+.libraryDisplayControls > .setRow + .setRow::before {
+  content: ""; position: absolute; top: 0; left: var(--set-rule-at); right: 0;
+  height: 1px; background: var(--border-subtle); pointer-events: none;
+}
+.libraryDisplayControls .setRow > .settingText { padding-right: 0; grid-column: 2; grid-row: 1; }
+.libraryDisplayControls .setRow > .switch { grid-column: 3; grid-row: 1; }
+@container settings-pane (max-width: 36rem) {
+  .settingsPane .setGroup > div.libraryDisplay { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+  .libraryDisplayExample { width: min(220px, 100%); justify-self: center; }
+  .libraryDisplayControls .setRow.switchRow > .settingText { padding-right: 0; }
+  .libraryDisplayControls .setRow > .switch { grid-column: 3; }
+}

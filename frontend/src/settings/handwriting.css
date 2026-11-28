@@ -1,0 +1,34 @@
+/* Settings › Handwriting (SettingsHandwriting.jsx), lazy with the Settings
+   chunk. Your pens: a picture of the tool strip's preset group (app.css
+   .pdfInkBar), one bar in the strip's fill holding the presets as its
+   buttons draw them (the glyph over the .inkToolInk line of the preset's
+   colour) but flat, with no edge or fill of their own, since they take no
+   click; the hidden ones faded after a rule. The caption saying where a
+   pen is changed sits beside it on the same line, a row's height, and
+   wraps under it only where the card is too narrow for both. The card's
+   inset, as a row's. */
+.settingsPane .setGroup > div.penPreview {
+  margin: 0; padding: var(--space-4) var(--set-pad-x);
+  display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6);
+}
+.penStrip {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px;
+  max-width: 100%; box-sizing: border-box; padding: 3px 5px;
+  background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-md);
+  cursor: default;
+}
+.penChip {
+  position: relative; box-sizing: border-box; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: var(--ctl-icon-btn); height: calc(var(--ctl-icon-btn) + 2px); padding-bottom: 6px;
+  color: var(--text-secondary);
+}
+.penChip.off { opacity: 0.4; }
+/* A near-black ink on a dark strip, a near-white one on a light strip:
+   the line's edge in the strip's strongest border, so the pen still shows. */
+.penChip > .inkToolInk.inkEdge { outline-color: var(--border-hover); }
+.penStripRule { flex: none; width: 1px; height: 16px; margin: 0 3px; background: var(--border); }
+
+/* This device › Draws with: its two tiles under the words, no wider than
+   two tiles read well. */
+.drawsWithRow .setIconTiles { max-width: calc(420px * var(--ui-scale, 1)); margin: 0; }

@@ -201,7 +201,7 @@ Gamma wrote (`kind` `newer`):
   installed: the 503's `install` (`version.install_info`, the dashboard's
   build fields) carries `channel` (`version.channel`: the server's
   `GAMMA_UPDATES`, the system for the mobile apps, a stamped version for
-  Docker), which the page words with Settings → Server's Updates row
+  Docker), which the page words with Settings → Server's Latest version row
   (`shared/lib/updates.js`): TestFlight on the iPad (`itms-beta://`, which
   the shell hands to the system), the releases page for the Android APK
   and a GitHub desktop install (whose line names the app's own updater,
@@ -233,7 +233,7 @@ Gamma wrote (`kind` `newer`):
   through `saveUrl`, the browser's download or the iPad's and Android's
   own save. The copy lives in this process's temp folder until the next
   one. An up-to-date Gamma restores each export from Settings →
-  Workspaces → Data. A member is told to ask an admin: the newer files
+  Workspaces, a row's ⋯ menu under Data. A member is told to ask an admin: the newer files
   may hold tables of each member's own, or rules on who sees what, that
   this build does not know, while an admin holds the files already. On a
   device's own server the seeded account is the admin.
@@ -333,7 +333,7 @@ is never listed or pruned; delete it by hand. A database SQLite cannot read
 is copied byte for byte instead of failing the whole snapshot, and its
 damage is recorded. A damaged copy raises the admins' `db-damage` notice.
 
-- **Take one**: Settings → Server → *Server backups* (admins; *Databases
+- **Take one**: Settings → Server › Data safety › *Server backups* (admins; *Databases
   only* or *Everything*), `POST /api/admin/backups` (507 when it cannot be
   written), or `manage.py backups --create [--uploads] [--label x]`. The
   migration runner takes a databases-only one labelled `v<N>`, marked

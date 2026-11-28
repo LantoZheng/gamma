@@ -1,0 +1,17 @@
+/* Settings → Workspaces' one list (WorkspaceList.jsx) in its ScrollBox,
+   whose content is a card's rows (`setRows`, settings.css): kit Rows
+   (`wsRow`; a synced one's look is syncRow.css). The search and the sort
+   (past eight rows) share the head's right end, after the chips. */
+.wsListTools { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); margin-left: auto; min-width: 0; flex: 1 1 auto; justify-content: flex-end; }
+.wsListTools > .setFilter { flex: 1 1 calc(180px * var(--ui-scale, 1)); }
+.wsListTools .uiSelectLabel { display: inline-flex; align-items: center; gap: var(--space-2); }
+/* A delete under way, under its workspace's row. */
+.setRows > .wsRowJob { padding: 0 var(--set-pad-x) var(--space-3); }
+/* A narrow pane: a workspace's two buttons (Open and ⋯, or Join and
+   Manage) stay beside its name rather than add a line to every row; a
+   synced row's several buttons go under its text as any row's do. */
+@container settings-pane (max-width: 36rem) {
+  .setRow.wsRow:not(.syncRow) { grid-template-columns: 28px minmax(0, 1fr) auto; }
+  .settingRow.setRow.wsRow.noIcon { grid-template-columns: minmax(0, 1fr) auto; }
+  .setRow.wsRow:not(.syncRow) > .setRowControls:last-child { grid-column: auto; justify-self: end; }
+}

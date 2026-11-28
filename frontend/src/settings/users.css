@@ -1,0 +1,60 @@
+/* Settings → Users (SettingsUsers.jsx, SettingsCloudSignIn.jsx,
+   SettingsReports.jsx): the summary tiles, the bounded lists of accounts,
+   of who waits to join and of reports, and Sign-in's folded Gamma Cloud
+   connection details. Lazy, with the Settings chunk. */
+
+/* Three tiles keep one row however narrow the pane (their hints wrap),
+   rather than leave the third alone beside an empty cell; two or four
+   fit the shared .fit grid as they are. */
+.usersStats[data-tiles="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* A list in a ScrollBox: in a card (Accounts, a long Waiting to join) it
+   continues the card (the shell's rule for a ScrollBox in a card); alone
+   (Reports) it is the section's card. Its rows look as a card's do
+   (ScrollBox's own rows too): padded, a hairline from their text, no hover
+   fill, since only their buttons take a click. */
+:is(.usersList, .usersReports) .aiProvRow { padding: 10px 14px; border-radius: 0; }
+:is(.usersList, .usersReports) .aiProvRow:hover { background: none; }
+:is(.usersList, .usersReports) .aiProvRow::after { left: calc(14px + 40px); right: 0; }
+.usersList .aiProvAvatar { font-size: var(--fs-sm); font-weight: 600; }
+.usersSort { display: inline-flex; margin-left: auto; }
+.usersSort .uiSelectLabel { display: inline-flex; align-items: center; gap: var(--space-2); }
+/* An account's "N workspaces" on its last line, the disclosure of its
+   personal workspaces (the chevron at the text's edge), and the fold they
+   open in, under the whole row. */
+.usersWsToggle.uiBtn {
+  gap: var(--space-2);
+  min-height: 0;
+  margin: var(--space-1) 0 0 calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-2);
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.usersWorkspaces { flex-basis: 100%; }
+/* A narrow pane: the search and the sort share the head's first line, the
+   facets take the second, so the sort is never alone on a third. */
+@container settings-pane (max-width: 36rem) {
+  .usersList > .scrollBoxHead > .segGroup { order: 1; }
+}
+
+/* Sign-in's Gamma Cloud rows: under the switch, Connection details as a quiet
+   disclosure with what is set beside it, and the two rows it folds,
+   aligned with the sub-rows above them. */
+.cloudDetailsToggle {
+  align-self: flex-start;
+  max-width: 100%;
+  margin: var(--space-1) 0;
+  gap: var(--space-3);
+}
+.cloudDetailsSummary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.cloudDetails > .collapseBody { display: flex; flex-direction: column; gap: 3px; }
+.cloudDetails .setRow { padding-inline: 0; }
+.cloudDetails .setRow > .setIcon { background: none; border-color: transparent; color: var(--text-muted); }

@@ -1,6 +1,6 @@
 """The tool registry and its dispatch. ``TOOLS`` joins the families'
 entries in the order the model and an MCP client list them; each declares
-its wire spec, the Settings permission key (Settings → AI → Tool usage →
+its wire spec, the Settings permission key (Settings → AI → Tools & permissions →
 Tools), the scopes it exists in, whether it mutates, its executor and, for
 a changing tool, the preview of its approval card. Arming a chat is one
 filter (``agent_tools``) and dispatch one lookup (``run_agent_tool``), with

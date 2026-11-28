@@ -1,0 +1,63 @@
+/* Saved snapshots (settings/SnapshotBrowser.jsx) and Server › Server
+   backups: the toolbar over the timeline (the workspace selector taking
+   the line, the Back up menu beside it), the notes under it, the filters
+   in the timeline's head, a line's small marks, and the detail's facts.
+   The timeline and its panel are timeline.css's. */
+.snapBrowser { display: flex; flex-direction: column; gap: var(--space-4); flex-shrink: 0; min-width: 0; }
+.snapBar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); min-width: 0; }
+.snapBar > .uiSelectBtn.block {
+  flex: 1 1 calc(240px * var(--ui-scale, 1));
+  width: auto;
+  min-width: 0;
+  max-width: calc(460px * var(--ui-scale, 1));
+}
+/* A disabled menu's reason is its wrapper's title (a disabled button
+   shows none). */
+.snapBarAction { display: inline-flex; }
+.snapBrowser > .settingsPaneHint { margin: 0; }
+.snapNotice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); }
+.snapNoticeBtns { display: inline-flex; flex-wrap: wrap; gap: var(--space-3); margin-left: auto; }
+
+/* The timeline's filters: the kinds (a Segmented whose chips carry their
+   lines' dots, the legend), Damaged, Kept in. The kinds keep one line: in
+   a box too narrow for their words, each chip is its dot and count, its
+   word still its name and title. The head is a size container for that. */
+.snapFilters {
+  container: snap-filters / inline-size;
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  min-width: 0;
+}
+.snapFilters .tlDot { --tl-dot: 0.5rem; box-shadow: none; }
+.snapFilters .tlDot:is([data-tone="hollow"], [data-tone="danger"]) { background: transparent; }
+@container snap-filters (max-width: 27rem) {
+  .snapFilters .segLabel { display: none; }
+}
+
+/* A line's marks (TimelineLine `marks`): a glyph each, named in its title
+   and to a screen reader. */
+.snapMark { display: inline-flex; align-items: center; }
+.snapMark.warn { color: var(--warn); }
+
+/* The detail: the kind beside its dot (an automatic one's task a link),
+   the places a snapshot is kept one per line with where; the actions in
+   one flow, the safe ones first, Delete last at its line's end. */
+.snapKind { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.snapKind .tlDot { box-shadow: none; }
+.crumbBtn.snapLink { padding: 0; color: var(--accent); }
+.snapPlaces { display: flex; flex-direction: column; gap: var(--space-2); }
+.snapPlaces > span { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-3); min-width: 0; }
+.snapPlaces svg { flex-shrink: 0; color: var(--text-muted); }
+.snapDelete { flex: none; margin-left: auto; }
+
+/* A server snapshot's roll-back command, its sentence over the field. */
+.snapRollback { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.snapRollback > .integrationDetails { padding: 0; }
+
+/* Restore all…: a box per workspace only the stores have. */
+.reportModal.restoreAllDialog { width: min(640px, calc(100vw - 32px)); }
+.restoreAllList { display: grid; flex: 1; align-content: start; gap: var(--space-5); min-height: 0; overflow-y: auto; }
+.restoreAllPick { cursor: pointer; }

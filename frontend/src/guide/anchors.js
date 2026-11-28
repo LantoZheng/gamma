@@ -167,16 +167,16 @@ export const ANCHORS = {
   "chat.imageContext": { view: "chat", description: "Pictures attached to the message" },
   "chat.context": { view: "chat", description: "Add attachments or library pages" },
   "chat.settings": { view: "chat", description: "Chat settings: context per page, tools and their permissions, tokens" },
-  "chat.tools": { view: "chat", open: ["chat.settings"], description: "The chat settings' Tools switch: assistant tools on or off in every chat" },
+  "chat.tools": { view: "chat", open: ["chat.settings"], description: "The chat settings' Assistant tools switch: tools on or off in every chat" },
   "chat.citation": { view: "citation", pick: "last", description: "A citation link in the newest chat reply" },
   "chat.approval": { view: "approval", pick: "last", description: "The card that asks before the assistant makes a change: what it would do, and the four answers" },
   "sync.pill": { view: "mirror", description: "The sync pill of a workspace that has an offline copy, a publication or a Zotero link" },
-  "settings.zoteroLink": { view: "settings", settings: "workspaces", description: "Settings → Workspaces › Clones and Zotero links: Link a Zotero library…" },
+  "settings.zoteroLink": { view: "settings", settings: "workspaces", description: "Settings → Workspaces › Zotero: Link a Zotero library…" },
   "zotero.dialog": { view: "settings", settings: "workspaces", open: ["settings.zoteroLink"], description: "The Link a Zotero library dialog" },
   "zotero.connect": { view: "settings", settings: "workspaces", open: ["settings.zoteroLink"], surface: "zotero.dialog", description: "The link dialog's Connect Zotero and Use an API key…, while no account is connected" },
   "zotero.link": { view: "settings", settings: "workspaces", open: ["settings.zoteroLink"], surface: "zotero.dialog", description: "The link dialog's Link button" },
   "settings.assistantSetup": { view: "settings", settings: "integrations", description: "Settings → Integrations › Connect an assistant: each assistant's setup steps" },
-  "settings.assistantAccess": { view: "settings", settings: "integrations", description: "Settings → Integrations › Connected assistants: each connection, the workspaces it reads, to change or disconnect" },
+  "settings.assistantAccess": { view: "settings", settings: "integrations", description: "Settings → Integrations › Connected apps: each connection, the workspaces it reads, to change or disconnect" },
 };
 
 export const ATTR = "data-guide";

@@ -277,7 +277,7 @@ folder answers "no work folder is named …", several pages refuse naming
 their ids, and the page then passes the scope check as any page. On MCP a
 bare `read_page(path=)` with several workspaces reads the default one
 unless `workspace` names another. `pdf_chars` sizes the window per call, capped by the
-Settings / AI / Tool usage / "Read window" preference (`gamma-ai-read-chars` →
+Settings / AI / Chat / What a message reads / "Read window" preference (`gamma-ai-read-chars` →
 request `read_char_limit`, riding in the scope dict as `read_chars`; default
 cap 20 000 — `agent_tools` formats the effective cap into the armed spec so
 the model knows what it may ask for). `pdf_page` starts the excerpt at a
@@ -815,13 +815,13 @@ are registry records, not the user's pages, and that an abstract says what a
 paper is about, not what it found. A registry that did not answer is named at
 the end (`search_papers(notes=…)` collects them): "(Not searched: OpenAlex
 paused searches without an API key (heavy load) — a free OpenAlex API key in
-Settings → AI → Tool usage → Online search avoids this.)".
+Settings → AI → Tools & permissions → Web avoids this.)".
 
 OpenAlex answers without an account on a small daily budget. A search costs a
 tenth of a cent of it, a lookup by id nothing, and keyless searches are paused
 when its cluster is loaded (503). The account's optional key (Online search,
-below), else the one an admin saved for every account (Settings → AI → Tool
-usage → Online search for every account, server option `openalex_key`),
+below), else the one an admin saved for every account (Settings → Server →
+Online services → OpenAlex key for every account, server option `openalex_key`),
 gives ten times the budget and uninterrupted search. The key travels in the
 `Authorization` header. Paper lookups switched off (server option
 `metadata_lookup`) applies to OpenAlex too.
@@ -899,7 +899,7 @@ date?}]`:
   `time_range` for `recency` and `site:` in the query; the date is
   `publishedDate`. The account's own URL goes through the SSRF guard, so it
   must be a public host. The instance an admin set for every account
-  (Online search for every account, server option `searxng_url`) serves
+  (Settings → Server → Online services → SearXNG for every account, server option `searxng_url`) serves
   accounts without their own and may be on the private network, since the
   admin chose it.
 - **Your AI connection** (`ai`): one short call on the chat's own connection
@@ -949,14 +949,18 @@ key never switches services silently; **Off** turns general web search off.
 
 #### Online search services
 
-Settings → AI → Tool usage → **Online search** (`settings/OnlineSearch.jsx`)
+Settings → AI → Tools & permissions → **Web** (`settings/OnlineSearch.jsx`)
 holds **Search the web with** (the engine: Automatic, Your AI connection,
 Brave Search, Tavily, SearXNG or Off) and one row per service
 (`search_services.SERVICES`): Brave Search (API key), Tavily (API key),
 SearXNG (address) and OpenAlex (optional API key). The AI connection is a
 choice, never a row: it needs nothing set up, so `SERVICES` is the engines
 that have fields, and OpenAlex. Each row has Set up, or Test, Edit and
-Remove. Test runs one small search with the stored settings: a general query
+Remove; engines not set up (and not the server's) fold into one row, once
+there are two, whose Set up menu names them. The choice's hint says what a
+chat searches with now: every answer of the routes carries `now`,
+`web_engine` for the account's chat model (`ai_settings.chat_connection`),
+"" when nothing the choice names is ready, which turns the choice amber. Test runs one small search with the stored settings: a general query
 (`TEST_QUERY`) for a web engine, a registry search for OpenAlex. A row that
 is set up shows its first plain field (SearXNG's address), else its key's
 hint; OpenAlex's says it works without a key (`optional` in
@@ -1429,7 +1433,7 @@ finished reply's actions for the requests it left behind:
   for the request's owner that Gamma page goes straight on to the publisher,
   anyone else holding the link gets a "Continue to host?" button, so it is no
   open redirect; the Connector knows the tab by that address.
-- **Fetch blocked papers in the background** (Settings → AI → Tool usage → Tools,
+- **Fetch blocked papers in the background** (Settings → AI → Tools & permissions → Web,
   `fetchInBackground`, account-wide, on by default): a card in the
   conversation's last reply hands its request to the Connector without a
   click (`autoOpens`), once, and not again after its tab was closed. The
@@ -2093,7 +2097,7 @@ The writing tools: what the agent writes in the library under its own name,
 for the account it acts for ([annotations.md](annotations.md) "The writing
 tools"; `gamma/annotations/hand.py` writes, `places.py` finds the place). One
 permission, **Comments and highlights** (`comment`, Ask by default as every
-change is, in the "Make changes" group of Settings → AI → Tool usage), arms
+change is, in the "Make changes" group of Settings → AI → Tools & permissions), arms
 all three. They are `mutating` and `commenting` (`WRITING_TOOLS`): armed
 where the scope may comment (`can_comment`, `auth.can_comment`: any member,
 a viewer's chat too, and a token that comments there), not only where it

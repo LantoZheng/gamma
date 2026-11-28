@@ -233,6 +233,14 @@
   --text-tertiary: color-mix(in oklab, var(--ink) 78.5%, var(--ground));
   --text-muted: color-mix(in oklab, var(--ink) 56%, var(--ground));
   --text-dim: color-mix(in oklab, var(--ink) 40%, var(--ground));
+  /* Muted text that carries information at the smallest sizes (Settings'
+     hints, counts and list feet, settings.css): --text-muted where that
+     reads 4.5:1 on a card's --bg-block, a step toward --text-secondary
+     where it does not (the light recipe; Solarized names its own). */
+  --text-hint: var(--text-muted);
+  /* The shade a scroller casts over the lines that go on past its edge
+     (a ScrollBox's "more below"): deep enough to see on a dark card. */
+  --scroll-shade: rgba(0, 0, 0, 0.55);
   --accent-bright: color-mix(in oklab, var(--accent) 75%, white);
   --accent-hover: color-mix(in oklab, var(--accent-fill) 86%, black);
   --accent-bg: color-mix(in srgb, var(--accent) 13%, transparent);
@@ -307,6 +315,8 @@
   --text-tertiary: color-mix(in oklab, var(--ink) 70.5%, var(--ground));
   --text-muted: color-mix(in oklab, var(--ink) 47.75%, var(--ground));
   --text-dim: color-mix(in oklab, var(--ink) 40.5%, var(--ground));
+  --text-hint: color-mix(in oklab, var(--text-muted) 70%, var(--text-secondary));
+  --scroll-shade: color-mix(in srgb, var(--ink) 12%, transparent);
   --accent-bright: color-mix(in oklab, var(--accent) 93%, black);
   --accent-hover: color-mix(in oklab, var(--accent-fill) 86%, black);
   --accent-bg: color-mix(in srgb, var(--accent) 10.5%, transparent);
@@ -479,6 +489,7 @@
   --text-tertiary: #657b83;
   --text-muted: #839496;
   --text-dim: #93a1a1;
+  --text-hint: var(--text-secondary);
   --accent-bright: #268bd2;
   --accent-hover: #3568a0;
   --accent-bg: rgba(38, 139, 210, 0.14);

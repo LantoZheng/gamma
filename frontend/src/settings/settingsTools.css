@@ -1,0 +1,71 @@
+/* Settings › Tools & permissions (SettingsTools.jsx, ToolAccess.jsx,
+   OnlineSearch.jsx). Tools: under the master switch, in the same card and
+   as its rows (so every hairline is the card's), a row per chat kind and
+   Each tool, over the comparison table (settings.css .agentTool…). */
+
+/* A kind's hint: the line counting its tools by state, a quiet link to its
+   column of the table, in the hint's own type. */
+.toolKindCount {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+}
+.toolKindCount:hover { color: var(--text-primary); text-decoration: underline; }
+.toolKindCount > svg { flex-shrink: 0; }
+.toolEach.uiBtn { gap: var(--space-2); }
+
+/* Each tool's table, unfolded under its row: flush with the card, a
+   hairline above it from the rows' text column as between two rows, each
+   tool's glyph in the rows' icon column and its words, the legend and the
+   group heads (their rules too) on the rows' text line (settings.css
+   .setRow: the 14px inset, the 28px icon column and its 11px gap). */
+.settingsPane .setGroup > .collapse.toolAccessFold { position: relative; margin: 0; }
+.setGroup > .toolAccessFold::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(var(--set-pad-x) + 39px);
+  right: 0;
+  height: 1px;
+  background: var(--border-subtle);
+  pointer-events: none;
+}
+.toolAccessTable .agentToolMatrix { margin-top: var(--space-3); }
+.toolAccessTable .agentToolTable :is(th, td):last-child { padding-right: var(--set-pad-x); }
+.toolAccessTable .agentToolIntro { padding-left: calc(var(--set-pad-x) + 39px); }
+.toolAccessTable .agentToolIntro .settingDesc { margin-top: 0; }
+.toolAccessTable .agentToolKind > svg { color: var(--text-muted); }
+.toolAccessTable .agentToolDescription { padding-left: var(--set-pad-x); }
+.toolAccessTable .agentToolDescription > svg { margin-left: 6px; }
+.toolAccessTable .agentToolDescription > span { margin-left: 39px; }
+.toolAccessTable .agentToolGroup th { position: relative; padding-left: calc(var(--set-pad-x) + 39px); border-bottom: 0; }
+.toolAccessTable .agentToolGroup th::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--set-pad-x) + 39px);
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+/* Replies › Tool rounds: the number, then the word Unlimited and its switch. */
+.toolRounds { align-items: center; }
+.toolRounds > .unitInput { width: calc(130px * var(--ui-scale, 1)); }
+.toolUnlimited { display: inline-flex; align-items: center; gap: var(--space-3); font-size: var(--fs-sm); color: var(--text-secondary); cursor: pointer; }
+
+/* Web › Search the web with: a choice that is not set up turns amber, as a
+   task row's missing model does (settings.css .aiTaskMissing). */
+.webEngineMissing .uiSelectBtn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }

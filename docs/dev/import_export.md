@@ -195,7 +195,7 @@ position of its page alone.
 
 Because imported annotations would otherwise render twice (pdf.js paints them
 into the canvas AND the blocks draw as overlays), the Settings → Reading &
-editing → PDFs → "Imported annotations" preference (`embAnnots`) either
+editing → Opening & replacing PDFs → "Annotations inside a PDF" preference (`embAnnots`, Keep in file / Remove from file) either
 sends `strip: true` (the default) so the import rewrites the stored PDF
 without them, or keeps the file as it came and hides them viewer-side
 (`annotationMode: DISABLE`). Stripping makes the blocks the only copy, so

@@ -13,6 +13,7 @@ import { MorphText } from "../shared/ui/MotionWidgets";
 import { CheckIcon, SearchIcon, UploadIcon } from "../shared/ui/Icons";
 import { DialogButtons, Empty, FormNotice, Row, SubDialog } from "./SettingsKit";
 import { t } from "../shared/i18n/i18n.js";
+import "./citations.css";
 
 // The most a style's file may hold (gamma/routers/citations.py
 // STYLE_BYTES_MAX): a larger file is refused before it is sent.

@@ -36,6 +36,9 @@ export const PAIRS = [
   ["--text-muted", "--bg-page", 4.5],
   ["--text-muted", "--bg-hover", 4.5],
   ["--text-dim", "--bg-surface", 3],
+  // Settings' hints and counts (10-11 px) on a section card and on the pane.
+  ["--text-hint", "--bg-block", 4.5],
+  ["--text-hint", "--bg-surface", 4.5],
   ["--accent", "--bg-surface", 4.5],
   ["--accent", "--bg-page", 4.5],
   ["--on-accent", "--accent-fill", 4.5],

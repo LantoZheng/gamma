@@ -3,33 +3,46 @@
 // Step/Field/DialogButtons for the editor dialogs they open, NavAccountCard
 // on the rail, plus the small shared controls (Segmented,
 // PictureChoices/IconChoices/GlyphChoices, ToggleGroup, Stepper, UnitInput, CharSlider,
-// PasswordInput, TestResult, CopyField, AccountPicker, PersonRow, LogBox, Stat/StatText, Empty, FormNotice,
-// WorkspaceFolder, QuotaMeter/PercentMeter, RingMeter/StorageRing,
-// KeyCaps/KeyBinding).
+// PasswordInput, TestResult, CopyField, AccountPicker, PersonRow, Stat/StatText, Empty, Caption, FormNotice,
+// WorkspaceFolder, QuotaMeter/PercentMeter, RingMeter/StorageRing).
 // New settings UI should reuse these; bespoke classes are for layout only.
+// The bigger widgets are modules of their own, so they ship with the lazy
+// Settings chunk rather than the startup one this file is in: ScrollBox
+// (and FilterField), Timeline, SearchSelect, LogBox, PaneIndex, and the
+// Keyboard pane's KeyBinding (ShortcutBrowser.jsx).
 import React from "react";
 import { API, apiJson, copyText, fmtBytes } from "../shared/lib/utils";
-import { AlertCircleIcon, CheckIcon, CloudCheckIcon, CopyIcon, EyeIcon, EyeOffIcon, MonitorIcon, RefreshIcon, ShieldIcon, UndoIcon, UserIcon, XIcon } from "../shared/ui/Icons";
-import { bindable, chordFromEvent, composing, heldFromEvent } from "../shared/lib/hotkeys.js";
-import { KeyCaps } from "../shared/ui/KeyCaps.jsx";
+import { AlertCircleIcon, CheckIcon, ChevronRightIcon, CopyIcon, EyeIcon, EyeOffIcon, MonitorIcon, RefreshIcon, ShieldIcon, UserIcon, XIcon } from "../shared/ui/Icons";
+import { composing } from "../shared/lib/hotkeys.js";
 import { UsageRing } from "../shared/ui/UsageRing.jsx";
 import { useInMenu } from "../shared/ui/Menus";
 import { backdropPress } from "../shared/ui/press.js";
-import { BROWSER_TAG, profileSyncState } from "./syncState.js";
-import { fmtDate, t, tn } from "../shared/i18n/i18n.js";
+import { BROWSER_TAG, profileSyncState, spinningTag } from "./syncState.js";
+import { CHARS_MAX, CHARS_MIN, SLIDER_STEPS, charsOf, fromSlider, pageCount, toSlider } from "./charBudget.js";
+import { t, tn } from "../shared/i18n/i18n.js";
 import { fmtTokens } from "../chat/tokenUsage";
 import { DialogOverlay } from "../shared/ui/Surfaces";
 import { IconSwap, useSlidingPill } from "../shared/ui/MotionWidgets";
+import { useScrollEdges } from "../shared/ui/scrollEdges.js";
 
+// The dialog's unsaved edits: {current: Map(key → {discard, label, save}),
+// changed()}, provided by SettingsDialog, whose guard asks before a pane
+// with one is left or the dialog closed.
 export const SettingsDraftContext = React.createContext(null);
 
-export function useSettingsDraft(key, dirty, discard) {
+// Registers an editor's unsaved edits while `dirty`. `label` names it in the
+// question ("Chat › Prompts has unsaved edits."); `save` (may return a
+// promise) lets the question offer Save beside Keep editing and Discard
+// changes: the navigation goes on once every draft it saved is clean.
+export function useSettingsDraft(key, dirty, discard, { label, save } = {}) {
   const drafts = React.useContext(SettingsDraftContext);
   React.useEffect(() => {
-    if (dirty) drafts?.current.set(key, discard);
-    else drafts?.current.delete(key);
-    return () => drafts?.current.delete(key);
-  }, [drafts, key, dirty, discard]);
+    if (!drafts) return undefined;
+    if (dirty) drafts.current.set(key, { discard, label, save });
+    else drafts.current.delete(key);
+    drafts.changed?.();
+    return () => { drafts.current.delete(key); drafts.changed?.(); };
+  }, [drafts, key, dirty, discard, label, save]);
 }
 
 // A form's draft over a value read from the server (`saved`, null until it
@@ -82,10 +95,15 @@ export function PaneHead({ icon: Icon, title, crumbs, action, children }) {
 // An account section also names the preferences it holds (`prefs`, from
 // settings/sectionPrefs.js), and its tag reads their live sync state from
 // SettingsSyncContext ({local, cloud, refresh}, provided by the dialog;
-// settings/syncState.js). The tag is an icon and one muted word; the
-// sentence is its hover title and accessible name.
+// settings/syncState.js). At rest an account section shows no tag at all
+// (every account section would say the same; Account & sync's Settings sync
+// row says it once): it appears only while it has something to say —
+// saving, not saved, not synced — and a browser section always says
+// "browser". The sentence is its hover title and accessible name. The
+// quiet tag stays in the header, hidden, its `data-scope` and `data-sync`
+// still there for tests.
 export const SettingsSyncContext = React.createContext(null);
-const SYNC_ICONS = { monitor: MonitorIcon, check: CheckIcon, cloudCheck: CloudCheckIcon, refresh: RefreshIcon, alert: AlertCircleIcon };
+const SYNC_ICONS = { monitor: MonitorIcon, refresh: RefreshIcon, alert: AlertCircleIcon };
 
 // A save takes about a second; the spinner it starts keeps turning at least
 // this long, so the feedback is seen rather than flickered.
@@ -104,12 +122,15 @@ function useMinimumSpin(spin) {
   return spin || held;
 }
 
-function ScopeTag({ scope, prefs }) {
+// Exported for a pane whose one account list has no section head of its
+// own (Keyboard: the tag sits in its bar beside Reset all).
+export function ScopeTag({ scope, prefs }) {
   const sync = React.useContext(SettingsSyncContext);
   const read = scope === "account" ? profileSyncState(sync?.local, sync?.cloud, prefs) : BROWSER_TAG;
   const spinning = useMinimumSpin(read.spin);
-  const tag = spinning && !read.spin ? { ...read, state: "syncing", icon: "refresh", spin: true } : read;
+  const tag = spinning && !read.spin ? spinningTag(read) : read;
   const Icon = SYNC_ICONS[tag.icon];
+  if (!Icon && !tag.label) return <span className="setScope" hidden data-scope={scope} data-sync={tag.state} />;
   const where = tag.state === "browser" ? t("Browser setting") : t("Account setting");
   return (
     <span className={`setScope ${tag.tone} ${tag.spin ? "mirrorSpin" : ""}`} data-scope={scope} data-sync={tag.state}
@@ -119,26 +140,43 @@ function ScopeTag({ scope, prefs }) {
   );
 }
 
+// How a Section looks where it is: "flat" (a label and a hairline rule over
+// sibling rows: the share popover, a consent page, an editor dialog) or
+// "card" (the Settings dialog's panes, SettingsDialog provides it: the label
+// above, the rows grouped in one rounded card). SubDialog sets it back to
+// "flat" for what it holds.
+export const SectionLookContext = React.createContext("flat");
+
 // `guide`: a data-guide anchor id (guide/anchors.js) for the whole section,
 // header and rows, which then sit in one box a tour can point at.
-// `tone="danger"`: the "Danger zone" of a pane or dialog — a red label and
-// rule over its rows in a red-edged box. Its buttons are `uiBtn sm
-// danger` (red at rest) and each row's hint says what is lost.
+// `tone="danger"`: the "Danger zone" of a pane or dialog — a red label over
+// its rows in a red-edged box (flat: with a red rule; a card: its edge red).
+// Its buttons are `uiBtn sm danger` (red at rest) and each row's hint says
+// what is lost.
 // `tag`: a uiTag after the title (Backups › Backup destinations' admin tag, a far
 // computer's Connected or Offline), so the title stays the section's name.
-export function Section({ title, tag, scope, prefs, action, guide, tone, children }) {
+// In a card the header (`.setSection.card`, the jump target, data-setting
+// on it) is followed by the card (`.setGroup`) holding the children; `plain`
+// keeps the card's header but not the card, for a widget that is its own
+// surface (a timeline, a bar's miniature, stat tiles, a table). A section
+// without children draws no card; one without a title, tag, scope or
+// action draws no header: a pane that is one card (Network proxy), which
+// a heading would only name again.
+export function Section({ title, tag, scope, prefs, action, guide, tone, plain = false, children }) {
   const danger = tone === "danger";
-  const body = (
-    <>
-      <div className={`setSection${danger ? " danger" : ""}`} data-setting={title}>
-        <span className="setSectionLabel">{title}{tag}</span>
-        <span className="setSectionRule" />
-        {scope ? <ScopeTag scope={scope} prefs={prefs} /> : null}
-        {action}
-      </div>
-      {danger ? <div className="setDangerBox">{children}</div> : children}
-    </>
+  const card = React.useContext(SectionLookContext) === "card";
+  const head = !title && !tag && !scope && !action ? null : (
+    <div className={`setSection${card ? " card" : ""}${danger ? " danger" : ""}`} data-setting={title}>
+      <span className="setSectionLabel">{title}{tag}</span>
+      {card ? null : <span className="setSectionRule" />}
+      {scope ? <ScopeTag scope={scope} prefs={prefs} /> : null}
+      {action}
+    </div>
   );
+  const rows = !card ? (danger ? <div className="setDangerBox">{children}</div> : children)
+    : plain || !React.Children.toArray(children).length ? children
+      : <div className={`setGroup${danger ? " danger" : ""}`}>{children}</div>;
+  const body = <>{head}{rows}</>;
   return guide ? <div className="setSectionGroup" data-guide={guide}>{body}</div> : body;
 }
 
@@ -149,13 +187,28 @@ export function Section({ title, tag, scope, prefs, action, guide, tone, childre
 // row's end — a list to type (a textarea) or a pair of fields
 // (.setFieldPair); a lone field and its button stay in the control slot.
 // With no `icon` (a dialog's switch) the row is `noIcon` and gives up the
-// icon's column.
-export function Row({ icon: Icon, label, hint, title, scope, wide = false, className = "", children }) {
+// icon's column. `tag`: a uiTag after the label, the row's state in a word
+// (Server › Public server URL's confirmed), so the control slot keeps the
+// width for the control. Anything else (a data-* attribute a test or a list
+// finds the row by) goes on the row, as PersonRow's does; a row named by
+// data rather than a setting (a workspace's) passes `data-setting={null}`,
+// so a jump to a section of the same name never lands on it. A row whose
+// control is one small button (Report…, Open, Edit…) is `btnRow`: on a
+// narrow pane it keeps the button beside its words, as a switch row does,
+// rather than under them (settings.css).
+const loneButton = (children) => {
+  const only = React.Children.toArray(children);
+  if (only.length !== 1 || !React.isValidElement(only[0]) || !["button", "a"].includes(only[0].type)) return false;
+  const classes = String(only[0].props.className || "").split(/\s+/);
+  return classes.includes("uiBtn") && classes.includes("sm");
+};
+export function Row({ icon: Icon, label, hint, title, scope, tag = null, wide = false, className = "", children, ...rest }) {
+  const lone = !wide && loneButton(children);
   return (
-    <div className={`settingRow setRow${wide ? " wide" : ""}${Icon ? "" : " noIcon"} ${className}`} data-setting={label} title={title}>
+    <div className={`settingRow setRow${wide ? " wide" : ""}${lone ? " btnRow" : ""}${Icon ? "" : " noIcon"} ${className}`} data-setting={label} title={title} {...rest}>
       {Icon ? <span className="setIcon"><Icon size={16} /></span> : null}
       <div className="settingText">
-        <span className="settingLabel">{label}{scope ? <ScopeTag scope={scope} /> : null}</span>
+        <span className="settingLabel">{label}{tag}{scope ? <ScopeTag scope={scope} /> : null}</span>
         {hint ? <span className="settingDesc">{hint}</span> : null}
       </div>
       {children}
@@ -169,31 +222,44 @@ export function Row({ icon: Icon, label, hint, title, scope, wide = false, class
 // (with `allowEmpty`, hands on "": a name that may be none, a text
 // highlighter's), and Escape puts it back. A value that normalizes as it
 // is set (trimming each keystroke) would eat a space typed before the next
-// word.
-export function NameInput({ value, onCommit, allowEmpty = false, ...rest }) {
+// word. `onDone`: a field shown only while a name is being changed (Local
+// agents' Rename): called once the field is left, after Enter or a blur has
+// handed the name on, or after Escape, which hands nothing on.
+export function NameInput({ value, onCommit, onDone, allowEmpty = false, ...rest }) {
   const [draft, setDraft] = React.useState(null);
+  const cancelled = React.useRef(false);
   const commit = () => {
     if (draft === null) return;
     const next = draft.trim();
     setDraft(null);
     if ((next || allowEmpty) && next !== value) onCommit(next);
   };
+  const leave = () => {
+    if (cancelled.current) { cancelled.current = false; setDraft(null); } else commit();
+    onDone?.();
+  };
   return (
-    <input type="text" {...rest} value={draft ?? value} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
+    <input type="text" {...rest} value={draft ?? value} onChange={(e) => setDraft(e.target.value)} onBlur={leave}
       onKeyDown={(e) => {
         if (composing(e)) return; // an IME's Enter picks its candidate
         if (e.key === "Enter") e.currentTarget.blur();
+        else if (e.key === "Escape" && onDone) { e.stopPropagation(); cancelled.current = true; e.currentTarget.blur(); }
         else if (e.key === "Escape" && draft !== null) { e.stopPropagation(); setDraft(null); }
       }} />
   );
 }
 
-export function Toggle({ checked, onChange, disabled, label, ...row }) {
+// A switch row: `switchRow` lets a narrow row keep the switch beside its
+// text without a :has() over the row's children (ui-design.md "Adding a
+// control", item 10). `aria-label` names the switch where its label leans
+// on the row it is nested under (a server's switch under that server's
+// row: "nas.lan may answer what the agents ask"); else the label does.
+export function Toggle({ checked, onChange, disabled, label, "aria-label": name, className = "", ...row }) {
   return (
-    <Row label={label} {...row}>
+    <Row label={label} {...row} className={`switchRow ${className}`}>
       <span className="switch">
         <input
-          type="checkbox" checked={checked} disabled={disabled} aria-label={label}
+          type="checkbox" checked={checked} disabled={disabled} aria-label={name || label}
           onChange={(event) => onChange(event.target.checked)}
         />
         <span className="switchTrack" />
@@ -207,20 +273,36 @@ export function Toggle({ checked, onChange, disabled, label, ...row }) {
 // `options` are [value, label, Icon, tooltip]. An option with an icon has
 // a compact form, the icon alone with its word kept as the button's name
 // (and tooltip, without one of its own): a narrow dock window's header
-// turns it on (app.css .dockWindowHeader).
+// turns it on (app.css .dockWindowHeader). A fifth element is a count
+// after the label, muted and tabular (a filter's "Errors 3"; null: none).
+// It never wraps: on a line too short for it, it scrolls sideways
+// (useScrollEdges marks where more hides; settings.css .segGroup), the
+// chosen option kept in view.
 export function Segmented({ value, onChange, options, disabled }) {
   // In a menu (the table column menu's alignment) its choices are the
   // menu's radio items; anywhere else, pressed buttons.
   const inMenu = useInMenu();
   const ref = React.useRef(null);
   useSlidingPill(ref, value);
+  useScrollEdges(ref, "x");
+  React.useLayoutEffect(() => {
+    const group = ref.current;
+    const on = group?.querySelector(':scope > [aria-pressed="true"], :scope > [aria-checked="true"]');
+    if (!on || group.scrollWidth <= group.clientWidth + 1) return;
+    // in the group's own px (an option carries the interface zoom it does not)
+    const g = group.getBoundingClientRect(), r = on.getBoundingClientRect();
+    const k = group.offsetWidth ? g.width / group.offsetWidth : 1;
+    const from = (r.left - g.left) / k - group.clientLeft + group.scrollLeft, to = from + r.width / k;
+    if (from < group.scrollLeft) group.scrollLeft = from;
+    else if (to > group.scrollLeft + group.clientWidth) group.scrollLeft = to - group.clientWidth;
+  }, [value]);
   return (
     <span className="segGroup" ref={ref}>
       <span className="slidePill" aria-hidden="true" />
-      {options.map(([val, label, Icon, tip]) => (
+      {options.map(([val, label, Icon, tip, count]) => (
         <button
           key={val} type="button" title={t(tip || label)} disabled={disabled}
-          aria-label={Icon ? t(label) : undefined}
+          aria-label={Icon ? (count != null ? `${t(label)} ${count}` : t(label)) : undefined}
           role={inMenu ? "menuitemradio" : undefined}
           aria-checked={inMenu ? value === val : undefined}
           aria-pressed={inMenu ? undefined : value === val}
@@ -228,6 +310,7 @@ export function Segmented({ value, onChange, options, disabled }) {
           onClick={() => onChange(val)}
         >
           {Icon ? <><Icon size={14} /><span className="segLabel">{t(label)}</span></> : t(label)}
+          {count != null ? <span className="segCount">{count}</span> : null}
         </button>
       ))}
     </span>
@@ -236,11 +319,12 @@ export function Segmented({ value, onChange, options, disabled }) {
 
 // Compact visual alternatives for a single preference. Previews are decorative;
 // labels, descriptions and the pressed state identify each choice accessibly.
+// An option's `title` is its tooltip when that says more than its hint.
 export function PictureChoices({ label, value, onChange, onConfirm, options, columns = 3 }) {
   return <div className="setPictureChoices" role="group" aria-label={label} style={{ "--picture-columns": columns }}>
-    {options.map(({ value: id, label: name, hint, preview }) => (
+    {options.map(({ value: id, label: name, hint, title, preview }) => (
       <button key={String(id)} type="button" className={`uiBtn setPictureChoice${value === id ? " on" : ""}`}
-        aria-label={t(name)} aria-description={t(hint)} title={t(hint)} aria-pressed={value === id} onClick={() => onChange(id)}
+        aria-label={t(name)} aria-description={t(hint)} title={t(title || hint)} aria-pressed={value === id} onClick={() => onChange(id)}
         onDoubleClick={onConfirm ? () => onConfirm(id) : undefined}>
         {preview}
         <span className="setPictureCaption">
@@ -326,7 +410,7 @@ export function SubDialog({ title, onClose, children, draft, guard = null, class
   if (confirmClose && !ask) setConfirmClose(false); // what it asked about is over (the upload failed)
   const asking = confirmClose && ask;
   const ref = React.useRef(null);
-  useSettingsDraft(key, dirty, onClose);
+  useSettingsDraft(key, dirty, onClose, { label: title });
   const close = () => ask ? setConfirmClose(true) : onClose();
   const backdrop = backdropPress(close);
   React.useEffect(() => {
@@ -357,8 +441,8 @@ export function SubDialog({ title, onClose, children, draft, guard = null, class
           }
           if (event.key === "Tab") {
             event.stopPropagation();
-            // a tree's or a list's one row in the tab order counts (tabindex 0)
-            const targets = [...ref.current.querySelectorAll('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), summary, [tabindex="0"]')]
+            // a tree's or a list's one row in the tab order counts (tabindex 0), and a link (Get a key at…)
+            const targets = [...ref.current.querySelectorAll('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), a[href], summary, [tabindex="0"]')]
               .filter((el) => el.getClientRects().length && !el.closest("[inert]"));
             const first = targets[0], last = targets.at(-1);
             if (event.shiftKey && (document.activeElement === first || !targets.includes(document.activeElement))) { event.preventDefault(); last?.focus(); }
@@ -369,7 +453,9 @@ export function SubDialog({ title, onClose, children, draft, guard = null, class
           <div className="reportModalTitle">{title}</div>
           <button type="button" className="uiClose uiCloseLg" onClick={close} aria-label={t("Close {title}", { title: title })} title={t("Close")}><XIcon size={16} /></button>
         </div> : <div className="reportModalTitle">{title}</div>}
-        <div className="settingsDialogContent" inert={!!asking}>{children}</div>
+        <div className="settingsDialogContent" inert={!!asking}>
+          <SectionLookContext.Provider value="flat">{children}</SectionLookContext.Provider>
+        </div>
         {asking ? <div className="settingsUnsaved" role="alertdialog" aria-label={ask.label || ask.question}>
           <span>{ask.question}</span>
           <span className="settingsUnsavedBtns">
@@ -418,9 +504,34 @@ const COPY_MANUALLY = t("Select the text above and copy it manually.");
 // A read-only code box with the copy button in its corner. A successful copy
 // swaps the icon for a check; the status text is visible only when the
 // clipboard was refused (the check already says the rest, but the sentence
-// stays in the DOM for assistive tech).
-export function CopyField({ label, value, action, rows = 2 }) {
+// stays in the DOM for assistive tech). The box is as tall as its text
+// wraps at the width it has (a command on a phone takes three lines, a
+// code one), measured again when the text or the width changes, so no
+// line is cut and nothing scrolls inside it.
+export function CopyField({ label, value, action }) {
   const [status, setStatus] = React.useState("");
+  const box = React.useRef(null);
+  React.useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    let width = -1, frame = 0;
+    const fit = () => {
+      width = el.clientWidth;
+      if (!width) return;  // not laid out yet (a fold opening): measured once it is
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+    };
+    fit();
+    // A new width is fitted on the next frame: a height set inside the
+    // observer's own callback would be a loop it reports as an error.
+    const watch = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
+    watch.observe(el);
+    return () => { watch.disconnect(); cancelAnimationFrame(frame); };
+  }, [value]);
   React.useEffect(() => setStatus(""), [value]);
   React.useEffect(() => {
     if (status !== COPIED) return undefined;
@@ -434,7 +545,7 @@ export function CopyField({ label, value, action, rows = 2 }) {
   const copied = status === COPIED;
   return <div className="integrationDetails">
     <div className="integrationCode">
-      <textarea className="aiKeyInput" aria-label={label} readOnly rows={rows} value={value}
+      <textarea ref={box} className="aiKeyInput" aria-label={label} readOnly rows={1} value={value}
         onFocus={(event) => event.target.select()} />
       <button type="button" className={`uiBtn sm iconSq integrationCopy${copied ? " on" : ""}`} aria-label={action} title={action} onClick={copy}>
         <IconSwap swap={copied} from={<CopyIcon size={16} />} to={<CheckIcon size={16} />} />
@@ -514,8 +625,8 @@ export function UnitInput({ value, onChange, onCommit, unit, placeholder, min, m
   };
   return (
     // A long unit ("M tokens") needs more room than "MB" before the digits
-    // run under it, so it keeps the number's side of the box clear.
-    <span className={`unitInput${String(unit || "").length > 6 ? " wideUnit" : ""}`}>
+    // run under it: the box keeps clear the suffix's length (settings.css).
+    <span className="unitInput" style={unit ? { "--unit-ch": String(unit).length } : undefined}>
       <input
         className="aiKeyInput" type="number" min={min} max={max} step={step} disabled={disabled} aria-label={label}
         placeholder={placeholder} value={onCommit ? (draft ?? String(value ?? "")) : value}
@@ -533,58 +644,54 @@ export function UnitInput({ value, onChange, onCommit, unit, placeholder, min, m
 }
 
 // A −/+ stepper for a small numeric range (the control size): two square
-// `uiBtn sm iconSq` buttons around a tabular readout. `format` renders the
+// `uiBtn sm iconSq` buttons around a tabular readout, which says each new
+// value to a screen reader (a polite live region). `format` renders the
 // value (e.g. as a percentage); steps clamp to [min, max] and round away
-// float drift. Click the readout to jump back to `reset` when given.
-export function Stepper({ value, onChange, min, max, step, format, reset }) {
+// float drift. With `reset` a Reset button follows, off at that value: the
+// one way back to it. `label` (the row's label) names the stepper as a
+// group, so a screen reader says which number Smaller, Larger and Reset
+// change where two steppers follow each other. `disabled`: every button
+// off (a stepper whose switch above is off).
+export function Stepper({ value, onChange, min, max, step, format, reset, label, disabled = false }) {
   const clamp = (n) => Math.round(Math.min(max, Math.max(min, n)) * 1000) / 1000;
   return (
-    <span className="stepper">
+    <span className="stepper" role={label ? "group" : undefined} aria-label={label}>
       <button type="button" className="uiBtn sm iconSq" aria-label={t("Smaller")}
-        disabled={value <= min} onClick={() => onChange(clamp(value - step))}>−</button>
-      <button type="button" className="stepperValue" disabled={reset == null || value === reset}
-        title={reset != null ? t("Reset to default") : undefined}
-        onClick={() => reset != null && onChange(reset)}>{format ? format(value) : value}</button>
+        disabled={disabled || value <= min} onClick={() => onChange(clamp(value - step))}>−</button>
+      <span className="stepperValue" aria-live="polite">{format ? format(value) : value}</span>
       <button type="button" className="uiBtn sm iconSq" aria-label={t("Larger")}
-        disabled={value >= max} onClick={() => onChange(clamp(value + step))}>+</button>
-      {reset != null ? <button type="button" className="uiBtn sm" disabled={value === reset}
+        disabled={disabled || value >= max} onClick={() => onChange(clamp(value + step))}>+</button>
+      {reset != null ? <button type="button" className="uiBtn sm" disabled={disabled || value === reset}
         onClick={() => onChange(reset)}>{t("Reset")}</button> : null}
     </span>
   );
 }
 
-// Character budgets span 100 … 1 000 000, so the slider is log-scaled and snaps
-// to round numbers; the box next to it still accepts any exact value. The max
-// matches the backend's request-model ceiling (READ_CHARS_MAX in
-// gamma/ai_tools/base.py) — keep the two in sync.
-const SLIDER_MIN = 100, SLIDER_MAX = 1000000, SLIDER_SPAN = Math.log(SLIDER_MAX / SLIDER_MIN);
-const toSlider = (v) => Math.round((1000 * Math.log(Math.max(SLIDER_MIN, v) / SLIDER_MIN)) / SLIDER_SPAN);
-const fromSlider = (s) => {
-  const raw = SLIDER_MIN * Math.exp((s / 1000) * SLIDER_SPAN);
-  const step = raw < 10000 ? 100 : raw < 100000 ? 1000 : 10000;
-  return Math.min(SLIDER_MAX, Math.max(SLIDER_MIN, Math.round(raw / step) * step));
-};
-
+// A character budget (settings/charBudget.js: log-scaled, snapping to round
+// numbers; the box next to it still accepts any exact value), compact: the
+// chat popover's. Settings' rows read theirs in pages (BudgetSlider.jsx).
 // The number box commits on blur/Enter, not per keystroke — the range clamp
 // must not fight half-typed values (typing "20000" would snap to 100 at "2").
 // The slider stays live; grabbing it blurs the box, committing any draft first.
-export function CharSlider({ value, onChange }) {
+// `label` names both controls.
+export function CharSlider({ value, onChange, label }) {
   const [draft, setDraft] = React.useState(null); // non-null only while the box is being edited
   const commit = () => {
     if (draft == null) return;
-    const next = Number.parseInt(draft, 10);
-    if (Number.isFinite(next)) onChange(Math.min(SLIDER_MAX, Math.max(SLIDER_MIN, next)));
+    const next = charsOf(draft);
+    if (next != null) onChange(next);
     setDraft(null);
   };
   return (
     <span className="setSlider">
       <input
-        type="range" min="0" max="1000" step="1" className="setRange"
+        type="range" min="0" max={SLIDER_STEPS} step="1" className="setRange" aria-label={label}
         value={toSlider(value)}
         onChange={(event) => onChange(fromSlider(Number(event.target.value)))}
       />
       <input
-        className="aiKeyInput setNum" type="number" min={SLIDER_MIN} max={SLIDER_MAX} step="1000"
+        className="aiKeyInput setNum" type="number" min={CHARS_MIN} max={CHARS_MAX} step="1000"
+        aria-label={label ? t("{label}, characters", { label }) : undefined}
         value={draft ?? value}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={commit}
@@ -594,83 +701,115 @@ export function CharSlider({ value, onChange }) {
   );
 }
 
-// ~1800 characters is about one dense page of a paper — enough to make an
-// abstract character budget mean something.
-export const approxPages = (chars) => { const n = Math.max(1, Math.round(chars / 1800)); return tn("≈ {n} page", "≈ {n} pages", n); };
+// A budget in pages (charBudget.js pageCount: ~1800 characters a page),
+// which makes an abstract character budget mean something.
+export const approxPages = (chars) => { const n = pageCount(chars); return tn("≈ {n} page", "≈ {n} pages", n); };
+
+// A tile's value: a string or a number, or a list of parts, strings and
+// {text, tone}, a toned part coloured (tone "warn", "danger", "ok" or
+// "muted": "2 warnings · 1 error" with the error count in --danger).
+const partText = (part) => (part && typeof part === "object" ? part.text : part);
+const valueText = (value) => [].concat(value ?? "").map(partText).join("");
+function StatValue({ value }) {
+  if (!Array.isArray(value)) return value;
+  let at = 0;
+  return value.map((part) => {
+    const key = at;
+    at += String(partText(part) ?? "").length + 1;
+    return part && typeof part === "object"
+      ? <span key={key} className={`setStatPart ${part.tone || ""}`.trim()}>{part.text}</span>
+      : <React.Fragment key={key}>{part}</React.Fragment>;
+  });
+}
+
+// A tile that leads to what it sums up (`onClick`: the section, the list
+// filtered) is a button, a quiet › in its corner at rest saying so, named
+// by its label and value and `actionLabel` (what the click does). With
+// `pressed` it is a filter instead, on or off (aria-pressed): a quiet ring
+// in its corner while off (so it differs at rest from a tile that only
+// reads), the ring filled with a check and the chosen look while on; its
+// `tone` then colours its value, not its edge, which is the choice's
+// alone (settings.css). Without `onClick` it is a plain reading. `setting` is its data-setting, which a
+// search entry or a jump lands on (Usage's Shared allowance).
+function StatFrame({ className, title, onClick, pressed, name, setting, children }) {
+  if (!onClick) return <div className={className} title={title} data-setting={setting}>{children}</div>;
+  const filter = pressed != null;
+  return (
+    <button type="button" className={`${className} setStatBtn${filter && pressed ? " on" : ""}`} title={title} data-setting={setting}
+      aria-label={name} aria-pressed={filter ? !!pressed : undefined} onClick={onClick}>
+      {children}
+      {!filter ? <span className="setStatGo" aria-hidden="true"><ChevronRightIcon size={14} /></span>
+        : <span className={`setStatGo mark${pressed ? " check" : ""}`} aria-hidden="true">{pressed ? <CheckIcon size={10} /> : null}</span>}
+    </button>
+  );
+}
+// A tile's accessible name, its words in the translator's order and
+// punctuation: "Log: 2 warnings · 1 error. Show in the log".
+const statName = (label, value, actionLabel) => {
+  const name = t("{label}: {value}", { label, value });
+  return actionLabel ? t("{name}. {action}", { name, action: actionLabel }) : name;
+};
 
 // Coverage tile: big count, what it counts, and how far along it is.
-export function Stat({ icon: Icon, label, value, total, title }) {
+export function Stat({ icon: Icon, label, value, total, title, onClick, pressed, actionLabel, "data-setting": setting }) {
   const pct = total ? Math.round((value / total) * 100) : 0;
   const tone = pct >= 100 ? "ok" : pct < 60 ? "warn" : "";
   return (
-    <div className="setStat" title={title}>
+    <StatFrame className="setStat" title={title} onClick={onClick} pressed={pressed} setting={setting}
+      name={statName(label, `${value} / ${total}`, actionLabel)}>
       <span className="setStatTop">
         <span className="setStatNum">{value}</span>
         <span className="setStatOf">/ {total}</span>
       </span>
       <span className="setStatLabel"><Icon size={14} />{label}</span>
       <span className="setStatBar"><i className={tone} style={{ width: `${Math.max(pct, 2)}%` }} /></span>
-    </div>
+    </StatFrame>
   );
 }
 
 // A text-valued tile beside Stat's numeric ones: a version, an uptime, a
-// pair of counts. `tone` "warn" / "error" colours the frame. `hint` is the
-// line under it, or a list of lines (the empty ones left out); `children`
-// come last (the Usage pane's quota bars of each subscription).
-export function StatText({ icon: Icon, label, value, hint, tone = "", title, children }) {
+// pair of counts. `value` may be parts (StatValue). `tone` "warn" /
+// "error" colours the frame. `hint` is the line under it, or a list of
+// lines (the empty ones left out); `children` come last (the Usage pane's
+// Shared tile's allowance meter). `onClick`, `pressed`, `actionLabel` and
+// `data-setting` as Stat's.
+export function StatText({ icon: Icon, label, value, hint, tone = "", title, onClick, pressed, actionLabel, children,
+  "data-setting": setting }) {
   return (
-    <div className={`setStat setStatText ${tone}`} title={title}>
-      <span className="setStatTop"><span className="setStatNum">{value}</span></span>
+    <StatFrame className={`setStat setStatText ${tone}`.trim()} title={title} onClick={onClick} pressed={pressed} setting={setting}
+      name={statName(label, valueText(value), actionLabel)}>
+      <span className="setStatTop"><span className="setStatNum"><StatValue value={value} /></span></span>
       <span className="setStatLabel"><Icon size={14} />{label}</span>
       {[].concat(hint || []).filter(Boolean).map((line) => <span key={line} className="setStatHint">{line}</span>)}
       {children}
+    </StatFrame>
+  );
+}
+
+// A list or a section with nothing to show yet: its glyph and one
+// sentence, centred where it stands alone (a popover, the search results);
+// inside a section's card or a list's box it reads as a row: the glyph in
+// the rows' icon column, the words as a row's label, a `.settingDesc`
+// child as its hint line. `action` is a button at the line's end (Add…);
+// a button among the words keeps its own width.
+// `loading`: a placeholder for what is being read, which fades in only
+// after a moment (.loadingHint, motion.css), so a quick answer never shows it.
+export function Empty({ icon: Icon, loading = false, action = null, children }) {
+  return (
+    <div className={`setEmpty${loading ? " loadingHint" : ""}`}>
+      {Icon ? <Icon size={20} /> : null}
+      <span className="setEmptyText">{children}</span>
+      {action ? <span className="setEmptyAction">{action}</span> : null}
     </div>
   );
 }
 
-// A log line's time, 24-hour with seconds ("09:05:03"), shown and copied.
-const logTime = (ms) => fmtDate(ms, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
-
-// Newest-first log list with a Copy button — one rendering for the session
-// log (Advanced) and the admin server log (Server). Entries are normalized
-// to {key, timeMs, text, tone?} — tone "warn" / "error" adds a badge.
-// `extra` sits before the Copy button (a level filter).
-// `loading`: the empty text says the log is being read, and fades in only
-// after a moment (.loadingHint).
-export function LogBox({ icon, label, description, entries, emptyText, loading = false, copyStatus, setStatus, extra }) {
-  const prefix = (entry) => (entry.tone ? `[${entry.tone === "error" ? "ERROR" : "WARNING"}] ` : "");
-  function copy() {
-    const text = entries
-      .map((entry) => `${logTime(entry.timeMs)} ${prefix(entry)}${entry.text}`)
-      .join("\n");
-    copyText(text).then((ok) => setStatus(ok ? copyStatus : t("Copy failed—copy manually.")));
-  }
-  return (
-    <>
-      <Row icon={icon} label={label} hint={description}>
-        <span className="setRowControls">
-          {extra}
-          <button className="uiBtn sm" disabled={!entries.length} onClick={copy}>{t("Copy")}</button>
-        </span>
-      </Row>
-      <div className="sysLogBox">
-        {entries.length ? [...entries].reverse().map((entry) => (
-          <div key={entry.key} className="sysLogRow">
-            <span className="sysLogTime">{logTime(entry.timeMs)}</span>
-            {entry.tone ? <span className={`sysLogLevel ${entry.tone}`}>{entry.tone === "error" ? "ERR" : "WARN"}</span> : null}
-            <span className="sysLogMsg">{entry.text}</span>
-          </div>
-        )) : <div className={`sysLogEmpty${loading ? " loadingHint" : ""}`}>{emptyText}</div>}
-      </div>
-    </>
-  );
-}
-
-// `loading`: a placeholder for what is being read, which fades in only
-// after a moment (.loadingHint, motion.css), so a quick answer never shows it.
-export function Empty({ icon: Icon, loading = false, children }) {
-  return <div className={`setEmpty${loading ? " loadingHint" : ""}`}><Icon size={20} />{children}</div>;
+// An instruction in a widget's quiet caption voice (what to do here, why a
+// tray is empty: "Select a button to change it", "Nothing hidden"): the
+// rows' hint look, one line, never a box. In a card it keeps the rows'
+// inset. Anything else (a `title` saying more) goes on the paragraph.
+export function Caption({ className = "", children, ...rest }) {
+  return <p className={`setCaption settingDesc ${className}`.trim()} {...rest}>{children}</p>;
 }
 
 // The one line a pane, a form or a dialog says what went wrong or wants
@@ -678,12 +817,13 @@ export function Empty({ icon: Icon, loading = false, children }) {
 // once), a warning (--warn) or a note (muted). It goes in the section the
 // thing happened in, just above the actions it came from; a success is the
 // status pill's (setStatus), never a line. A button may follow the words
-// (Try again).
+// (Try again). `role` "status" makes a warning or a note that appears on
+// its own (a plan that a sync turned to its grace period) heard too.
 const NOTICE_TONES = { error: "aiKeysError", warn: "shareWarn", info: "" };
-export function FormNotice({ tone = "error", className = "", children }) {
+export function FormNotice({ tone = "error", role, className = "", children }) {
   return (
     <p className={["settingsPaneHint", NOTICE_TONES[tone], className].filter(Boolean).join(" ")}
-      role={tone === "error" ? "alert" : undefined}>{children}</p>
+      role={role ?? (tone === "error" ? "alert" : undefined)}>{children}</p>
   );
 }
 
@@ -697,21 +837,30 @@ export function WorkspaceFolder({ id }) {
   );
 }
 
-// One person in a list of who has access or who is invited: their glyph
-// (`active` fills it: you, an owner), the name with an optional tag, one line
-// under it, and the row's controls at its end.
-export function PersonRow({ name, tag, sub, icon: Icon, active, children }) {
+// One person in a list of who has access or who is invited: their glyph in
+// a round avatar, as the rail's account is (`active` fills it: you, an
+// owner), the name with an optional tag, one line
+// under it, and the row's controls at its end. Anything else (a data-*
+// attribute a test or a list finds the row by) goes on the row. `tags`
+// ([{label, tone}]) are several tags (you, admin); `initial` draws a letter
+// in the glyph's place (an account, as the rail's card does); `sub` may be
+// a list of lines (the empty ones left out); `below` hangs under the row,
+// its full width (an account's personal workspaces, a job's progress).
+export function PersonRow({ name, tag, tags, sub, icon: Icon, initial, active, below, children, ...rest }) {
+  const lines = Array.isArray(sub) ? sub.filter(Boolean) : [sub];
   return (
-    <div className="aiProvRow">
-      <span className={`aiProvAvatar ${active ? "active" : ""}`}><Icon size={16} /></span>
+    <div className="aiProvRow" {...rest}>
+      <span className={`aiProvAvatar person${active ? " active" : ""}`}>{initial || <Icon size={16} />}</span>
       <span className="aiProvMeta">
         <span className="aiProvName">
           {name}
           {tag ? <span className="uiTag">{tag}</span> : null}
+          {(tags || []).filter(Boolean).map(({ label, tone }) => <span key={label} className={`uiTag ${tone || ""}`.trim()}>{label}</span>)}
         </span>
-        <span className="aiProvDesc">{sub}</span>
+        {lines.map((line, i) => <span key={i} className="aiProvDesc">{line}</span>)}
       </span>
       <span className="aiProvActions">{children}</span>
+      {below}
     </div>
   );
 }
@@ -835,8 +984,8 @@ export function QuotaMeter({ usedBytes, quotaMb, barOnly }) {
       {barOnly ? null : (
         <span className="settingDesc">
           {quotaBytes
-            ? t("{used} of {quota} used ({pct}%)", { used: fmtBytes(usedBytes), quota: fmtBytes(quotaBytes), pct: Math.round(pct) })
-            : t("{used} used — no quota", { used: fmtBytes(usedBytes) })}
+            ? t("{used} of {quota}", { used: fmtBytes(usedBytes), quota: fmtBytes(quotaBytes) })
+            : t("{used} used", { used: fmtBytes(usedBytes) })}
         </span>
       )}
     </span>
@@ -901,66 +1050,4 @@ export function StorageRing({ usedBytes, quotaMb }) {
     title={t("Storage used by your uploaded PDFs and images")}
     value={quotaBytes ? t("{used} of {quota}", { used: fmtBytes(usedBytes), quota: fmtBytes(quotaBytes) })
       : t("{used} · no quota", { used: fmtBytes(usedBytes) })} />;
-}
-
-// The keys of a chord as <kbd> caps (shared/ui/KeyCaps.jsx, which the
-// guide's copy draws too).
-export { KeyCaps };
-
-// One shortcut, VSCode-style: the chord as key caps; click, then press the
-// new chord (recorded with the same reader the dispatcher matches with).
-// Backspace or Delete alone unbinds, Escape cancels, a bare letter is
-// refused (it would replace typing — add a modifier). `modified` shows the
-// reset button; `fixed` shows the chord read-only. `conflict` colours the
-// caps: another command answers to the same keys. `held` records a lone
-// modifier instead (a held key, docs/dev/hotkeys.md), the first one pressed,
-// and has no unbinding.
-export function KeyBinding({ chord, label, fixed, held, modified, conflict, onChange, onReset }) {
-  const [recording, setRecording] = React.useState(false);
-  const [refused, setRefused] = React.useState(false);
-  const stop = () => { setRecording(false); setRefused(false); };
-  const onKeyDown = (event) => {
-    if (!recording) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (event.key === "Escape") { stop(); return; }
-    if (held) {
-      const next = heldFromEvent(event.nativeEvent || event);
-      if (next) { onChange(next); stop(); }
-      return;
-    }
-    if ((event.key === "Backspace" || event.key === "Delete") && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
-      onChange(null); stop(); return;
-    }
-    const next = chordFromEvent(event.nativeEvent || event);
-    if (!next) return; // a modifier alone: keep waiting
-    if (!bindable(next)) { setRefused(true); return; }
-    onChange(next);
-    stop();
-  };
-  const state = !recording ? null : held ? t("Press a modifier key…") : refused ? t("Add a modifier…") : t("Press keys…");
-  const how = held ? t("Click, then press the key to hold · Esc cancels") : t("Click, then press the new keys · Backspace unbinds · Esc cancels");
-  const cls = ["uiBtn", "sm", "keyChip", recording ? "recording" : "", !chord && !recording ? "unbound" : "", conflict ? "conflict" : ""]
-    .filter(Boolean).join(" ");
-  return (
-    <span className="keyBinding">
-      <button
-        type="button"
-        className={cls}
-        aria-label={fixed ? label : t("Change the shortcut for {name}", { name: label })}
-        title={fixed ? t("Built in — cannot be changed") : conflict ? t("Another command uses these keys") : how}
-        disabled={fixed}
-        onClick={() => { if (!recording) setRecording(true); }}
-        onKeyDown={onKeyDown}
-        onBlur={stop}
-      >
-        {state ? <span className="keyState">{state}</span> : chord ? <KeyCaps chord={chord} /> : <span className="keyState">{t("Not bound")}</span>}
-      </button>
-      {modified && !fixed ? (
-        <button type="button" className="uiBtn sm iconSq" title={t("Reset to default")} aria-label={t("Reset {name} to its default shortcut", { name: label })} onClick={onReset}>
-          <UndoIcon size={16} />
-        </button>
-      ) : null}
-    </span>
-  );
 }

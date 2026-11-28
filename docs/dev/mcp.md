@@ -22,20 +22,23 @@ Codex does not invoke Gamma's AI provider.
 | `gamma/server_settings.py` | the admin-confirmed public URL and the MCP host allowlist |
 | `gamma/routers/integrations.py` | the session-only connection management API, account-wide; a setup command's sign-in for a client without its own |
 | `users.db` tables `integration_tokens`, `mcp_oauth` | part of the baseline schema (steps 0–19 are folded into it); `integration_tokens.workspaces` is step 51, `edits` 56, `asks` 57, `comments` 61 ([migrations.md](migrations.md) "Versions") |
-| `frontend/src/settings/SettingsIntegrations.jsx`, `frontend/src/settings/WorkspacePicker.jsx`, `frontend/src/auth/McpConsent.jsx` | the Integrations pane, the workspace checklist it and the consent screen share, the consent screen |
+| `frontend/src/settings/SettingsIntegrations.jsx`, `frontend/src/settings/WorkspacePicker.jsx`, `frontend/src/auth/McpConsent.jsx` | the Integrations pane, the workspace checklist it and the consent screen share (a backup task's editor too, its first box worded by `allLabel`), the consent screen |
 | `plugins/gamma/`, `tools/package_plugins.py`, `tools/release_plugins.py`, `tools/install-gamma-*.{ps1,sh}`, `.github/workflows/codex-plugin.yml` | the shared Codex / Claude Code plugin, the DeepSeek Harness bundle in the same directory, their setup scripts and packaging |
 
 ## Connect
 
 Open Gamma in your browser and go to **Settings → AI → Integrations**. The
 pane is the account's, whichever workspace is open: **Connect an assistant**
-has a tab per assistant (Claude Code, Codex, DeepSeek Harness, Other) with its
-steps, **Connected assistants** lists every connection with the workspaces it
-reads, and **Tokens (advanced)** makes a token by hand. One connection may read
+has a tile per assistant (Claude Code, Codex, DeepSeek Harness, Other) and
+then its steps, and **Connected apps** lists every connection with what it may do in
+each workspace, grouped as assistants, access tokens and computers, with
+**New token…** on its rule to make a token by hand. A first visit leads with
+the setup; once something is connected the list leads and the setup folds
+under it (**Setup steps** unfolds it). One connection may read
 several workspaces: they are ticked at sign-in (the consent screen's
 checklist, the open workspace ticked to start) or in the DeepSeek Harness tab,
-and changed later from the connection's row (**Choose workspaces**) without
-connecting again. **All workspaces, and those added later** grants every
+and changed later from the connection's row (**Choose workspaces**, a
+dialog) without connecting again. **All workspaces, and those added later** grants every
 workspace the account can open, now and to come. The Codex tab's command:
 
 ```text
@@ -198,12 +201,13 @@ initializing with Gamma and listing its tools, and `-Remove` taking the plugin
 out of a desktop and a web profile; earlier, 0.1.5-rc.3 and
 0.1.7-rc.1 with the environment variables.
 
-### Tokens (advanced)
+### Access tokens
 
-For other clients without OAuth, or a script, expand **Tokens (advanced)** in
-the same pane, name the token, pick its access (read, or read and write),
-tick the workspaces it may read, each at View, Comment or Edit (a read and
-write token is for the open workspace alone), and copy it once. Guests cannot
+For other clients without OAuth, or a script, choose **New token…** on
+**Connected apps** in the same pane, name the token, pick its access (read,
+or read and write), tick the workspaces it may read, each at View, Comment
+or Edit (a read and write token is for the open workspace alone), choose
+**Create token**, and copy it once. Guests cannot
 create connections. The client sends it as `Authorization: Bearer <token>`.
 Codex, for example, reads one from the environment:
 
@@ -279,7 +283,7 @@ and restoring is a change. Every write tool of the chat stays off too, but
 the three writing tools a connection gets at the Comment level ("The
 Comment level") and the note, page and drawing tools it gets where the user
 let it edit ("Editing notes", `delete_block` only where deleting was allowed
-too). The chat's tool permissions (Settings → AI → Tool usage) do not
+too). The chat's tool permissions (Settings → AI → Tools & permissions) do not
 govern this connection: the token is its own grant, created, changed and
 revoked in Integrations. `list_workspaces`, `read_gamma_link`,
 `export_page`, `upload_file`, `list_changes` and `undo_change` exist only
@@ -910,13 +914,15 @@ them (below).
 - **The person's side** is the note, as above, and the connection's row in
   Settings → AI → Integrations. Each editing connection's row has a
   **Changes** button (`SettingsIntegrations.jsx` `ConnectionChanges`). It
-  lists what the connection changed, with the summary, time, workspace and
-  page, each by its `state`.
-  - A change waiting for review has **Keep** beside **Undo**. Keep is the
-    note's own decision, `POST /api/ai/changes/{id}`. It is posted with
-    `?ws=` the change's workspace, since the list spans every workspace the
-    connection reads.
-  - A kept one has a "Kept" tag and **Undo**, an undone one "Undone".
+  unfolds what the connection changed as a timeline under day heads, a dot
+  per change by its `state`, each line the time, the summary, the page and
+  the workspace; the newest is selected, and the selected one's detail
+  holds its actions.
+  - A change waiting for review (*To review*) has **Keep** beside **Undo**.
+    Keep is the note's own decision, `POST /api/ai/changes/{id}`. It is
+    posted with `?ws=` the change's workspace, since the list spans every
+    workspace the connection reads.
+  - A kept one says *Kept* and has **Undo**, an undone one says *Undone*.
   - It is where a deletion or a page made is reviewed.
   - A conflict is worded as the chat's revert words it
     (`chat/aiRevert.js` `refusalCopy`), with the button that undoes

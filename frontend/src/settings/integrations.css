@@ -1,0 +1,53 @@
+/* Settings → AI → Integrations (SettingsIntegrations.jsx): what a
+   connection may do as chips under its row, the Connected apps card's
+   group captions, a change's state in its detail, and the folds under the
+   setup's steps. Lazy, with the Settings chunk. */
+
+/* A connection's row is followed by its sub-rows (.setSubRows): the chips,
+   then its changes when unfolded, tucked under the row's text. */
+.setSubRows.intgMore { gap: var(--space-3); }
+
+/* The chips: one per workspace, its level's glyph before its name; the
+   flags after them as tags. */
+.intgChips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
+.intgChips .uiTag { margin-left: 0; }
+.intgChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  padding: 1px var(--space-3) 1px var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+  line-height: var(--lh-ui);
+}
+.intgChip > svg { flex: none; color: var(--text-muted); }
+.intgChip:is([data-level="comment"], [data-level="edit"], [data-level="write"]) > svg { color: var(--accent); }
+.intgChipName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The Connected apps card's group captions (Assistants, Access tokens,
+   Computers), shown once there is more than one group: quieter than the
+   section's label, a hairline between a group and the one before it. */
+.intgGroupHead {
+  padding-top: var(--space-3);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.intgGroupHead.later { padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }
+
+/* A change's state in its detail: its dot before the word. */
+.intgFactDot { display: inline-flex; align-items: center; gap: var(--space-3); }
+
+/* A fold under a step (Fold) and the folded setup's toggle on its rule:
+   a quiet button, its Chevron turning as it opens, the text in the
+   secondary ink; under a step the chevron lines up with the step's text. */
+.intgFold { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.intgFold > .collapse { align-self: stretch; }
+.intgFoldToggle.uiBtn { gap: var(--space-2); padding-inline: var(--space-2); color: var(--text-secondary); font-weight: 500; }
+.intgFold > .intgFoldToggle.uiBtn { margin-left: calc(-1 * var(--space-2)); }

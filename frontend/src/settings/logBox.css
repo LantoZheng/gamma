@@ -1,0 +1,46 @@
+/* LogBox (settings/LogBox.jsx): a log's lines in a ScrollBox of a fixed
+   height once it holds any (a log should not jump as lines come and go),
+   the level filter and the text filter in its head, the count and what
+   the log holds in its foot. The lines are selectable for a bug report; a
+   server's traceback keeps its lines (pre-wrap). A line with a level
+   badge reads a step brighter; every line keeps the badge's slot, one
+   width whether it holds a badge or not, so the messages start in one
+   column. */
+.sysLogBox > .scrollBoxBody {
+  padding: var(--space-3) var(--set-pad-x, 14px);
+  font-size: var(--fs-xs);
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+.sysLogRow { display: flex; gap: var(--space-5); padding: var(--space-1) 0; }
+.sysLogTime { flex: none; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.sysLogMsg { min-width: 0; color: var(--text-hint); word-break: break-word; white-space: pre-wrap; }
+.sysLogRow.toned .sysLogMsg { color: var(--text-secondary); }
+.sysLogLevel {
+  flex: none;
+  align-self: flex-start;
+  box-sizing: border-box;
+  width: 4em;
+  text-align: center;
+  padding: 1px 0;
+  border-radius: var(--radius-xs);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.sysLogLevel.warn { color: var(--warn); background: var(--warn-bg); }
+.sysLogLevel.error { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+/* A filter that leaves no line: what it says and Show all, in the middle
+   of the box (its fixed height less the body's padding). */
+.sysLogEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  min-height: calc(var(--scroll-h) - 2 * var(--space-3));
+  color: var(--text-tertiary);
+  text-align: center;
+  cursor: default;
+}

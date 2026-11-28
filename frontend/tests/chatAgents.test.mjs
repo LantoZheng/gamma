@@ -191,6 +191,6 @@ test("whom an agent serves and whom it may still: by workspace, its server named
   const { named, offered } = agentPeople(people, places);
   assert.deepEqual(named.map((p) => [p.username, p.where]), [["bob", "Lab"], ["kim", "https://far.example"]],
     "a place not read is named by its server");
-  assert.deepEqual(offered.map((o) => o.label), ["eve in Lab", "bob in Group on https://nas.example"]);
+  assert.deepEqual(offered.map((o) => [o.person.username, o.where]), [["eve", "Lab"], ["bob", "Group on https://nas.example"]]);
   assert.deepEqual(agentPeople([], null), { named: [], offered: [] });
 });

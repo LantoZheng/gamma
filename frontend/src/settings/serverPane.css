@@ -1,0 +1,25 @@
+/* Settings → Server (SettingsServer.jsx) and Network proxy
+   (SettingsProxy.jsx). The Overview's six tiles sit three to a row, two
+   rows of the same height; on a narrow pane two to a row, each row as
+   tall as its own tiles (one long tile does not stretch the others). A
+   tile's value and its line under it wrap rather than cut, so a long host
+   stays readable; a count in the value ("2 warnings", a StatText part)
+   is one unit, broken only at the " · " between counts. */
+.setStats.serverOverview { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+.setStats.serverOverview :is(.setStatNum, .setStatHint) { white-space: normal; overflow-wrap: anywhere; }
+.setStats.serverOverview .setStatPart { white-space: nowrap; }
+@container settings-pane (max-width: 32rem) {
+  .setStats.serverOverview { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
+}
+
+/* A row whose control is an address to type (Public server URL, the
+   proxy's Test): on a narrow pane, where the control goes under the text,
+   the field takes that line's width, its button beside it. */
+@container settings-pane (max-width: 36rem) {
+  .setRow.setUrlRow > .setRowControls { justify-self: stretch; }
+  .setRow.setUrlRow > .setRowControls > .aiKeyInput { flex: 1 1 auto; width: auto; }
+}
+
+/* Network proxy's Test lines: one status region, mounted before any Test
+   so its outcome is read out; empty, it takes no room in the card. */
+.settingsPane .setGroup > .proxyTestLines:empty { margin: 0; }

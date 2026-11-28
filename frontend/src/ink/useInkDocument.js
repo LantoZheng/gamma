@@ -22,7 +22,7 @@ import * as inkStore from "./inkStore";
 // edit runs; setBlocks: its writer, which puts back a group's block.
 // inkBySurface, inkPageNumber: the page's groups by surface and what
 // messages call a surface (useInkSurfaces.js). inkEraserFilter: the
-// account's Erases (Settings › Handwriting). scheduleInk: the save
+// account's Erases (the strip's eraser options). scheduleInk: the save
 // (useInkSave.js). liveRemoved(changes): live co-drawing's drops
 // (useInkLive.js). clearInkSelection(): the lasso's, which an undo
 // clears. boxUndo, undoBlocks(redo): the block history has the strip's
@@ -148,8 +148,9 @@ export function useInkDocument({ focusedBlockId, readOnly, blocksRef, setBlocks,
   function undoableInkStatus(msg) {
     sayUndoable(msg, () => inkUndo(false));
   }
-  // The eraser filter (Settings › Handwriting › Erases, the eraser row's
-  // trio) is one predicate every erasure goes through here: the eraser's
+  // The eraser filter (the eraser options row's Erases trio; no Settings
+  // row, SECTION_PREFS.handwriting holds the pref) is one predicate every
+  // erasure goes through here: the eraser's
   // sweep, whole strokes or partial, from the tool or the pen's eraser end
   // and barrel, and a scribble. The layer hands over where the eraser went
   // and a scribble's candidates; what goes is decided here.

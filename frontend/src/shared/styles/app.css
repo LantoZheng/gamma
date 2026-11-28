@@ -88,11 +88,18 @@
   .pageActionBtn,
   .uiBtn,
   .chatMsgActionBtn,
-  .loadMoreBtn,
-  .settingsNavBtn
+  .loadMoreBtn
 ):hover:not(:disabled) {
   background: var(--bg-hover);
   color: var(--text-primary);
+}
+/* The Settings rail, where only a pointer hovers: a phone's category
+   index would keep the row last tapped filled, as if it were chosen. */
+@media (hover: hover) {
+  .settingsNavBtn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
 }
 
 /* Keyboard focus (docs/dev/ui-design.md): one ring on every interactive
@@ -155,7 +162,7 @@
     scroll-behavior: auto !important;
   }
   :is(.guideSpinner, .pillSpin, .transferSpin, .mirrorPill.busy svg, .mirrorSpin svg,
-    .mirrorState.busy > svg, .mirrorAvatar.busy svg, #splash .spin) {
+    .mirrorState.busy > svg, .syncRow[data-tone="busy"] > .setIcon svg, #splash .spin) {
     animation-duration: 2400ms !important;
     animation-iteration-count: infinite !important;
   }
@@ -164,9 +171,12 @@
 /* Section and panel labels (docs/dev/ui-design.md): sentence case at a
    readable size in --text-secondary, like the Settings rail. The text keeps
    its own case, so only real acronyms are uppercase. Each class's own rule
-   holds its layout (dock titles also a size step up). */
-:is(.dockGrip, .homeListLabel, .pinnedLabel, .carouselLabel, .popoverLabel, .popoverSection,
-  .searchSection, .ctxMenuLabel, .slashMenuTitle, .refPopupHead, .keyGroupLabel, .quickOpenSection, .inkOptCaption) {
+   holds its layout (dock titles also a size step up). Defaults (:where, no
+   weight in the cascade): a component's own rule on the label wins
+   wherever it stands. A colour or weight set on the label's parent does
+   not reach it; style the label itself. */
+:where(.dockGrip, .homeListLabel, .pinnedLabel, .carouselLabel, .popoverLabel, .popoverSection,
+  .searchSection, .ctxMenuLabel, .slashMenuTitle, .refPopupHead, .keyGroupLabel, .quickOpenSection, .inkOptCaption, .tlHead) {
   font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0;
@@ -344,29 +354,6 @@ html[data-shell] .app { padding-bottom: env(safe-area-inset-bottom); }
   font-size: var(--fs-md);
   min-height: 38px;
 }
-
-/* Settings → Diagnostics: session system log — scrolls in place, text is
-   selectable for copying into bug reports. Fixed height (not max-height):
-   the boxes are flex children of the scrolling settingsPane column, and a
-   shrinkable box gets squished to a sliver when the other log is long. */
-.sysLogBox {
-  margin-top: 4px;
-  height: 200px;
-  flex-shrink: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 6px 10px;
-  font-size: var(--fs-xs);
-  user-select: text;
-  -webkit-user-select: text;
-  cursor: text;
-}
-.sysLogRow { display: flex; gap: 10px; padding: 2px 0; }
-.sysLogTime { color: var(--text-tertiary); flex: none; font-variant-numeric: tabular-nums; }
-.sysLogMsg { color: var(--text-muted); word-break: break-word; white-space: pre-wrap; } /* pre-wrap: server tracebacks are multi-line */
-.sysLogEmpty { color: var(--text-tertiary); padding: 4px 0; }
 
 @media (max-width: 680px) {
 
@@ -3094,10 +3081,6 @@ mark.merge-del { background: color-mix(in srgb, var(--danger) 16%, transparent);
 /* Lists of cards (the pill's conflicts view, Settings' conflicts). */
 .mirrorCards { display: flex; flex-direction: column; gap: 10px; }
 .mirrorCards .mergeCard { padding: 8px; border-radius: var(--radius-lg); border: 1px solid var(--border-subtle); }
-/* A clone row's avatar in Settings carries its state. */
-.mirrorAvatar.ok { color: var(--ok); }
-.mirrorAvatar.warn { color: var(--warn); }
-.mirrorAvatar.busy svg { animation: mirrorSpin 1.2s linear infinite; }
 .uiTag.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
 .uiTag.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
 .uiTag.failed { color: var(--danger); border-color: currentColor; }
@@ -3304,7 +3287,7 @@ mark.merge-del { background: color-mix(in srgb, var(--danger) 16%, transparent);
 }
 .settingRow:hover { background: var(--bg-hover); }
 .settingLabel { font-size: var(--fs-sm); color: var(--text-primary); }
-.settingDesc { font-size: var(--fs-2xs); color: var(--text-muted); line-height: 1.35; }
+.settingDesc { font-size: var(--fs-2xs); color: var(--text-hint); line-height: 1.35; } /* 4.5:1 on a card: tokens.css --text-hint */
 
 /* A settingRow that isn't itself a control (a label + <select>), and one whose
    switch the current choice can't honour — shown disabled, not hidden, so the
@@ -4752,6 +4735,7 @@ html.appFocusFullscreen, html.appFocusFullscreen body { overflow: hidden; oversc
   font-family: inherit;
   line-height: var(--lh-ui);
   white-space: nowrap;
+  text-decoration: none; /* a link drawn as a button (Help's privacy policy, the standby page's update) */
   box-shadow: var(--shadow-1);
   transition: background var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast), box-shadow var(--dur-fast);
 }
@@ -4761,7 +4745,9 @@ html.appFocusFullscreen, html.appFocusFullscreen body { overflow: hidden; oversc
 .uiBtn.iconSq { width: var(--ctl-btn); height: var(--ctl-btn); padding: 0; flex-shrink: 0; }
 .uiBtn.sm.iconSq { width: var(--ctl-btn-sm); height: var(--ctl-btn-sm); }
 /* Dropdown trigger (Codex-style select): a uiBtn whose content is the
-   current choice plus a chevron. `.block` stretches it into a form field. */
+   current choice plus a chevron. `.block` stretches it into a form field:
+   the choice's icon and words from its start, as a field reads, the
+   chevron at its end (the label takes the room between them). */
 .uiSelectBtn { gap: 7px; }
 .uiSelectBtn .uiSelectLabel {
   max-width: 220px;
@@ -4771,7 +4757,7 @@ html.appFocusFullscreen, html.appFocusFullscreen body { overflow: hidden; oversc
 }
 .uiSelectBtn .uiSelectChev { color: var(--text-dim); flex-shrink: 0; }
 .uiSelectBtn.block { width: 100%; justify-content: space-between; }
-.uiSelectBtn.block .uiSelectLabel { max-width: none; }
+.uiSelectBtn.block .uiSelectLabel { flex: 1 1 auto; min-width: 0; max-width: none; text-align: start; }
 /* Selected state for a button that is a choice rather than an action —
    segmented groups (Settings) light the active option this way. */
 .uiBtn.on {
@@ -4860,7 +4846,8 @@ html.appFocusFullscreen, html.appFocusFullscreen body { overflow: hidden; oversc
 .aiProvPwForm { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
 .aiProvPwForm .aiKeyInput { margin-bottom: 0; width: auto; flex: 1; }
 .ctxMenu.uiSelectMenu { max-height: min(360px, calc(100dvh - 16px)); max-width: calc(100vw - 16px); overflow-y: auto; overscroll-behavior: contain; }
-/* small badge chips (admin / guest / you) */
+/* small badge chips (admin / guest / you): one line, never wrapped inside
+   the pill (a narrow row wraps around the tag instead) */
 .uiTag {
   display: inline-block;
   margin-left: 6px;
@@ -4871,6 +4858,7 @@ html.appFocusFullscreen, html.appFocusFullscreen body { overflow: hidden; oversc
   color: var(--text-muted);
   font-size: var(--fs-2xs);
   font-weight: 500;
+  white-space: nowrap;
   vertical-align: 1px;
 }
 .uiTag.admin { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
@@ -5547,7 +5535,6 @@ a.shareBrand:hover { background: var(--bg-hover); }
    a line under each action, and the server's own words (steps, technical
    details) in the small sizes. Layout only. */
 .loginCard.standbyCard { max-width: 460px; }
-.standbyCard a.uiBtn { text-decoration: none; } /* the update button is a link */
 .standbyCard .setRow { padding-left: 0; padding-right: 0; }
 .standbyHint {
   margin: 0 0 20px;

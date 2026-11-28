@@ -48,7 +48,7 @@ export function toolAnswers({ tool = "", perm = "", permission = "", kind = "" }
     { decision: "chat", label: change ? t("Keep, and allow in this chat") : t("Allow in this chat"), menu: change,
       title: t("Don't ask again for “{permission}” in this conversation", { permission }) },
     { decision: "always", label: change ? t("Keep, and always allow") : t("Always allow"), menu: change,
-      title: t("Set “{permission}” to Allow for all chats of this kind ({kind}). You can change it in Settings → AI → Tool usage.", { permission, kind }) },
+      title: t("Set “{permission}” to Allow for all chats of this kind ({kind}). You can change it in Settings → AI → Tools & permissions.", { permission, kind }) },
   ];
 }
 

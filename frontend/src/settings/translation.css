@@ -1,0 +1,9 @@
+/* Settings → Language & translation (SettingsTranslation.jsx). */
+
+/* The glossary, a plain section: its line and its notices at the label's
+   inset, then the box of terms, the language menu leading its head and
+   Add term, which adds in that language, ending it. */
+.settingsPane :is(.glossaryIntro, .glossaryNotice) { margin: 0 var(--space-2) var(--space-3); }
+.glossaryList + .glossaryNotice { margin-top: var(--space-3); }
+.glossaryList .scrollBoxHead > .uiSelectBtn { flex-shrink: 0; }
+.glossaryList .scrollBoxHead > .glossaryAdd { margin-left: auto; flex-shrink: 0; }

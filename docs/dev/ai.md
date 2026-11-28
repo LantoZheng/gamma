@@ -82,8 +82,9 @@ details are summarized before display everywhere (`upstream_detail` in
 (a proxy's 502 page) to their `<title>`.
 
 `POST /api/ai/health` ({provider_id, mode, model}; "" = first entry) is the
-login connection check (Settings → AI → Models → Connection check → "Check
-at login", account pref `gamma-ai-login-check`, default `ping`). The client
+login connection check (Settings → AI → Models › Connections › "Check
+connections when Gamma opens", account pref `gamma-ai-login-check`,
+default `ping`). The client
 checks every connection a task's model goes through (`connectionsInUse` in
 `ai/aiModels.js`), one request each, and keeps each answer by connection
 (App's `aiHealth`). Mode `"ping"` verifies the credential for free: a
@@ -98,8 +99,8 @@ button, with the same `model` (`probeModel`). In both modes a sign-in's 401
 is answered as the Test probe's is: renewed once, `auth` when OpenAI refuses
 the grant or the renewed token is refused too, `unreachable` while OpenAI
 can't be reached. The answer is always in-body
-(`{configured, ok, auth?, kind?, error?}`). A failure turns its
-connection's status dot red in Settings with the fix, and the first one
+(`{configured, ok, auth?, kind?, error?}`). A failure becomes its
+connection card's status in Settings, with its fix, and the first one
 renders as a warning strip in the chat window with the chat error card's
 headline for its `kind` ("OpenAI rejected the API key"; see "Chat
 endpoint") and a Fix… button that opens that entry's form (Settings →
@@ -163,12 +164,13 @@ reads normalized subscription windows (`used_percent`, `remaining_percent`,
 and reset time) without exposing the bearer token or key. Opening an AI
 pane queries them automatically for those connections (`quota` on each
 of `GET /api/ai/settings`' providers, which the client reads as
-`provider.quota`; the Usage button remains available for a manual
-refresh), and Settings → AI → Usage draws them in its Subscriptions tile.
-Each window is one compact summary line above the same progress meter used
-for storage quota, filled by the percentage used. Each provider row also
-opens its model configuration, where models can be fetched, added, or
-removed. A connection without a reader gets an explicit unavailable result,
+`provider.quota`; Usage's Refresh reads them again). Settings → AI →
+Usage draws every window under Plans, a compact summary line ("38% left ·
+resets Fri 3:00 PM", `planWindows` in `settings/planWindows.js`) above the
+same progress meter used for storage quota, filled by the percentage used;
+a Models connection card says the tightest window in one line that leads
+there. Each card's Edit… opens its model configuration, where models can
+be fetched, added, or removed. A connection without a reader gets an explicit unavailable result,
 because pay-per-token providers do not share a portable quota API. A
 rejected credential answers in-body (`{available: false, auth: true}`, "sign
 in again" for a sign-in, "update it" for a key), and a status the reader
@@ -201,15 +203,16 @@ sync never copies it, and only the two writes below change it:
   a paper names, its own reading of the metadata, the slide citation),
   `translate` (PDF translation: a model, or a set-up service as
   `engine:<id>`) and `ink` (Redraw as shapes and Convert to text).
-  Dictation is no task: it keeps its own transcription pref, and
+  Speech to text (dictation and recording transcripts) is no task: it
+  keeps its own transcription pref, and
   `/api/ai/models`' `transcriber` names the connection it goes through
   (`transcriber_of`, the chat model's connection first).
 - **A pick** is a registry id, or `""` to follow the chat model. The chat's
   own `""` is the first model offered, the account's own before the
   server's.
 - **`favorites`**: the chat models, at most 50: the models the chat's
-  chip offers beside the one in use, which Settings → AI → Models lists
-  as Chat models ("The model menu").
+  chip offers beside the one in use, set by the star in any model menu
+  ("The model menu").
 - **`chat_migrated`**: the chat pick is still the one migration step 71
   wrote from the old one-connection pref, `ai-provider` (that entry's first
   model).
@@ -386,7 +389,7 @@ in a column of its own (`data-fact`, a subgrid), under the model's name on
 a phone. Its star, a `ctlBtn` sized to
 `--ctl-icon-btn-xs`, adds the model to the chat models or takes it off. A task row whose pick is missing
 turns its trigger amber (`.aiTaskMissing .uiSelectBtn`), and so does
-Dictation's when nothing transcribes.
+Speech to text's when nothing transcribes.
 
 The facts are `/api/ai/models`' `context`, `images` and `price` per model,
 from the caches alone (`ai_catalog.facts`: a cold cache gives nulls and
@@ -394,14 +397,14 @@ starts its fetch for the next read; `price` only for billing `api`). No
 model name or price is written in the code, and an unknown fact is left
 out.
 
-Settings → AI → Models has a **Chat models** row under Chat (`ChatModels`
-in `ai/ModelMenu.jsx`): the models the chat's model chip switches between.
-Each model is a chip with its connection's logo and a remove button. One no longer offered stays,
-marked unavailable, until it is removed. "Add model…" opens the model
-menu: a pick adds the model and closes the menu, and a star adds or
-removes a model and leaves the menu open. Both writes are
-`favorites_add` / `favorites_remove` ("Models for each task"). The Chat
-row above it is still the one model a new chat starts with.
+The chat models, the models the chat's model chip switches between, are
+set where they are listed: a star in any model menu (a task's in Settings
+→ AI → Models, the chip's All models…) adds one or takes it off, and the
+menu stays open for the next. One no longer offered stays in the menus'
+Chat models group, marked unavailable, so its star can come off. The
+writes are `favorites_add` / `favorites_remove` ("Models for each task").
+Settings has no row of its own for them; the Chat row is the one model a
+new chat starts with.
 
 ### The model chip
 
@@ -431,7 +434,8 @@ above it (a `MenuSelect` whose `listbox` slot is the panel, `popup`
 
 A model with neither levels nor Fast has the list alone, and a pick closes
 it. The levels' names are `effortLabel`'s (`chat/modelPrefs.js`: "Low" …
-"Extra high", "Max"), in the panel, the chip, a reply's foot and Settings.
+"Extra high", "Max"), in the panel, the chip, a reply's foot and Settings ›
+Language & translation's effort.
 Who answers is not the chip's: that is the header's agent picker ("The
 picker").
 
@@ -449,11 +453,15 @@ pure, `tests/aiServices.test.mjs`), with a search box over them:
   endpoint" and its API format.
 
 A vendor's presets in one group are one tile, and its plans (`plan`) are a
-segmented control under it (Qwen's international and China endpoints).
+segmented control under it (Qwen's international and China endpoints,
+named International and China, `planWords`, each plan's full name its
+tooltip).
 Each tile (`GlyphChoices`, settings/SettingsKit.jsx) is the logo beside the
-name and, under it, the billing tag, every tile one height and as many to
-a row as fit (two in the dialog, one on a phone); each group's caption has
-its icon (a subscription's sparkles, a key, a computer). A preset's
+name and, under it, what tells it apart from its group's other tiles
+(`cardHint`: "International · China" for a vendor's two endpoints, never
+the billing word the group's caption says), every tile one height and as
+many to a row as fit (two in the dialog, one on a phone); each group's
+caption has its icon (a subscription's sparkles, a key, a computer). A preset's
 `note`, or a protocol's (`Protocol.note`, sent with the protocols: the
 Gemini sign-in's terms warning), is a line under its tile's plans. The
 chat's setup card keeps its own tiles (`aiServiceTiles` in
@@ -639,8 +647,8 @@ stream shapes.
 
 ### Shared provider entries
 
-An admin can add provider entries for the whole server (Settings → Server →
-Shared AI provider, `/api/admin/ai-providers*`), so the members of a lab do
+An admin can add provider entries for the whole server (Settings → AI →
+Models › Shared with everyone, `/api/admin/ai-providers*`), so the members of a lab do
 not each need a key. A shared entry has an account entry's shape (`id, name,
 protocol, api_key, base_url, models, test_model, created_at`, plus `oauth`
 for a sign-in) and an `access`, who may use it (below). It holds an API
@@ -1362,7 +1370,7 @@ was the size.
 ### Reasoning effort
 
 The chat keeps ONE preferred effort (the account pref `chatEffort`, set from
-the composer's model chip or Settings → AI → Chat) and sends each
+the composer's model chip, its one control: Settings has no row for it) and sends each
 model the level it takes. `GET /api/ai/model-info` names a model's levels,
 lowest first, looked up live like its context window
 (`ai_catalog.reasoning_efforts`): the entry's own listing first
@@ -1379,7 +1387,10 @@ nearest level the model does (a tie goes to the lower), so `xhigh` becomes
 has it. The chip shows that effective level beside the model's name. The
 server accepts `EFFORT_ORDER` (none … max) and drops anything else. The
 translated view asks for the model's lowest level unless Settings →
-Translation names one ([translation.md](translation.md) "The server").
+Language & translation names one (Reasoning effort under Translate with,
+that model's own levels, as the chip's), and sends it by the same rule:
+the nearest level the model takes (`chat/modelPrefs.js` `sentEffort`,
+[translation.md](translation.md) "The server").
 
 Every reply names what answered it: the stream's `{"model": {id, name,
 effort, speed, tools}}` line (after `{context}`) is saved on the reply as
@@ -1405,8 +1416,9 @@ OpenAI's and Codex's `service_tier`. The names a request carries are
 premium low-latency route, around twice the price per token), or "" for the
 provider's usual routing, which leaves the field out. The chat runs fast or
 not: one account pref covers every model, `chatSpeed` ("" or `fast`), the
-model chip's Fast button and Settings → AI → Chat's Fast; a profile that
-still holds `flex` reads as "". The translated view's speed keeps both
+model chip's Fast button, its one control; a profile that
+still holds `flex` reads as "". The translated view's speed keeps both,
+Settings → Language & translation offering the tiers the model has
 ([translation.md](translation.md)).
 
 Each wire maps those canonical names to its own (`Protocol.speeds`,
@@ -1521,7 +1533,7 @@ numbered lines around it with the message, as a PDF passage's window
 
 **How much is quoted.** A selection is what the user asks about, so it gets
 the single-paper budget the request carries (`context_char_limit`,
-Settings → AI → Chat → Context size, 60,000 characters by default): a dozen
+Settings → AI → Chat › What a message reads › Single paper, 60,000 characters by default): a dozen
 dense PDF pages, where a page runs 3,000 to 5,000 characters. The question
 quotes the selected PDF passages and the selected note text within that one
 budget (`passage_budget`, `quoted_shares`). It is shared by `fair_shares`:
@@ -1697,7 +1709,7 @@ row: Enter keeps, Escape leaves it) and Move up / down.
   A reload loses it, as Codex's.
 - **Steer** hands a queued message to the reply under way. What a message
   sent while a reply runs does is the account's **follow-up** preference
-  (`chatFollowUpMode`, Settings → AI → Chat, Codex's "Follow-up behavior"):
+  (`chatFollowUpMode`, Settings → AI → Chat › Sending, Codex's "Follow-up behavior"):
   Steer, the default, which queues and steers at once, or Queue. Enter, the
   send button and a dictation's ↑ do what it says, Ctrl/⌘+Enter
   (`enterKey.js` `othersOnEnter`) the other (`followUpSteers`), as in
@@ -2005,9 +2017,9 @@ a block chip.
 
 Reasoning models burn invisible tokens — keep `max_tokens` generous (empty
 responses raise with the finish reason). `/api/ai/models` feeds the chat
-panel's model chip and the prompt editor (four editable prompts: chat system,
-metadata extraction, PPT citation — defaults in `ai.py` — and the library-agent
-base prompt, default in `ai_tools/prompt.py`).
+panel's model chip and the prompt editor (four editable prompts: Chat system
+prompt, Metadata extraction, Slide citation — defaults in `ai.py` — and With
+tools, the library agent's base prompt, default in `ai_tools/prompt.py`).
 
 ### Pictures
 
@@ -2048,7 +2060,7 @@ wires (`OPENAI_PICTURE_TOKENS`). The window estimate counts that
 (`prompt_tokens(picture_tokens=)`).
 
 **One budget.** `max_pictures` is one budget for all of a message's
-pictures (Settings → AI → Chat → "Pictures per message",
+pictures (Settings → AI → Chat › What a message reads › "Pictures per message",
 `gamma-chat-pictures`; default `DEFAULT_BUDGET` 12, at most `MAX_BUDGET`
 64). `fit` fills it in `GROUP_ORDER`: the user's pictures, then selection
 crops, then attached handwriting, then area highlights. `MAX_AREA_CROPS`
@@ -2153,7 +2165,7 @@ What it can reach depends on where the chat is opened — every chat declares an
 The request also carries `permissions`, the tool map of the chat's KIND with
 one state per permission (see below), and `granted`, the permissions this
 conversation allowed on an approval card. Optional `agent_system` is a custom base
-prompt (the Prompts pane's "Library agent" entry, default
+prompt (Settings → AI → Chat › Prompts' "With tools" entry, default
 `ai_tools.AGENT_PROMPT` via `/api/ai/models`). The scope and permission lines
 are always appended mechanically to the base prompt, so a custom prompt can
 change the agent's style but not widen its reach. Everything off (or no/invalid
@@ -2178,28 +2190,28 @@ owner, and through an integration token only a write-scope one. A workspace view
 token gets the reading tools only (the prompt then says changes are not
 available here), and `run_agent_tool` refuses a changing tool called anyway.
 
-### Permissions and knobs (Settings → AI → Tool usage)
+### Permissions and knobs (Settings → AI → Tools & permissions)
 
 The **Assistant tools** switch (`gamma-ai-agent-enabled`, default on)
-governs tool use in every chat. The **Tools** switch in the chat header's
-settings popover (the settings kit's `Toggle`, over the kind's
-permissions, guide anchor `chat.tools`) edits the same account
+governs tool use in every chat. The chat header's settings popover has the
+same switch in the same words (the settings kit's `Toggle`, over the kind's
+permissions, guide anchor `chat.tools`), editing the same account
 preference; New chat does not reset it.
-Under the permission table, **Fetch blocked papers in the background**
+In Web, **Fetch blocked papers in the background**
 (`gamma-ai-fetch-background`, default on) lets a blocked fetch's card hand
-the page to Gamma Connector without a click, and **Read long papers with a
-helper** (`gamma-ai-delegate-reads`, default on) offers `read_paper`, which
-gives one document to a second agent and keeps only its cited answer
-([ai_tools.md](ai_tools.md#read_paper)). **Marks of kept changes**
-(`gamma-ai-mark-minutes`, `aiMarkMinutes`) is how long an agent's change
-the person kept stays marked in its note
+the page to Gamma Connector without a click. In Replies & review, **Read long
+papers with a helper** (`gamma-ai-delegate-reads`, default on) offers
+`read_paper`, which gives one document to a second agent and keeps only
+its cited answer ([ai_tools.md](ai_tools.md#read_paper)), and **Marks of
+kept changes** (`gamma-ai-mark-minutes`, `aiMarkMinutes`) is how long an
+agent's change the person kept stays marked in its note
 ([Reviewing an agent's changes](#reviewing-an-agents-changes)). It is 1, 5
 or 15 minutes, an hour, a day, or Until I clear them, a minute by default.
 All three are account-wide, not per-chat-kind: they change how a tool's
 work shows rather than what a chat may reach.
 
 Which tools a chat may use is configured per chat KIND — there are three
-(`CHAT_KINDS` in `app/prefDefs.js`, `CHAT_KIND_ROWS` in `settings/AssistantTools.jsx`):
+(`CHAT_KINDS` in `app/prefDefs.js`, their names `CHAT_KIND_TEXT` in `chat/toolCatalog.js`):
 
 - **Folder chat** — the home/folder view (`agent_scope: "folder"`).
 - **PDF chat** — a page with a PDF attached (`agent_scope: "page"`).
@@ -2224,19 +2236,25 @@ or Off. Every other permission takes all three states, the deletions too:
 each deletion records what its revert needs ([ai_tools.md](ai_tools.md)
 "Reverting a note change"), so whether it asks first is the user's choice.
 
-Settings → AI → Tool usage → Tools compares permissions in a table: named, explained
-rows grouped into **Read your library**, **Web research**, and **Make changes**,
-with a column for each chat kind. Each cell is a state menu whose icon shows
-the state: a green check, the accent's question mark, a muted ban.
-Unavailable tools show a dash. On narrow panes, each tool's labeled menus
-sit below its description. Each column offers four presets:
+Settings → AI → Tools & permissions → Tools gives each chat kind a row
+whose menu offers four presets (`settings/ToolAccess.jsx`, the words and
+glyphs of `PRESETS` in `settings/AssistantTools.jsx`), each choice saying
+what it allows:
 
 - **Read library**: library reading only.
 - **Read & search**: reading, web search and fetching.
 - **Ask before changes**, the default: also the changing tools, each asking first.
 - **Allow all**: everything without asking, the deletions included.
 
-Individual changes show **Custom**. The stored map is account-synced. Its
+A kind whose tools are set one by one reads **Custom**, which its menu
+then offers too. Under the kind rows, **Each tool** unfolds the comparison
+table (`AgentToolMatrix`), which sets one tool at a time and offers no
+presets: named, explained rows grouped into **Read your library**, **Web
+research**, and **Make changes**, with a column for each chat kind whose
+head only names it. Each cell is a state menu whose icon shows the state:
+a green check, the accent's question mark, a muted ban. Unavailable tools
+show a dash. On narrow panes, each tool's labeled menus sit below its
+description. The stored map is account-synced. Its
 localStorage JSON is `gamma-ai-agent-perms` = `{folder, pdf, notes}` →
 `{list, read, block_read, view, search, show, skills, web_search, web_read,
 publisher_cookies, save, create, rename, move, restore, delete, organize,
@@ -2291,16 +2309,17 @@ choice. Turning cookie use off does not disconnect publishers or affect
 interactive PDF saves. **Use skills on its own** (`skills`, Allow or Off,
 default Allow) arms `load_skill`, where the account has a skill the
 assistant may load; Off leaves "/" working. One skill at a time is the same
-choice in Settings → AI → Chat: the editor's *The assistant may use it on
-its own* for the account's own, *Only from /* for a built-in
+choice in Settings → AI → Chat: a skill's *How /name is offered*,
+*Assistant may use it* or *Only when typed*
 ([skills.md](skills.md#load_skill-the-agent-loads-a-skill-itself)). Plus:
 
-- **Tool rounds** (`gamma-ai-tool-rounds` → request `tool_rounds`, default 32,
+- **Tool rounds** (Replies & review; `gamma-ai-tool-rounds` → request `tool_rounds`, default 32,
   user-tunable 1–100) — provider round-trips one message may use.
-  **Unlimited rounds** (`gamma-ai-tool-rounds-unlimited` → request
+  Its **Unlimited** switch ("Unlimited rounds", `gamma-ai-tool-rounds-unlimited` → request
   `tool_rounds_unlimited: true`) lifts them and the change limit for a
   streamed reply ("The tool loop").
-- **Read window** (`gamma-ai-read-chars` → request `read_char_limit`, default
+- **Read window** (Settings → AI → Chat › What a message reads, beside the
+  other text budgets; `gamma-ai-read-chars` → request `read_char_limit`, default
   20 000) — the most document text one `read_page` call may return, and the
   cap on the notes it shows; long papers are read in windows of this size.
 
@@ -2384,13 +2403,13 @@ In the chat, a model with a "no tools" verdict shows a **No tools** chip
 before the model chip while the chat would use tools, with the reason on
 hover. A click checks it again: Test with `tools_model`, on an own
 connection or by an administrator; anyone else is told an administrator can
-check it in Settings → Server. The model chip's panel lists it as "model ·
+check it in Settings → AI → Models. The model chip's panel lists it as "model ·
 no tools" (`modelLabel` in `chat/modelPrefs.js`), the model menu tags the row
 "no tools" ("The model menu"), and the agent's intro and
 placeholder give way to the plain chat's. A reply that brings a verdict the
 registry didn't have reads `/api/ai/models` again, so the chip shows at once.
-In Settings → AI → Models' connection cards (and Settings → Server's shared rows), each
-model tag carries a check (calls tools), a ban (no tools, with the reason and
+In Settings → AI → Models' connection cards (the shared ones under Shared with everyone too), each
+model chip carries a check (calls tools), a ban (no tools, with the reason and
 date) or nothing (not checked yet), and a click on the tag checks that model
 again; the list is read again after it.
 
@@ -2834,8 +2853,8 @@ Changes in Settings and MCP's `undo_change`. The research behind it:
     does a press on the change's row in the chat, but not on an undone
     one's: nothing stands to unfold.
   - The mark stays until the person clears it (Clear marks) or its time is
-    up. The time is **Marks of kept changes** in Settings → AI → Tool
-    usage: a minute by default, longer, or until cleared.
+    up. The time is **Marks of kept changes** in Settings → AI → Tools &
+    permissions › Replies & review: a minute by default, longer, or until cleared.
   - A mark unfolded when its time comes stays until it is folded.
 
 **The journal** (`gamma/agent_changes.py`, the table `agent_changes` in the
@@ -3352,7 +3371,8 @@ cost and Settings → AI → Usage what a month cost. Code: `gamma/ai_usage.py`,
   are cached like the Codex version (6 h; a failed lookup retried after
   10 min, the last good answer kept). A model neither knows gets `null`: no
   ring, and the popover shows the token count alone. The client asks once
-  per model per page load (`useModelInfo` in `ChatDock.jsx`). The ring
+  per model per page load (`ai/modelInfo.js` `useModelInfo`, one cache for
+  the chat and App's translation requests). The ring
   turns red past 80%; clicking it opens the chat-settings popover, whose
   Tokens section spells the figure out (`contextUsed`).
 - **Shown.** `GET /api/ai/usage?period=&kind=` (`ai_usage.summary`):
@@ -3381,40 +3401,46 @@ cost and Settings → AI → Usage what a month cost. Code: `gamma/ai_usage.py`,
   `SettingsAiUsage.jsx`) reads `/api/ai/usage` through the dialog's store
   (`useSettingsRead(usageOf(period, kind))`; `PANE_READS.usage` reads the
   month as the pane opens, [settings.md](settings.md#what-a-pane-reads)).
-  Refresh sits on the pane's head, then the period: 7 days, 30 days, 12
-  months, All. The tiles (`StatText` in a `.setStats.fit` row) sum the
-  period over every task (`totals`):
+  One period drives the whole pane: 7 days, 30 days, 12 months, All, with
+  Refresh at the line's end. The tiles (`StatText` in a `.setStats.fit`
+  row) sum the period over every task (`totals`):
   - **Est. API spend**: the known cost of the pay-per-token calls; "—" when
     none had a price, never $0; "N calls without a price" when some had
     none; "N earlier calls have no price" for rows of unknown billing.
-  - **Subscriptions**: their tokens and calls, and the quota bars of each
-    subscription connection with a quota reader, read once as the pane
-    shows them.
-  - **Shared**: the tokens through the server's connections. The **Shared
-    allowance** row follows the tiles while a shared entry applies ("12k
-    of 50k tokens in the last 24 h", a red "used up" tag once spent).
-  - **Tokens**: in, out, calls, cached %.
+  - **Tokens**: in and out, the cached share.
+  - **Calls**: how many, and the tokens a call.
+  - **Subscriptions**: their tokens and calls; it leads to Plans.
+  - **Shared**: the tokens through the server's connections, and while a
+    shared entry applies the allowance ("12k of 50k tokens in the last
+    24 h" with its meter, red once used up).
 
-  The chart (`UsageChart.jsx`, its arithmetic `usageChartData.js`) has a
-  bar per UTC day (the latest 30) or per calendar month (the latest 12,
-  the current one partial, each the sum of its days), stacked by billing (api, subscription, shared,
-  local, unknown), in Cost, Tokens or Calls. Cost stacks the api calls
-  alone. A legend shows when more than one kind does, and the selected
-  bar's line spells out each kind's share. Choosing a period sets the
-  interval (daily for 7 and 30 days, monthly for 12 months and All), which
-  its own menu still changes. The arrow keys select bars, Home and End the
-  first and last; the chart fits narrow screens without scrolling. **By
-  model** is a sortable table: model and connection, calls, in, out,
-  cached, est. cost, or the billing tag for a row nobody pays per token
-  for. Its task chips read the API again with `kind`: they narrow By model
-  alone, which gains a Total row (`kinds[kind]`), while the tiles stay the
-  period's. **By
-  task** has the same columns per kind. Reset sits under the chart; a guest
-  sees the pane without it.
+  The first three are the chart's tabs: pressed tiles, the one on is what
+  the chart draws. The chart (`UsageChart.jsx`, its arithmetic
+  `usageChartData.js`) follows the period (`chartSpan`): a bar per UTC day
+  for 7 and 30 days, per calendar month for 12 months (the current one
+  partial, each the sum of its days), and for All a month since the first
+  call (as many as the 365-day calendar holds), or the last 30 days by day
+  while the history is a month or less. Its bars stack by billing (api,
+  subscription, shared, local, unknown); cost stacks the api calls alone.
+  A legend shows when more than one kind does, and the selected bar's line
+  spells out each kind's share; the footer says what a bar is, since when,
+  and how long counts are kept. The arrow keys select bars, Home and End
+  the first and last; the chart fits narrow screens without scrolling.
+  **Plans** lists each subscription connection with a quota reader, its
+  windows as meters. **By task** is a sortable table of the period per
+  task; a task's name is a button that reads the API again with `kind` and
+  narrows **By model** to it, which gains a Total row (`kinds[kind]`) and
+  a chip on its rule that shows every task again, while the tiles stay the
+  period's. By model has the model and connection, calls, in, out, cached
+  and est. cost, or the billing tag for a row nobody pays per token for.
+  Each table shows its first eight rows and Show all. Reset token usage
+  sits in the pane's Danger zone; a guest sees the pane without it. Before
+  the first call (`first_at` empty) the pane says so in one line instead,
+  with the Shared tile and Plans when they apply.
 
   Only pay-per-token calls are shown in dollars. Nobody pays per token for
-  a subscription: its cost is the plan, and the quota bars show how much of
-  it is used. A shared connection costs the member nothing and the
+  a subscription: its cost is the plan, and Plans shows how much of it
+  is used. A shared connection costs the member nothing and the
   allowance meters it. Claude Code, OpenClaw and OpenCode Go show them the
   same way ([research/ai-model-settings.md](../research/ai-model-settings.md)).
   An unpriced call is counted as such, never as $0, and the spend is an

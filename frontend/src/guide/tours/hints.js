@@ -16,7 +16,7 @@ export const mathKeys = {
 };
 
 // Enter broke a line in a note that has text, on an account whose Enter
-// makes a new line (Settings → Keyboard; the default makes a note): which
+// makes a new line (Settings → Reading & editing › Notes; the default makes a note): which
 // key makes a note there is not obvious. Retired once the user has made a
 // note with the right key.
 export const newNoteKey = {

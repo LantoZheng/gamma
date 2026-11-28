@@ -1582,7 +1582,7 @@ export async function chatNavigationScenarios(env) {
       // The pill says which limit and where to lift it.
       await pill("Stopped at the tool-round limit").click();
       await note("used its 32 tool rounds").waitFor();
-      assert((await note("used its 32 tool rounds").innerText()).includes("Settings / AI / Tool usage / Tool limits"),
+      assert((await note("used its 32 tool rounds").innerText()).includes("Settings / AI / Tools & permissions / Tool rounds"),
         "the pill names where the limit is set");
 
       // The chat never speaks in the user's name by itself, nor over a draft.

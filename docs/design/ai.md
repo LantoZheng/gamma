@@ -168,7 +168,7 @@ restored, has *Undo* and *Redo*, in any order, and *Keep* while it waits
 for review. Undoing keeps later edits by others. If someone changed the
 agent's text since, undoing stops and shows what would be lost. A kept
 change to a note or a PDF page leaves a mark there for a while (Settings →
-AI → Tool usage → Marks of kept changes), which unfolds it again.
+AI → Tools & permissions → Marks of kept changes), which unfolds it again.
 
 ## Papers from the web
 

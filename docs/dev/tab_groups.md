@@ -59,7 +59,8 @@ the page fills the work area as it always did.
   note edits it. Where each button stands while split is the user's: a
   right-click (or a held finger) on it offers *Show on the top bar* and
   *Show in each pane*, and Settings → Toolbars › Top bar has the same
-  choice per row ([settings.md](settings.md#bars-order-and-modes)). A
+  choice in each button's card, *While side by side*, or a drag on its
+  Side by side preview ([settings.md](settings.md#bars-order-and-modes)). A
   right-click on a pane's strip offers *Join panes*.
 - **The Notes window.** It shows the notes of the page on screen when that
   page has a PDF (or a notebook). While the page on screen has its notes

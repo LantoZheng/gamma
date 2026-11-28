@@ -88,6 +88,18 @@ test("no theme's text contrast gets worse than the baseline", () => {
   assert.deepEqual(worse, [], "contrast fell below the baseline (node tools/themes.mjs shows the table)");
 });
 
+// Settings' hints, counts and list feet are information at 10-11 px: the
+// hint tone (the dialog's --text-muted) reads AA on a section card and on
+// the pane in every theme, a floor no baseline can lower.
+test("the hint tone reads 4.5:1 on a card and on the pane in every theme", () => {
+  const table = contrastTable(TOKENS);
+  for (const [theme, row] of Object.entries(table)) {
+    for (const pair of ["text-hint / bg-block", "text-hint / bg-surface"]) {
+      assert.ok(row[pair] >= 4.5, `${theme}: ${pair} is ${row[pair]}`);
+    }
+  }
+});
+
 test("the desktop shell and the extension carry the same tokens and font as the app", () => {
   for (const [from, to] of TOKEN_COPIES) {
     assert.ok(sameCopy(from, to),

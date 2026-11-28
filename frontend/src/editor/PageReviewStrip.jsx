@@ -1,7 +1,7 @@
 // The strip at the foot of a page's notes while agents' changes are marked
 // on it (chat/noteReview.js). While some wait for review (made without
 // asking): how many, Undo All and Keep All. Else, the kept ones' marks (for
-// as long as the account lets a mark stay, Settings → AI → Tool usage): how
+// as long as the account lets a mark stay, Settings → AI → Tools & permissions): how
 // many, and Clear marks, which takes the marks away and leaves the changes
 // (their rows in the chat still undo them). ‹ and › step through the
 // changes in the page's order (its tree's, notes under a folded one

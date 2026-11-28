@@ -231,7 +231,7 @@ export const RULES = [
   ["frontend/src/chat/**", [...CHAT, "ink-zoom", "text-search", "text-anchors", "remote-chat"]],
   // the Inbox notifications row
   ["frontend/src/settings/SettingsAppearance.jsx", ["settings", "i18n", "mirror", "cloud-sign-in", "mcp", "publish", "triggered-guide", "ipad", "inbox", "zotero-link"]],
-  // the Zotero link's dialog, opened from Workspaces › Clones and Zotero links only (the Account row is SettingsZotero.jsx, below)
+  // the Zotero link's dialog, opened from Workspaces › Zotero only (the account's row is SettingsZotero.jsx, below)
   ["frontend/src/settings/ZoteroLinkDialog.jsx", ["zotero-link"]],
   // the translation speed and Keep translations, which the translated view's scenario sets
   ["frontend/src/settings/SettingsTranslation.jsx", ["settings", "i18n", "mirror", "cloud-sign-in", "mcp", "publish", "triggered-guide", "ipad", "zotero-link", "translation"]],
@@ -247,12 +247,14 @@ export const RULES = [
   ["frontend/src/settings/CitationStyles.jsx", ["settings", "i18n", "citations"]],
   // ipad: Apple Pencil, under its host; android: the Stylus section and the server inside the app (SettingsServer.jsx)
   ["frontend/src/settings/SettingsTextRecognition.jsx", ["settings", "i18n", "mirror", "cloud-sign-in", "mcp", "publish", "triggered-guide", "ipad", "android", "zotero-link", "scan-layer"]],
+  // the Server pane, whose Files & scans section draws the text recognition rows
+  ["frontend/src/settings/SettingsServer.jsx", ["settings", "i18n", "mirror", "cloud-sign-in", "mcp", "publish", "triggered-guide", "ipad", "android", "zotero-link", "scan-layer"]],
   ["frontend/src/settings/**", ["settings", "i18n", "mirror", "cloud-sign-in", "mcp", "publish", "triggered-guide", "ipad", "android", "zotero-link"]],
   // the sync pill and its popover, the conflict cards: a clone's, a publication's, a Zotero link's
   ["frontend/src/collaboration/MirrorPopover.jsx", ["mirror", "publish", "zotero-link"]],
   ["frontend/src/collaboration/MergeResolver.jsx", ["mirror", "zotero-link", "vaults"]],
   ["frontend/src/collaboration/conflictKinds.js", ["mirror", "zotero-link", "vaults"]], // the conflict card's words
-  // which API a clone, a publication or a Zotero link calls: the pill, its popover, Settings' Clones and Zotero links
+  // which API a clone, a publication or a Zotero link calls: the pill, its popover, Settings › Workspaces' synced rows
   ["frontend/src/collaboration/syncLinks.js", ["mirror", "publish", "settings", "zotero-link"]],
   // a Zotero-linked page's PDF card and read-only badges
   ["frontend/src/collaboration/ZoteroPage.jsx", ["zotero-link"]],
@@ -304,7 +306,7 @@ export const RULES = [
   // Export dialog's Bibliography (transfers); citations drives each of them, the library's and a
   // quote's copies and Settings → Citations
   ["frontend/src/citations/**", ["notes-pdf-share", "transfers", "settings", "citations"]],
-  // the Zotero account and links' calls (Account & sync › Zotero, the link dialog)
+  // the Zotero account and links' calls (Workspaces › Zotero, the link dialog)
   ["frontend/src/transfers/zoteroApi.js", ["settings", "mirror", "zotero-link"]],
   // the files a native app was given, which only the ipad and android stand-in shells hand over
   ["frontend/src/transfers/openedFiles.js", ["ipad", "android"]],
@@ -477,8 +479,8 @@ export const RULES = [
   ["backend/gamma/markdown_*.py", EXPORTS],
   ["backend/gamma/obsidian_export.py", EXPORTS],
   ["backend/gamma/logseq_*.py", EXPORTS],
-  // the Zotero link (docs/dev/zotero_sync.md): the Account pane's Zotero row reads the account (and whether
-  // it may sign in); the Workspaces pane lists the links beside the clones; an import asks whether a link
+  // the Zotero link (docs/dev/zotero_sync.md): the Workspaces pane's Zotero account row reads the account (and
+  // whether it may sign in); the Workspaces pane lists the links beside the clones; an import asks whether a link
   // keeps its workspace (zotero_sync.get_link); the link's engine shares the Zotero import's note and
   // record rules; the rest (the engine, its Zotero client, zotero_schema.json) only the scenario drives
   ["backend/gamma/routers/zotero.py", ["zotero-link", "settings"]],
@@ -525,7 +527,7 @@ export const RULES = [
   ["backend/gamma/routers/notices.py", ["settings"]],
   ["backend/gamma/version.py", ["settings"]],
   ["backend/gamma/server_settings.py", ["settings", "mcp", "cloud-sign-in"]],
-  ["backend/gamma/routers/admin.py", ["settings", "mcp", "cloud-sign-in", "scan-layer"]], // scan-layer: Server › Text recognition
+  ["backend/gamma/routers/admin.py", ["settings", "mcp", "cloud-sign-in", "scan-layer"]], // scan-layer: Server › Files & scans
   ["backend/gamma/routers/shares.py", ["notes-pdf-share", "publish", "collab", "inbox", "cloud-sign-in", "sub-pages"]],
   // a share's invitations by Gamma Cloud username (claimed on every cloud sign-in) and its Inbox item
   ["backend/gamma/shares.py", ["notes-pdf-share", "publish", "collab", "inbox", "cloud-sign-in", "sub-pages"]],

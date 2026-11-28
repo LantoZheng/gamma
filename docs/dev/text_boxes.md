@@ -648,7 +648,8 @@ A Zotero box is that textarea's twin.
   macOS Preview, which may draw its own look from `/Contents`, `/DA`, `/C`.
 - A box's child notes, a sticky note's replies among them, are not in the
   annotated PDF: a FreeText's `/Contents` must be the text it shows.
-- With *Keep originals* (not the default), a box imported from the file and
+- With *Keep in file* (Settings → Reading & editing › Opening & replacing
+  PDFs › Annotations inside a PDF; not the default), a box imported from the file and
   deleted here leaves its embedded original in the export: nothing records
   a deleted block. The default strips the original at import, so it goes.
 - Import drops a callout's line and arrow. A foreign text's leading

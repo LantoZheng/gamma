@@ -140,7 +140,7 @@ function SaveCopy({ primary }) {
         {personal.length ? personal.map(row) : <p className="standbyText">{t("There is no workspace to save yet.")}</p>}
       </Section>
       {shared.length ? <Section title={t("Shared")}>{shared.map(row)}</Section> : null}
-      <p className="standbyHint">{t("To open one there: Settings → Workspaces → Data → Restore from a backup.")}</p>
+      <p className="standbyHint">{t("To open one there: Settings → Workspaces, a workspace's ⋯ menu → Restore from a backup.")}</p>
     </>;
   }
   return <>
