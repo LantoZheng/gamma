@@ -65,6 +65,7 @@ export const GROUPS = [
   { id: "notebooks", files: ["notebooks.mjs"], s: 27 },
   { id: "recording", files: ["recording.mjs"], s: 27 },
   { id: "pen", files: ["pen.mjs"], s: 25 },
+  { id: "review", files: ["review.mjs"], s: 25 }, // measured in a run of three workers, not yet from CI
   { id: "mentions", files: ["mentions.mjs"], s: 24 },
   { id: "chat-skills", files: ["chatSkills.mjs"], s: 24 },
   { id: "collab-soak", files: ["collabSoak.mjs"], s: 23 },
@@ -112,6 +113,9 @@ const INK = ["ink", "ink-editing", "ink-shapes", "ink-zoom", "ink-ai", "pen", "p
 // what a page surface carries (ink, text boxes and pictures) and the tool strip, whose anchors the ink tour uses;
 // ink-ai: Convert to text places a text box
 const MARKUP = ["ink", "ink-editing", "ink-shapes", "ink-zoom", "ink-ai", "pen", "pdf-touch", "triggered-guide", "notebooks", "textbox", "pictures", "touch", "comments"];
+// what the notes' editor (src/editor/) can break (text-search: a note's line link is a pill;
+// text-anchors: a text range's row, its dot and its title)
+const EDITOR = ["notes-pdf-share", "sub-pages", "diagrams", "files", "collab", "comments", "transfers", "mcp", "guide", "triggered-guide", "textbox", "pictures", "touch", "zotero-link", "block-properties", "text-search", "text-anchors"];
 
 // [glob, groups], first match wins. `**` spans folders, `*` stays in one.
 // ALL is for what every scenario goes through (the app shell, shared UI,
@@ -167,8 +171,11 @@ export const RULES = [
   ["frontend/src/ink/selectionEdits.js", [...INK, "recording"]],
   ["frontend/src/ink/useInkSurfaces.js", [...INK, "recording"]], // the player's ink groups
   ["frontend/src/ink/inkSurfaces.js", [...INK, "recording"]],
+  ["frontend/src/ink/inkReview.js", [...INK, "review"]], // what a suggestion did to a drawing
   ["frontend/src/ink/**", INK], // inkCommands.js too: the commands' keys are ink-editing's and ipad's steps
   ["frontend/src/markup/usePictures.js", [...MARKUP, "ipad"]], // the images the iPad app is handed go through its placeInView
+  // a suggestion's frame on a PDF page or a page of paper (the chat's highlight, an MCP connection's text box)
+  ["frontend/src/markup/ReviewLayer.jsx", [...MARKUP, "chat-navigation", "mcp", "review"]],
   ["frontend/src/markup/**", MARKUP],
   ["frontend/src/notebook/**", ["notebooks", "textbox", "pictures", "touch"]],
   // the replay store every handwriting replay and a recording's player run on
@@ -195,8 +202,14 @@ export const RULES = [
   // a note's link by path, opened through the work folder it is in (the e2e explorer group)
   ["frontend/src/editor/PathLink.jsx", ["sub-pages", "notes-pdf-share", "explorer"]],
   ["frontend/src/editor/pathLinkContext.js", ["sub-pages", "notes-pdf-share", "explorer"]],
-  // (text-search: a note's line link is a pill; text-anchors: a text range's row, its dot and its title)
-  ["frontend/src/editor/**", ["notes-pdf-share", "sub-pages", "diagrams", "files", "collab", "comments", "transfers", "mcp", "guide", "triggered-guide", "textbox", "pictures", "touch", "zotero-link", "block-properties", "text-search", "text-anchors"]],
+  // the page header's Editing / Reviewing button and a suggestion's ✓ and ✗, which draw the chat's
+  // and an MCP connection's changes
+  ["frontend/src/editor/ReviewMode.jsx", [...EDITOR, "chat-navigation", "review"]],
+  ["frontend/src/editor/ReviewButtons.jsx", [...EDITOR, "chat-navigation", "review"]],
+  // the pages the account set to Reading: the header's third choice, the page locked for its writer, a
+  // chat row's Undo held on one, the PDF popup's read tools (review)
+  ["frontend/src/editor/pageReading.js", [...EDITOR, "chat-navigation", "review"]],
+  ["frontend/src/editor/**", EDITOR],
   // the account's models for each task and the model menu: the chat's model chip, Settings → AI → Models,
   // Translate with, and the model the translation and handwriting requests go to
   ["frontend/src/ai/**", [...CHAT, "settings", "translation", "ink-ai", "local-agents", "remote-chat"]],
@@ -213,7 +226,8 @@ export const RULES = [
   ["frontend/src/chat/computer/**", ["local-agents", "remote-chat", "remote-asks"]],
   // the agents the chat, the comment fields and Settings list, and the chip that picks one
   // (remote-chat: the agent a comment names on another server's page)
-  ["frontend/src/chat/agents.js", [...CHAT, "local-agents", "remote-chat", "remote-asks"]],
+  // (review: a suggestion's author named, a person's or the viewer's)
+  ["frontend/src/chat/agents.js", [...CHAT, "local-agents", "remote-chat", "remote-asks", "review"]],
   ["frontend/src/chat/useLocalAgents.js", [...CHAT, "local-agents", "settings"]],
   ["frontend/src/chat/AgentPicker.jsx", [...CHAT, "local-agents", "remote-chat", "remote-asks"]],
   ["frontend/src/chat/ModelChip.jsx", [...CHAT, "local-agents", "settings"]],
@@ -226,6 +240,9 @@ export const RULES = [
   ["frontend/src/chat/ApprovalCard.jsx", [...CHAT, "local-agents", "remote-asks"]],
   ["frontend/src/chat/AgentChanges.jsx", [...CHAT, "local-agents", "remote-chat"]],
   ["frontend/src/chat/ChatHistoryPop.jsx", [...CHAT, "local-agents", "remote-chat"]],
+  // the page's suggestions, anyone's, as the notes and the page's layers draw them, and the account's mode
+  // (mcp: a connection's drawn where they land; review: a person's and a collaborator's)
+  ["frontend/src/chat/noteReview.js", [...CHAT, "ink-zoom", "text-search", "text-anchors", "remote-chat", "mcp", "review"]],
   // ink-zoom: a selection's Transcribe reaches the chat's request; text-search: a reply's line link;
   // text-anchors: a selection of lines as the chat's chip
   ["frontend/src/chat/**", [...CHAT, "ink-zoom", "text-search", "text-anchors", "remote-chat"]],

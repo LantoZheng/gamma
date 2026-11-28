@@ -1,31 +1,21 @@
 // Settings › Tools & permissions (pane id `tools`): what the assistant may
 // do and how far it goes. Tools: the master switch, then what each kind of
 // chat may do and Each tool (ToolAccess.jsx). Web: where its web search
-// goes (OnlineSearch.jsx) and the fetch Gamma Connector finishes. Replies &
-// review: how one reply works, account-wide whatever the chat — the helper
-// for long papers, the tool rounds it may take — and how long a change it
-// made that you kept stays marked. The server's own search services, every
-// account's, are Server › Online services'. An account with no connection
-// yet is told under the master switch that none of it applies until one
-// is added, with the way to Models.
-import { MenuSelect } from "../shared/ui/Menus";
-import { t, tn } from "../shared/i18n/i18n.js";
-import { FormNotice, PaneHead, Section, Row, Toggle, UnitInput } from "./SettingsKit";
+// goes (OnlineSearch.jsx) and the fetch Gamma Connector finishes. Replies:
+// how one reply works, account-wide whatever the chat — the helper for
+// long papers and the tool rounds it may take. The server's own search
+// services, every account's, are Server › Online services'. An account
+// with no connection yet is told under the master switch that none of it
+// applies until one is added, with the way to Models.
+import { t } from "../shared/i18n/i18n.js";
+import { FormNotice, Section, Row, Toggle } from "./SettingsKit";
+import { PaneHead, UnitInput } from "./SettingsPaneKit";
 import { useSettingsNav } from "./settingsNav.js";
 import { SECTION_PREFS } from "./sectionPrefs.js";
-import { MARK_MINUTES } from "../app/prefDefs.js";
 import { ToolAccess } from "./ToolAccess.jsx";
 import { OnlineSearchSettings } from "./OnlineSearch";
-import { BookIcon, CloudDownloadIcon, HistoryIcon, RefreshIcon, SlidersIcon, SparklesIcon } from "../shared/ui/Icons";
+import { BookIcon, CloudDownloadIcon, RefreshIcon, SlidersIcon, SparklesIcon } from "../shared/ui/Icons";
 import "./settingsTools.css";
-
-// How long a kept change's mark stays, in words (prefDefs.js MARK_MINUTES).
-function markLifeWords(minutes) {
-  if (!minutes) return t("Until I clear them");
-  if (minutes % 1440 === 0) return tn("{n} day", "{n} days", minutes / 1440);
-  if (minutes % 60 === 0) return tn("{n} hour", "{n} hours", minutes / 60);
-  return tn("{n} minute", "{n} minutes", minutes);
-}
 
 // One row for the round limit: the number, then the switch that lifts it,
 // its word before it, so the row ends in its control as every row does
@@ -87,19 +77,12 @@ export function ToolsPane({ value, connections = null }) {
         title={t("When a publisher stops a chat's fetch with a sign-in or a bot check, the card hands it to Gamma Connector without a click: it opens the page in a tab beside this one, without taking the focus, and when your browser gets the PDF without you (you're signed in, or the check passes by itself) the PDF comes back to the chat and the tab closes. Switch to that tab and it stays open. When the page needs you — to sign in or solve a CAPTCHA — the card says so and brings the tab forward. Needs Gamma Connector in this browser.")}
         checked={value.fetchInBackground} onChange={value.setFetchInBackground} />
     </Section>
-    <Section title={t("Replies & review")} scope="account" prefs={SECTION_PREFS.tools["Replies & review"]}>
+    <Section title={t("Replies")} scope="account" prefs={SECTION_PREFS.tools["Replies"]}>
       <Toggle icon={BookIcon} label={t("Read long papers with a helper")}
         hint={t("A second pass reads the document and hands back a cited answer")}
         title={t("When the answer could be anywhere in a long paper, or the same question is asked of several papers, the chat gives the job to a helper on the same connection: it reads as many pages as it needs and hands back a cited answer, so the conversation carries the answer instead of the whole document. It usually costs less than reading every page in the chat, and the reply's token line counts it. Off, the chat reads every document itself.")}
         checked={value.delegateReads} onChange={value.setDelegateReads} />
       <ToolRounds value={value} />
-      <Row icon={HistoryIcon} label={t("Marks of kept changes")}
-        hint={t("How long a change you kept stays marked in its note")}
-        title={t("A change from a chat or a connected assistant that you kept, on its card or in its note, leaves a mark at the note's edge; pressing the mark shows the change again, with Undo. The mark stays this long, or until you press Clear marks; the change itself stays either way, and its row in the chat can still undo it.")}>
-        <MenuSelect label={t("Marks of kept changes")} value={String(value.aiMarkMinutes)}
-          onChange={(v) => value.setAiMarkMinutes(Number(v))}
-          options={MARK_MINUTES.map((m) => [String(m), markLifeWords(m)])} />
-      </Row>
     </Section>
   </>;
 }

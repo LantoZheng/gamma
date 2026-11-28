@@ -14,7 +14,8 @@
 // loading and failure the Gamma Cloud rows above say once.
 import React from "react";
 import { API, apiJson } from "../shared/lib/utils";
-import { FormNotice, Row, Toggle, UnitInput } from "./SettingsKit";
+import { FormNotice, Row, Toggle } from "./SettingsKit";
+import { UnitInput } from "./SettingsPaneKit";
 import { useSettingsRead } from "./settingsReads.js";
 import { useServerOptions } from "./serverOptions.js";
 import { ClockIcon, GlobeIcon, UserIcon, UsersIcon } from "../shared/ui/Icons";

@@ -19,7 +19,8 @@
 // Workspaces › Zotero; clones and Zotero links are listed there too.
 import React from "react";
 import { fmtBytes } from "../shared/lib/utils";
-import { Empty, FormNotice, PaneHead, Section } from "./SettingsKit";
+import { Empty, FormNotice, Section } from "./SettingsKit";
+import { PaneHead } from "./SettingsPaneKit";
 import { CloudIdentityRow } from "./SettingsCloudSignIn";
 import { PublishingSection, useMirrors } from "./SettingsMirrors";
 import { isPublication } from "../collaboration/MirrorPopover";

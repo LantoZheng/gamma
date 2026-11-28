@@ -3,7 +3,8 @@
 // this device draws; the pen's own gestures in a native app.
 import { MenuSelect } from "../shared/ui/Menus";
 import { T, t } from "../shared/i18n/i18n.js";
-import { PaneHead, Section, Row, Toggle, Segmented, IconChoices } from "./SettingsKit";
+import { Section, Row, Toggle, Segmented, IconChoices } from "./SettingsKit";
+import { PaneHead } from "./SettingsPaneKit";
 import { SECTION_PREFS } from "./sectionPrefs.js";
 import { DEFAULT_TOOLS, normalizeTools, sizesFor } from "../ink/ink.js";
 import { parseColor } from "../shared/model/palette.js";

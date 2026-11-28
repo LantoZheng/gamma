@@ -4,7 +4,8 @@
 // toggle (search/SearchPanel.jsx), which remembers the page's choice.
 import React from "react";
 import { T, t, tn } from "../shared/i18n/i18n.js";
-import { PaneHead, Section, Row, Toggle, Segmented, Stepper } from "./SettingsKit";
+import { Section, Row, Toggle, Segmented } from "./SettingsKit";
+import { PaneHead, Stepper } from "./SettingsPaneKit";
 import { SECTION_PREFS } from "./sectionPrefs.js";
 import { useJumpTo, useSettingsNav } from "./settingsNav.js";
 import { MATCHING_PRESETS, matchingPreset } from "./highlightMatching.js";

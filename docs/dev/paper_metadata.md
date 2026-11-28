@@ -451,7 +451,13 @@ from the entry built from it, as the fetch does) and the fallback the
 client's citation effect uses on open
 for pages whose record predates this, whose citation call failed, or whose
 metadata was just edited — one attempt per page per session, only when AI
-is configured.
+is configured. On a read-only page (a viewer's, a page set to Reading,
+[ai.md](ai.md#reading-a-page)) neither the lookup on open nor the
+citation effect runs, and the ↻ is hidden (`CitationShareSection` without
+`onRegenerate`); the stored record still shows, and the citation is made
+once the lock is lifted. On the server, the Connector's clip and the
+agent's `save_paper` start no lookup for a page the actor set to Reading
+(`routers/clip._maybe_start_metadata`).
 
 `GET /api/metadata/status` reports library-wide health (per paper: metadata
 present/failed + source/kind, extracted-text chars and index state from the

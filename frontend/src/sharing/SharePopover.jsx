@@ -64,7 +64,8 @@
 // (`status.capped`). App owns the data
 // (GET/POST/DELETE /api/pages/{id}/publish) and polls it while open.
 import React from "react";
-import { AccountPicker, Empty, IconChoices, PersonRow, Row, Section, Segmented } from "../settings/SettingsKit";
+import { Empty, IconChoices, PersonRow, Row, Section, Segmented } from "../settings/SettingsKit";
+import { AccountPicker } from "../settings/AccountPicker";
 import { EmailInviteButtons, looksLikeEmail, useAccounts } from "../settings/SettingsWorkspace";
 import { mirrorState } from "../collaboration/MirrorPopover";
 import { viaLine } from "./shareReach.js";

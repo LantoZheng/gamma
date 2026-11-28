@@ -51,6 +51,9 @@ export async function chatSkillScenarios(env) {
       assertEq(await input.inputValue(), `${listed[1]} `, "the second row's name");
       assertEq(await menu(page).count(), 0, "a pick closes the menu");
       assertEq(requests.length, 0, "choosing a skill does not send the message");
+      // The pick puts the caret after the name in the next frame (ChatComposerInput putCaret); a fill whose
+      // select-all came before it would type after the name instead of over it.
+      await input.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
       await input.fill("/sum");
       await until(async () => (await names(page))[0] === "/summarize" && !(await names(page)).includes("/review"),
         { what: "the query filters the rows" });

@@ -17,7 +17,8 @@
 import React from "react";
 import { T, t, tn } from "../shared/i18n/i18n.js";
 import { KeyboardIcon } from "../shared/ui/Icons";
-import { Empty, FormNotice, PaneHead, Row, ScopeTag, Segmented } from "./SettingsKit";
+import { Empty, FormNotice, Row, ScopeTag, Segmented } from "./SettingsKit";
+import { PaneHead } from "./SettingsPaneKit";
 import { FilterField } from "./ScrollBox.jsx";
 import { FixedKeys, KeyBinding, KeyFinder, ShortcutGroup, useGroupFolds } from "./ShortcutBrowser.jsx";
 import { fixedShown, narrowed, shortcutGroups, shortcutRows, viewCounts } from "./shortcutViews.js";

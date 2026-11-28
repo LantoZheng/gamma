@@ -15,15 +15,18 @@
 import React from "react";
 import { guideEvents } from "../guide/events.js";
 import { API, apiJson, jsonInit } from "../shared/lib/utils";
-import { CopyField, DialogButtons, Empty, Field, FormNotice, GlyphChoices, PaneHead, Row, Section, Segmented, Step, SubDialog,
-  Toggle } from "./SettingsKit";
+import { CopyField, DialogButtons, Empty, Field, FormNotice, Row, Section, Segmented, Step, SubDialog, Toggle } from "./SettingsKit";
+import { GlyphChoices, PaneHead } from "./SettingsPaneKit";
 import { Chevron, Collapse, MorphText } from "../shared/ui/MotionWidgets";
+import { GammaNavContext } from "../shared/ui/Widgets";
 import { useJumpTo, useSettingsNav } from "./settingsNav.js";
 import { ChevronRightIcon, EyeIcon, FolderIcon, FoldersIcon, HistoryIcon, KeyIcon, LinkIcon, MessageSquareIcon, MonitorIcon, PenIcon, PlusIcon,
   RefreshIcon, TrashIcon, UnlinkIcon } from "../shared/ui/Icons";
 import { ProviderLogo } from "../ai/ProviderLogo.jsx";
+import { openChange } from "../chat/AgentChanges.jsx";
 import { refusalCopy, revertRefusal } from "../chat/aiRevert.js";
 import { CHANGE_STATES } from "../chat/noteReview.js";
+import { useReadingPages } from "../editor/pageReading.js";
 import { codexSetupCommand, claudeConnectCommand, claudePluginInstallCommands, dshSetupCommand,
   claudeRemoveCommands, codexRemoveCommands, dshRemoveCommand } from "./assistantSetup";
 import { WorkspacePicker } from "./WorkspacePicker";
@@ -94,8 +97,8 @@ function AccessChip({ chip }) {
 // chips, one per workspace with its level's glyph, and its flags (asks
 // first, changes without asking, may delete notes). The chips' group is
 // named by the same in one sentence. `open` whether its changes are
-// unfolded under it.
-function ConnectionRow({ item, names, busy, open, onEdit, onChanges, onRevoke }) {
+// unfolded under it; `workspaceId` and `closeSettings` for their Open.
+function ConnectionRow({ item, names, busy, open, workspaceId, closeSettings, onEdit, onChanges, onRevoke }) {
   const kind = connectionKind(item);
   const name = connectionName(item);
   const status = connectionStatus(item);
@@ -132,28 +135,33 @@ function ConnectionRow({ item, names, busy, open, onEdit, onChanges, onRevoke })
             {access.flags.map((flag) => <span key={flag.key} className={`uiTag${flag.tone ? ` ${flag.tone}` : ""}`}>{flag.text}</span>)}
           </span>
         ) : <span className="settingDesc">{access.summary}</span>}
-        {open ? <ConnectionChanges item={item} name={name} /> : null}
+        {open ? <ConnectionChanges item={item} name={name} workspaceId={workspaceId} closeSettings={closeSettings} /> : null}
       </div>
     </>
   );
 }
 
 // A change's dot, by its journal state, and the words for it (the dot's
-// tooltip, the legend's, the detail's).
+// tooltip, the legend's, the detail's): a suggestion waits for the person
+// (made while the account reviews the AI's edits), an applied change stands
+// as written (made in Editing, or accepted), an undone one was undone or
+// rejected.
 const CHANGE_DOTS = {
-  [CHANGE_STATES.OPEN]: ["accent", T("To review")],
-  [CHANGE_STATES.KEPT]: ["ok", T("Kept")],
+  [CHANGE_STATES.OPEN]: ["accent", T("Suggestion")],
+  [CHANGE_STATES.KEPT]: ["ok", T("Applied")],
   [CHANGE_STATES.UNDONE]: ["muted", T("Undone")],
 };
 const changeDot = (change) => CHANGE_DOTS[change.state] || CHANGE_DOTS[CHANGE_STATES.KEPT];
 const changeAt = (change) => change.at;
 
 // A change's detail: what it did, when (the full date), where and how it
-// stands, with Keep while it waits for review and Undo until it is undone;
+// stands, with Open where it can be shown (`onOpen`), Accept while it is a
+// suggestion and Undo until it is undone, which rejects a suggestion;
 // `failed` the last action's refusal on it, with the button that undoes
-// anyway where someone's work since stopped it. `doing` {id, action}: the
+// anyway where someone's work since stopped it; `why` the reason Accept
+// and Undo are off (its page is set to Reading). `doing` {id, action}: the
 // action running (every button waits for it).
-function ChangeDetail({ change, doing, failed, onKeep, onUndo }) {
+function ChangeDetail({ change, doing, failed, why, onOpen, onAccept, onUndo }) {
   const [tone, words] = changeDot(change);
   const running = (action) => doing?.id === change.id && doing.action === action;
   return (
@@ -161,17 +169,23 @@ function ChangeDetail({ change, doing, failed, onKeep, onUndo }) {
       facts={[change.page_title && [t("Page"), change.page_title], change.workspace && [t("Workspace"), change.workspace],
         [t("State"), <span key="state" className="intgFactDot"><TimelineDot tone={tone} />{t(words)}</span>]]}
       actions={change.state === CHANGE_STATES.UNDONE ? null : <>
+        {onOpen ? (
+          <button type="button" className="uiBtn sm" disabled={!!doing} title={t("Show the change where it was made")}
+            onClick={() => onOpen(change)}>{t("Open")}</button>
+        ) : null}
         {change.state === CHANGE_STATES.OPEN ? (
-          <button type="button" className="uiBtn sm" disabled={!!doing} title={t("Keep this change")} onClick={() => onKeep(change)}>
-            <MorphText>{running("keep") ? t("Keeping…") : t("Keep")}</MorphText>
+          <button type="button" className="uiBtn sm" disabled={!!doing || !!why} title={why || t("Accept this suggestion")}
+            onClick={() => onAccept(change)}>
+            <MorphText>{running("accept") ? t("Accepting…") : t("Accept")}</MorphText>
           </button>
         ) : null}
-        <button type="button" className="uiBtn sm" disabled={!!doing} onClick={() => onUndo(change)}>
+        <button type="button" className="uiBtn sm" disabled={!!doing || !!why} title={why || undefined} onClick={() => onUndo(change)}>
           <MorphText>{running("undo") ? t("Undoing…") : t("Undo")}</MorphText>
         </button>
       </>}>
       {failed ? <FormNotice>{failed.text}{failed.force ? <>{" "}
-        <button type="button" className="uiBtn sm" disabled={!!doing} onClick={() => onUndo(change, true)}>{failed.force}</button>
+        <button type="button" className="uiBtn sm" disabled={!!doing || !!why} title={why || undefined}
+          onClick={() => onUndo(change, true)}>{failed.force}</button>
       </> : null}</FormNotice> : null}
     </TimelinePanel>
   );
@@ -180,20 +194,26 @@ function ChangeDetail({ change, doing, failed, onKeep, onUndo }) {
 // What a connection changed in the notes through MCP (gamma/agent_changes.py),
 // newest first, as a timeline under day heads, a dot per change by its
 // journal state, the newest selected: its detail beside the list (or under
-// its line on a narrow pane) says where, when and how it stands, with Keep
-// for one that waits for review (made without asking: the person's review
-// as its note's bar gives it; a deletion or a page made has no note to
-// draw it in, so this is where it is kept) and Undo for one not undone:
-// the chat's revert (gamma/ai_revert.py), as the person. Someone's work
-// since stops it, worded as the chat's row words it (chat/aiRevert.js
-// refusalCopy), with the button that undoes anyway. Both act in the
-// change's own workspace, which need not be the one open (Keep's ?ws=,
-// Undo's workspace_id).
-function ConnectionChanges({ item, name }) {
+// its line on a narrow pane) says where, when and how it stands. A
+// suggestion (made while the account reviews the AI's edits) has Accept,
+// as its ✓ where it is drawn gives it. Each not undone has Undo: the chat's
+// revert (gamma/ai_revert.py), as the person, which rejects a suggestion.
+// Someone's work since stops it, worded as the chat's row words it
+// (chat/aiRevert.js refusalCopy), with the button that undoes anyway. Both
+// act in the change's own workspace, which need not be the one open
+// (Accept's ?ws=, Undo's workspace_id). One of the open workspace has Open,
+// which closes Settings and opens where it landed with its diff shown
+// there, as its row in a reply does (chat/AgentChanges.jsx openChange),
+// from the journal's record of it (GET /api/ai/changes/<id>). One on a page
+// of the open workspace the account set to Reading (editor/pageReading.js)
+// has Accept and Undo disabled, saying why.
+function ConnectionChanges({ item, name, workspaceId, closeSettings }) {
   const url = `${API}/integrations/tokens/${item.id}/changes`;
+  const nav = React.useContext(GammaNavContext);
+  const readingPages = useReadingPages();
   const [changes, setChanges] = React.useState(null);
   const [failed, setFailed] = React.useState(null);  // {id, text, force?}: the last action's failure; id "" for the list's
-  const [doing, setDoing] = React.useState(null);  // {id, action}: "keep" or "undo"
+  const [doing, setDoing] = React.useState(null);  // {id, action}: "accept", "undo" or "open"
   // The selected change's id; undefined: the newest, null: none (a narrow
   // pane's line picked again folds its detail).
   const [selected, setSelected] = React.useState(undefined);
@@ -210,16 +230,26 @@ function ConnectionChanges({ item, name }) {
   const undo = (change, force = false) => act(change, "undo",
     () => apiJson(`${url}/${change.id}/undo`, jsonInit("POST", { workspace_id: change.workspace_id, force })),
     (err) => refusalCopy(revertRefusal(err), false));
-  const keep = (change) => act(change, "keep",
+  const accept = (change) => act(change, "accept",
     () => apiJson(`${API}/ai/changes/${encodeURIComponent(change.id)}?ws=${encodeURIComponent(change.workspace_id)}`,
       jsonInit("POST", { decision: "keep" })),
     (err) => ({ text: err?.message || String(err) }));
+  const canOpen = (change) => !!nav && !!closeSettings && change.workspace_id === workspaceId;
+  const open = async (change) => {
+    setDoing({ id: change.id, action: "open" }); setFailed(null);
+    try {
+      const found = (await apiJson(`${API}/ai/changes/${encodeURIComponent(change.id)}`)).change;
+      closeSettings();
+      openChange(nav, { ...found, change_id: found.id });
+    } catch (err) { setFailed({ id: change.id, text: err?.message || String(err) }); setDoing(null); }
+  };
   if (!changes) return failed ? <FormNotice>{failed.text}</FormNotice> : <Empty icon={HistoryIcon} loading>{t("Loading…")}</Empty>;
   if (!changes.length) return <Empty icon={HistoryIcon}>{t("It has changed nothing yet.")}</Empty>;
   const chosenId = selected === undefined ? changes[0].id : selected;
   const chosen = changes.find((change) => change.id === chosenId) || null;
-  const detail = chosen ? <ChangeDetail change={chosen} doing={doing} failed={failed?.id === chosen.id ? failed : null}
-    onKeep={keep} onUndo={undo} /> : null;
+  const why = chosen && chosen.workspace_id === workspaceId && readingPages.has(chosen.page_id) ? t("This page is set to Reading") : null;
+  const detail = chosen ? <ChangeDetail change={chosen} doing={doing} failed={failed?.id === chosen.id ? failed : null} why={why}
+    onOpen={canOpen(chosen) ? open : null} onAccept={accept} onUndo={undo} /> : null;
   return (
     <TimelineDetail label={t("Selected change")} detailKey={chosenId} detail={detail} empty={t("Pick a change to see it.")}>
       <Timeline label={t("What {name} changed", { name })} items={changes} keyOf={(change) => change.id} scope={item.id}
@@ -352,7 +382,8 @@ function NewTokenDialog({ spaces, workspaceId, onClose, onCreated }) {
   );
 }
 
-export function IntegrationSettings({ workspaceId, setStatus }) {
+// `closeSettings`: closes the dialog, for a change's Open (none: no Open).
+export function IntegrationSettings({ workspaceId, setStatus, closeSettings }) {
   // The connections, through the dialog's reads (settingsReads.js
   // PANE_READS): a second visit shows the last answer at once and reads it
   // again in place.
@@ -566,7 +597,7 @@ export function IntegrationSettings({ workspaceId, setStatus }) {
       {data ? groups.length ? groups.map((group) => <React.Fragment key={group.kind}>
         {groups.length > 1 ? <div className="setSubCaption">{t(GROUP_WORDS[group.kind])}</div> : null}
         {group.items.map((item) => <ConnectionRow key={item.id} item={item} names={names} busy={revoking} open={watching === item.id}
-          onRevoke={revoke} onEdit={setEditing} onChanges={(row) => setWatching(watching === row.id ? "" : row.id)} />)}
+          workspaceId={workspaceId} closeSettings={closeSettings} onRevoke={revoke} onEdit={setEditing} onChanges={(row) => setWatching(watching === row.id ? "" : row.id)} />)}
       </React.Fragment>) : <Empty icon={LinkIcon}>{t("No connected apps yet: connect an assistant or make a token.")}</Empty> : null}
       {failed ? <FormNotice>{failed}</FormNotice> : null}
     </Section>

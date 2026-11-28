@@ -4,7 +4,8 @@
 // section: Copy on its rule), the switch that traces more into it first.
 import React from "react";
 import { t } from "../shared/i18n/i18n.js";
-import { PaneHead, Section, Row, Toggle } from "./SettingsKit";
+import { Section, Row, Toggle } from "./SettingsKit";
+import { PaneHead } from "./SettingsPaneKit";
 import { LogBox } from "./LogBox.jsx";
 import { useSettingsNav } from "./settingsNav.js";
 import { SECTION_PREFS } from "./sectionPrefs.js";

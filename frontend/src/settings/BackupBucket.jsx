@@ -18,7 +18,8 @@
 // docs/dev/settings.md.
 import React from "react";
 import { API, apiJson, jsonInit } from "../shared/lib/utils";
-import { DialogButtons, Field, FormNotice, PasswordInput, Row, SubDialog, TestResult } from "./SettingsKit";
+import { DialogButtons, Field, FormNotice, PasswordInput, Row, SubDialog } from "./SettingsKit";
+import { TestResult } from "./SettingsPaneKit";
 import { FolderBrowserDialog } from "../explorer/FolderBrowser.jsx";
 import { fmtWhen } from "./snapshotTimeline.js";
 import { useSettingsRead } from "./settingsReads.js";

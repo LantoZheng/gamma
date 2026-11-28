@@ -34,7 +34,8 @@
 import React from "react";
 import { guideEvents } from "../guide/events.js";
 import { API, apiJson, jsonInit, fmtBytes } from "../shared/lib/utils";
-import { PaneHead, Section, Row, SubDialog, Field, DialogButtons, IconChoices, PasswordInput, Segmented, Empty } from "./SettingsKit";
+import { Section, Row, SubDialog, Field, DialogButtons, IconChoices, PasswordInput, Segmented, Empty } from "./SettingsKit";
+import { PaneHead } from "./SettingsPaneKit";
 import { ActionMenu, MenuSelect } from "../shared/ui/Menus";
 import {
   AlertCircleIcon, ArrowDownIcon, ArrowUpDownIcon, BookIcon, CheckIcon, CloudDownloadIcon, CloudIcon, CloudOffIcon, FoldersIcon,

@@ -16,8 +16,8 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
-from .. import (agent_asks, agent_changes, agents, ai_catalog, ai_permissions, ai_pictures, ai_protocols, ai_steer,
-                ai_usage, chatgpt_oauth, fetch_handoff, net_proxy, pdf_ocr, search_services, skills, translate_engines)
+from .. import (agent_changes, agents, ai_catalog, ai_permissions, ai_pictures, ai_protocols, ai_steer, ai_usage,
+                chatgpt_oauth, fetch_handoff, net_proxy, pdf_ocr, search_services, skills, translate_engines)
 from ..ai_client import (
     Alarm,
     CallRefused,
@@ -209,7 +209,7 @@ class AIChatRequest(BaseModel):
     # scope/permission lines are always appended); tool_rounds overrides the
     # agent round budget and read_char_limit the per-read_page-call document
     # text cap (both 0 = server default). tool_rounds_unlimited (Settings →
-    # AI → Tools & permissions › Replies & review, Tool rounds' Unlimited) lifts the round limit
+    # AI → Tools & permissions › Replies, Tool rounds' Unlimited) lifts the round limit
     # and the per-message change limit (ai_agent.AgentLoop ``unbounded``), for
     # a streamed reply only — Stop is what ends it — and on a shared AI
     # connection only under a daily allowance or for an administrator.
@@ -1758,9 +1758,13 @@ def _chat_scope(request: Request, ws: str, user_id: str, payload, runtime=None, 
             # What a block or a comment the chat makes says of who made it
             # (agents.stamp): Gamma AI, or a token's connection that drives it.
             "agent": agents.stamp(agents.of_request(request) or agents.gamma(), request.state.user or ""),
-            # Where its changes are journaled for the person's review
-            # (gamma/agent_changes.py): the chat's, and the token that drives it.
+            # Where its changes are journaled (gamma/agent_changes.py): the
+            # chat's, and the token that drives it.
             "journal": {"source": "chat", "token": request.state.token_id if is_token(request) else ""},
+            # The account's review mode, read once for the request: in
+            # Reviewing a tracked tool asks nobody and its change is a
+            # suggestion (ai_agent.ApprovalGate, ai_tools.run_agent_tool).
+            "reviewing": agent_changes.reviewing(user_id),
             # The skills a message may run and load_skill may load
             # (gamma/skills.py): the account's own only in its own session,
             # the built-ins alone for a guest, a share link or an integration
@@ -1849,9 +1853,9 @@ def _chat_prompt(ws: str, payload, scope: dict, tools, allow_native: bool, drop:
     catalog = scope.get("skills") or []
     if payload.skill and not skills.find(catalog, payload.skill["id"]):
         raise skills.SkillGone(payload.skill)
-    # A change the person undid since, wherever they undid it, replays as
-    # undone (its journal row, not the mark the chat saved).
-    agent_changes.mark_history(ws, scope.get("actor") or "", payload.history)
+    # A change undone since, by whoever and wherever, replays as undone
+    # (its journal row, not the mark the chat saved).
+    agent_changes.mark_history(ws, payload.history)
     crops = []
     quote_budget = quote_budget or passage_budget(payload)
     quoted = {"budget": quote_budget}
@@ -1921,13 +1925,8 @@ def ai_approval_answer(approval_id: str, payload: AIApprovalAnswer, request: Req
     the conversation, from now on, or not at all. Authenticated like the
     chat itself; only the account whose chat asked can answer. 404 when no
     approval of theirs waits under that id: answered already, timed out,
-    or its chat was stopped. An assistant's question over MCP drawn in
-    Gamma (gamma/agent_asks.py) is answered here too, by a signed-in
-    session only: to an integration token, the connection's own among
-    them, it is no approval of theirs."""
+    or its chat was stopped."""
     require_ws(request)
-    if is_token(request) and agent_asks.holds(approval_id):
-        raise HTTPException(404, "This approval is no longer waiting")
     if not ai_permissions.answer(approval_id, request.state.user_id or "", payload.decision, payload.note):
         raise HTTPException(404, "This approval is no longer waiting")
     return {"ok": True}

@@ -31,7 +31,8 @@ import { readLocalAgents, useLocalAgents } from "../chat/useLocalAgents.js";
 import { useSettingsRead } from "./settingsReads.js";
 import { ADD_SERVER, linkRow } from "./answeredServers.js";
 import { dirLabel, farComputerRow, offeredByPlace, peopleRows } from "./localAgentRows.js";
-import { Empty, FormNotice, NameInput, Row, Section, Segmented, Toggle } from "./SettingsKit";
+import { Empty, FormNotice, Row, Section, Segmented, Toggle } from "./SettingsKit";
+import { NameInput } from "./SettingsPaneKit";
 import { ActionMenu } from "../shared/ui/Menus";
 import { BotIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, MonitorIcon, MoreIcon, PencilIcon, PlusIcon, ServerIcon, ShieldIcon,
   Trash2Icon, UserIcon, UserPlusIcon, UsersIcon, XIcon } from "../shared/ui/Icons";

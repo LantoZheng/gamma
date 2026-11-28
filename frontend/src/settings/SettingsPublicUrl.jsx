@@ -1,6 +1,7 @@
 import React from "react";
 import { API, apiJson } from "../shared/lib/utils";
-import { FormNotice, Row, useSettingsDraft, useDraftOf } from "./SettingsKit";
+import { FormNotice, Row, useSettingsDraft } from "./SettingsKit";
+import { useDraftOf } from "./SettingsPaneKit";
 import { useSettingsRead } from "./settingsReads.js";
 import { LinkIcon } from "../shared/ui/Icons";
 import { MorphText } from "../shared/ui/MotionWidgets";

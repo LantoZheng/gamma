@@ -633,8 +633,12 @@ one paragraph here: every row acts on all its blocks.
   translation").
 - **While a job runs** on the document, the rows that start one are greyed,
   with the reason as their title: one job per document.
-- **Read-only** (a viewer of the workspace): the Copy rows alone, and the
-  highlight's rows a viewer has.
+- **Read-only** (a viewer of the workspace, App's `viewOnly`): the Copy
+  rows alone, and the highlight's rows a viewer has. A page the account set
+  to Reading ([ai.md](ai.md#reading-a-page)) keeps Translate again,
+  Translate this paragraph, Show original here and Show translation here: a
+  translation is no change of the page. The PDF selection popup there keeps
+  Translate and Copy with citation too ([ui-design.md](ui-design.md#selecting-notes)).
 
 **A failed paragraph's mark.** A paragraph a job could not translate keeps
 the original under nothing but a thin bar at its left edge, in the warning

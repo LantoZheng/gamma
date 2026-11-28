@@ -194,7 +194,8 @@ the frontend changes: editing a mirror is editing a workspace.
   Both go through the placed-objects table, `ops.PLACED_KEYS`
   ([collab.md](collab.md) "same-box merge").
 - A push whose answer was lost is judged by the parts the merge merges
-  (`_unlanded`, `_placed_again`). What goes again goes onto the remote's
+  (`_unlanded`, `ops.placed_again`, which a Reject of a person's frame
+  change shares). What goes again goes onto the remote's
   value, with that value as its base. A part the remote shows as ours, or
   changed since, counts as landed.
   - A text box goes key by key: the keys of ours the remote still shows

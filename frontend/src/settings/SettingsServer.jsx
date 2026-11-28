@@ -27,7 +27,8 @@
 import React from "react";
 import { API, apiJson } from "../shared/lib/utils";
 import { LOG_START, useSettingsRead } from "./settingsReads.js";
-import { Empty, FormNotice, PaneHead, Section, Row, StatText } from "./SettingsKit";
+import { Empty, FormNotice, Section, Row } from "./SettingsKit";
+import { PaneHead, StatText } from "./SettingsPaneKit";
 import { LogBox } from "./LogBox.jsx";
 import { LOG_KEEP, NOTABLE_KEEP, jumpLevel, keepServerLog, logTone } from "./serverLog.js";
 import { PaneIndex } from "./PaneIndex.jsx";

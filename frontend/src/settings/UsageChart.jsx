@@ -10,7 +10,7 @@ import React from "react";
 import { fmtDate, t, tn } from "../shared/i18n/i18n.js";
 import { billingLabel, fmtCost, fmtTokens } from "../chat/tokenUsage";
 import { usageChartData } from "./usageChartData.js";
-import { Caption } from "./SettingsKit";
+import { Caption } from "./SettingsPaneKit";
 
 // The axis' figures: tokens and calls compact, dollars to two figures.
 const axisLabel = (metric, value) => (metric === "cost" ? `$${Number(value.toPrecision(2))}` : fmtTokens(value));

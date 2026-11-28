@@ -196,25 +196,6 @@ export async function settingsScenarios(env) {
     }
   });
 
-  await step("settings: Marks of kept changes sets how long an agent's kept change stays marked, a minute by default", async () => {
-    const { ctx, page } = await setup();
-    try {
-      await openSettings(page);
-      await nav(page, "Tools & permissions").click();
-      const choice = row(page, "Marks of kept changes").getByRole("button", { name: "Marks of kept changes", exact: true });
-      assert((await choice.innerText()).includes("1 minute"), "a minute by default");
-      await choice.click();
-      await page.locator(".uiSelectMenu").getByRole("menuitemradio", { name: "Until I clear them", exact: true }).click();
-      await until(async () => String((await user.api("/api/prefs/profile")).value?.aiMarkMinutes) === "0",
-        { what: "the choice is the account's" });
-      assert((await choice.innerText()).includes("Until I clear them"));
-      assertNoProblems(page);
-    } finally {
-      await user.api("/api/prefs/profile", { method: "PATCH", body: { set: { aiMarkMinutes: 1 } } });
-      await ctx.close();
-    }
-  });
-
   await step("settings: online search services are set up in the Tools & permissions pane, and the engine choice survives a reload", async () => {
     const { ctx, page } = await setup();
     try {
@@ -1056,8 +1037,10 @@ export async function settingsScenarios(env) {
       await access.waitFor({ state: "detached" });
       assertEq((await user.api("/api/integrations/tokens")).tokens[0].deletes, true);
       await page.getByRole("group", { name: /edits notes in .* · may delete notes/ }).waitFor();
-      // A change it makes through MCP is listed under its row, on a timeline, and undone there
+      // A change it makes through MCP is listed under its row, on a timeline, and undone there: made while the
+      // account reviews, a suggestion, which Accept there keeps
       const target = await user.api("/api/blocks", { method: "POST", body: { parent_id: "root", content: "Settings undo page" } });
+      await user.api("/api/prefs/ai-review", { method: "PUT", body: { value: true } });
       const pasted = await fetch(`${server.base}/mcp`, { method: "POST", headers: { Authorization: `Bearer ${codexToken}`,
         "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "create_block",
@@ -1068,11 +1051,12 @@ export async function settingsScenarios(env) {
       await change.waitFor();
       assertEq(await change.getAttribute("aria-selected"), "true", "the newest change is selected, its detail beside it");
       const detail = page.getByRole("region", { name: "Selected change", exact: true });
-      // made without asking, it waits for review: Keep there keeps it, and Undo still takes it back
-      await detail.getByText("To review", { exact: true }).waitFor();
-      await detail.getByRole("button", { name: "Keep", exact: true }).click();
-      await detail.getByText("Kept", { exact: true }).waitFor();
-      assertEq(await page.getByRole("button", { name: "Keep", exact: true }).count(), 0, "a kept change has no Keep");
+      // a suggestion: Accept there keeps it, and Undo still takes it back
+      await detail.getByText("Suggestion", { exact: true }).waitFor();
+      await detail.getByRole("button", { name: "Accept", exact: true }).click();
+      await detail.getByText("Applied", { exact: true }).waitFor();
+      assertEq(await page.getByRole("button", { name: "Accept", exact: true }).count(), 0, "an accepted change has no Accept");
+      assertEq((await user.api(`/api/blocks/${target.id}/children`)).children.length, 2, "accepted, the paste stays");
       await detail.getByRole("button", { name: "Undo", exact: true }).click();
       await detail.getByText("Undone", { exact: true }).waitFor();
       assertEq(await detail.getByRole("button", { name: "Undo", exact: true }).count(), 0, "an undone change has no Undo");
@@ -1130,6 +1114,7 @@ export async function settingsScenarios(env) {
       assertNoProblems(page);
     } finally {
       await ctx.close();
+      await user.api("/api/prefs/ai-review", { method: "PUT", body: { value: false } });
       await user.api(`/api/workspaces/${second.id}`, { method: "DELETE" });
     }
   });

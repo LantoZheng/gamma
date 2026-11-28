@@ -198,7 +198,7 @@ const entries = [
     "skill skills slash command SKILL.md template instructions recipe workflow add new import edit delete custom offered assistant may use it only when typed"),
   e("assistant", t("Built-in skills"), null, t("Summarize, review and explain, and how each is offered"), "skill skills builtin default summarize review explain turn off disable copy slash command offered assistant may use it only when typed"),
   // Tools & permissions: Tools (the master switch, the chat kinds, Each
-  // tool; a row per permission is added last, below), Web, Replies & review.
+  // tool; a row per permission is added last, below), Web, Replies.
   e("tools", t("Tools & permissions"), null, t("What chats may do, where they search and how far they go"), "tool usage agent tools permissions access control online search limits"),
   e("tools", t("Assistant tools"), t("Tools"), t("Read, search and change your library"), "allow master switch permissions agent access on off"),
   ...CHAT_KIND_TEXT.map((kind) => e("tools", t(kind.label), t("Tools"), t(kind.hint),
@@ -208,11 +208,9 @@ const entries = [
   e("tools", t("Search the web with"), t("Web"), t("Current facts, documentation, news, and pages the registries miss"), "web internet search engine Brave Tavily SearXNG ChatGPT OpenAI Anthropic Google"),
   e("tools", t("Online search services"), t("Web"), t("Brave Search, Tavily, SearXNG and an OpenAlex key"), "API key Brave Tavily SearXNG OpenAlex budget"),
   e("tools", t("Fetch blocked papers in the background"), t("Web"), t("Gamma Connector tries in an unfocused tab and sends the PDF back"), "connector extension paywall sign-in captcha download"),
-  e("tools", t("Read long papers with a helper"), t("Replies & review"), t("A second pass reads the document and hands back a cited answer"), "delegate subagent read_paper long document tokens"),
-  e("tools", t("Marks of kept changes"), t("Replies & review"), t("How long a change you kept stays marked in its note"),
-    "AI agent review diff mark marks kept changes undo clear marks time duration minutes hour day until forever MCP"),
-  e("tools", t("Tool rounds"), t("Replies & review"), t("How many times one reply may call tools"), "advanced tool requests limits round-trips"),
-  e("tools", t("Unlimited rounds"), t("Replies & review"), t("Runs until the reply is done or you stop it"), "advanced tool rounds limit unlimited no limit changes continue", t("Tool rounds")),
+  e("tools", t("Read long papers with a helper"), t("Replies"), t("A second pass reads the document and hands back a cited answer"), "delegate subagent read_paper long document tokens"),
+  e("tools", t("Tool rounds"), t("Replies"), t("How many times one reply may call tools"), "advanced tool requests limits round-trips"),
+  e("tools", t("Unlimited rounds"), t("Replies"), t("Runs until the reply is done or you stop it"), "advanced tool rounds limit unlimited no limit changes continue", t("Tool rounds")),
   e("integrations", t("Integrations"), null, t("Let Claude Code, Codex or any MCP assistant work in your library"), "external assistants Codex Claude Code DeepSeek Harness dsh plugins MCP tokens read-only edit view role permissions revoke connections workspaces access setup command"),
   e("integrations", t("Connect an assistant"), null, t("Setup commands for Claude Code, Codex and DeepSeek Harness, or the MCP URL"),
     "setup command install plugin terminal MCP server URL sign-in OAuth dsh connect remove uninstall"),

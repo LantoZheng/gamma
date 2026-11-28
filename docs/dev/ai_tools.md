@@ -12,7 +12,18 @@ in-scope check (`_load_scoped_page`/`_scope_pages`: folder = the page is
 filed in the chat's folder or below it, `_reach` / `_filed_in` over
 `blocks_store.folder_subtree_ids`; page = id equality, and for a reading
 tool the pages inside the page too) is shared by every executor. A mutating entry also has a `preview`: what its approval card
-shows when the user set its permission to Ask. Each changer has three
+shows when the user set its permission to Ask. An entry marked `tracked`
+(`registry.TRACKED_TOOLS`: the note tools but `clip_region`, `highlight`
+and the drawing tools) is one whose change Gamma draws where it lands. In
+Reviewing it asks nobody, and its change is a suggestion
+([ai.md](ai.md#reviewing-changes)). An entry marked `page_write` (the
+tracked tools, `rename_page` and `delete_page`) changes the page it names:
+`run_agent_tool` and `approval_preview` put `writes_page` on the scope, and
+`_load_scoped_page` then refuses a page the account set to Reading with
+`page_reading.refusal(...)`, read on every call
+([ai.md](ai.md#reading-a-page)). `_load_scoped_block` passes that refusal
+through as it is. Being the plan's, the refusal shows no card and asks no
+MCP question. Each changer has three
 parts: a `_plan_*` function checks a call and works out the change, the
 executor applies the plan, and the preview describes it. So the card and
 the change come from one place ("Asking before a call" in
@@ -1734,7 +1745,10 @@ filed) and answers one already in Recently deleted as a no-op. A page
 inside another page of the call goes with that one and counts as already
 so, as the app's Delete of a selection sends the outer page only. A page
 that fails is left out and named; one that went before the failure counts
-as deleted.
+as deleted. A page the account set to Reading, or one with such a page
+inside it, is refused by the plan ("It is inside “title”, and would go to
+Recently deleted with it."), so it shows no card and asks no question, and
+the call's other pages still go ([ai.md](ai.md#reading-a-page)).
 
 The card's preview has the page's `title`, a `diff` striking it out, how
 many pages inside go too (`inside`) and the days Recently deleted keeps
@@ -1867,8 +1881,8 @@ chat" lets a list run without a card, as many one-page calls would.
 
 Their permission is **Delete folders and labels** (`organize_delete`, Ask
 by default). It takes all three states like any other: every deletion can
-be reverted, the folders' chats included (below). The card's Keep is the
-red one. Its preview carries the folder's or label's `block_id`. Once
+be reverted, the folders' chats included (below). The card's Allow once is
+the red one. Its preview carries the folder's or label's `block_id`. Once
 allowed, the gate plans the call again (`TREE_DELETES`), and when its path
 or name names another block by then (a rename or a move while the card
 waited), nothing is deleted and the model is told so
@@ -1985,7 +1999,12 @@ meanwhile lands beside the paste, never inside it; the tree becomes one op
 batch (`blocks_store.tree_inserts(conn, parent, nodes, gap)`, which the
 Zotero sync's note regions use too). One call takes at most `ops.MAX_OPS`
 (500) blocks and 100,000 characters; past either it is refused, with
-nothing written, and told to paste in parts. Every block carries the
+nothing written, and told to paste in parts. In Reviewing a paste of
+several blocks whose revert record would pass `_DELETE_REVERT_MAX` chars
+is refused too (`error: not pasted`), before anything is written: the
+record is built from the planned inserts (`notes._paste_revert`), and the
+model is told to paste in parts or ask the user to switch Gamma to
+Editing. Every block carries the
 scope's `properties.agent`, and each counts as read with its own text. A
 one-block paste answers `ok — created block [id]`; a longer one lists the
 new blocks, `[id] <first line>` indented by depth, up to 50 lines, and the
@@ -2054,9 +2073,16 @@ of the subtree, parent first, as `revert`
 (`{"blocks": [[id, parent, position, content, properties], …]}`), so the
 user's revert puts the subtree back where it was with the same ids and the
 redo takes it again (`ai_revert._plan_delete`; a record over
-`_DELETE_REVERT_MAX` chars is not kept and the result says so). The prompt
+`_DELETE_REVERT_MAX` chars is not kept and the result says so). In
+Reviewing such a deletion is refused instead (`error: not deleted`, an
+error chip), since a suggestion's Reject could not put it back: the result
+asks the model to have the user delete it, or switch Gamma to Editing. The prompt
 tells the model to delete only what the user asked to remove and to edit
-instead when only part of a block should go.
+instead when only part of a block should go. A deletion that stands (kept,
+or too large to journal) closes as undone the open suggestions on the
+blocks it took (`change_tracking.close_deleted`, from `run_agent_tool`).
+One made as a suggestion leaves them open until it is decided
+([ai.md](ai.md#reviewing-changes)).
 
 ### clip_region (both scopes)
 
@@ -2109,7 +2135,9 @@ the chat, `agents.of_request`), read back as `agents.of_stamp`, and its
 `actor`, the account that authors the comment and the op. A new highlight
 is a block, an edit: a viewer's chat comments on the page or a note, and
 its `highlight` or `comment` on a passage or lines is refused before it
-asks (`hand.may_mark`, in `_plan_write`).
+asks (`hand.may_mark`, in `_plan_write`). The same refusal holds on a page
+the account set to Reading (`may_mark(…, conn=, page_id=)`), where a
+comment on the page or a note still goes ([ai.md](ai.md#reading-a-page)).
 
 - **`comment`**: `body`, and `thread_id` for a reply, else a place of a page
   (by `page_id`, a work folder's file by `path`, a `block_id`'s page, else a
@@ -2156,16 +2184,12 @@ highlight reloads the open page's tree as a block tool does (`BLOCK_TOOLS`).
 A comment and a resolve have no revert row: they are the person's to delete
 or reopen. A highlight records a new block's revert (`after`, `parent`,
 `position`, `props`), journaled as kind `create`.
-- While its card asks, it is drawn on its page from its preview's
-  `pdf_page` and `shape` ([ai.md](ai.md#reviewing-an-agents-changes)). The
-  shape holds the rectangles in its position's frame, its style, and its
-  colour as the block will store it.
-- That colour is `hand.stored_color`'s `#rrggbbaa`, which `hand.highlight`
-  writes in `props.color` too. A colour name the tool does not know is
-  refused before anyone is asked.
-- It is undone from its note, its mark or its row as a note the agent made
-  (`chat/aiRevert.js` takes a highlight back as a new block). One commented
-  on since stops (`filled`).
+- It is a tracked tool: in Reviewing it is made as a suggestion, framed on
+  its PDF page until it is accepted or rejected
+  ([ai.md](ai.md#reviewing-changes)).
+- It is undone from its row, or rejected where it is framed, as a note the
+  agent made (`chat/aiRevert.js` takes a highlight back as a new block).
+  One commented on since stops (`filled`).
 
 The same words on the same place by the same agent within `hand.REPEAT_S`
 are refused with what the first call wrote, so a call made again never
@@ -2251,7 +2275,7 @@ file. The prompt's drawing paragraph, armed with any of them, says to
 anchor to the text where it can, to look at the page before placing by
 fractions, to check the picture a result shows, and to draw only what the
 user asks for. MCP offers them at a connection's Edit level, asking first
-as its note tools do ([mcp.md](mcp.md) "Editing notes"); there, with no
+as its note tools do (in Reviewing, as suggestions, asking nobody) ([mcp.md](mcp.md) "Editing notes"); there, with no
 reply to revert from, a result says `undo_change` takes a misplaced drawing
 back (`_placed_after`, [mcp.md](mcp.md) "Undoing a change").
 
@@ -2348,7 +2372,8 @@ Deliberately not offered under any permission:
 Tools whose permission is Off are not offered to the model, and the server
 additionally refuses to execute them if called. A tool whose permission is
 Ask is offered, but each call waits on an approval card and runs only once
-the user allows it. Output/argument sizes are capped
+the user allows it; in Reviewing a tracked tool's call runs at once, as a
+suggestion. Output/argument sizes are capped
 (`_LIST_CAP` on listings; `_DETAIL_CAP` and `_ARG_CAP` cap the saved chip
 only — the model gets the full result, under the live budget
 `ai_context.LIVE_RESULT_BUDGET`), and the loop itself is bounded —
@@ -2375,15 +2400,15 @@ change tool that changed nothing is marked `noop` and not listed.
 Each row under "Changed in your notes" has an undo button. The user takes
 back one change at a time, in any order, and whatever anyone wrote since
 stays. An undone row has a redo button that puts the change back. A change
-the server journaled for review (`change_id` on the action) also has Keep
-while it waits. Its row goes by what was decided, wherever it was decided
-([ai.md](ai.md#reviewing-an-agents-changes)). Pages
+the server journaled (`change_id` on the action) goes by what was decided,
+wherever it was decided. A suggestion, made in Reviewing, also has Accept,
+and its undo rejects it ([ai.md](ai.md#reviewing-changes)). Pages
 renamed, moved, labelled, deleted or restored by the agent (one or many in
 one call) and a deleted folder or label have one under "Changed in your
 library". To take back several at once, "Undo…" opens a dialog (below).
-A note that draws a change made without asking has Keep and Undo of its own
-on the bar under it. They make the row's decision, by the change's id in the
-journal, its steps newest first ([ai.md](ai.md#reviewing-an-agents-changes)).
+A suggestion drawn where it landed has ✓ Accept and ✗ Reject of its own.
+They make the row's decision, by the change's id in the journal, its steps
+newest first ([ai.md](ai.md#reviewing-changes)).
 
 The note tools record what undoing and redoing their change needs, as
 `revert` on the action:
@@ -2391,7 +2416,7 @@ The note tools record what undoing and redoing their change needs, as
 | Tool | `revert` |
 | --- | --- |
 | `edit_block` | `before` and `after`: the block's text just before and just after the write, read under the write lock |
-| `create_block` | one block: `after`: the text the block was made with; `parent` and `position`: where it went. A paste of several: `blocks`, every block it made, parent first, as `delete_block`'s `[id, parent, position, content, properties]` (none past `_DELETE_REVERT_MAX` chars, which the result says) |
+| `create_block` | one block: `after`: the text the block was made with; `parent` and `position`: where it went. A paste of several: `blocks`, every block it made, parent first, as `delete_block`'s `[id, parent, position, content, properties]` (none past `_DELETE_REVERT_MAX` chars, which the result says; in Reviewing such a paste is refused) |
 | `draw` / `add_text_box` / `place_picture` / `add_sheet` | as `create_block`'s, and `props`: the properties the block was made with (a drawing's `ink_url`, a box's `text_box`, a picture's `picture`, a sheet's `sheet`, the agent's stamp) |
 | `create_page` | `made`: the page's id |
 | `move_block` | `parent` and `position`: where the block was; `to_parent` and `to_position`: where it went |
@@ -2399,19 +2424,28 @@ The note tools record what undoing and redoing their change needs, as
 | `delete_folder` / `delete_label` | `tree`; `blocks` (as `delete_block`'s: the folder's subtree, or the label); `pages`: `{page id: the ids it carried}`; a folder's `chats`: `{history id: folder}`, the conversations it moved into the library chat's history |
 | `rename_page` / `move_page` / `label_page` | `pages`: `[page id, field, before, after]` per page — `title` (text, as stored: `""` for an untitled page), `folders` or `labels` (id lists, as read and as written) |
 | `delete_page` / `restore_page` | `trash` / `restore`: the page ids the call moved into Recently deleted, or out of it |
+| a person's property change (kind `props`, [ai.md](ai.md#reviewing-changes)) | `before` and `after`: `{key: value \| null}` of the keys it changed, an ink group's `ink_url`, `ink_strokes` and `pdf_position` together |
+
+A person's own changes in Reviewing carry the same records, journaled by
+the op batch (`gamma/change_tracking.py`): an edit, a new block or paste, a
+move, a deletion, and `props`.
 
 The chat saves the action with the reply. An undo of a change the journal
 holds goes by its id (`POST /api/ai/changes/{id}`, `gamma/agent_changes.py`),
 which marks it undone, or kept for a redo. One it no longer holds, or saved
 before it, sends the action's record to `POST /api/ai/revert`. Both run
 `ai_revert.revert_change` (`gamma/ai_revert.py`), which plans and writes under
-one write lock:
+one write lock. Its `prepare` hook runs first under that lock: the journal's
+decision reads its row again there and writes the new state in the same
+transaction, and both routes refuse a write to a page the caller set to
+Reading there (`page_reading.record_lock`):
 
 | Change | Reverted by | Stops (409) when |
 | --- | --- | --- |
 | edit | merging the change `after → before` into the text stored now (`textmerge.merge` with word-level hunks, `semantic`) | `changed`: someone changed the agent's own text |
-| new blocks (a paste's `blocks`) | deleting its top blocks (`ai_revert._plan_pasted`); a redo puts the rows back under the same ids (`_put_back`, shared with a deletion's revert) | `filled`: a block's text changed, a block the paste did not make sits under one, or comment threads are on one; forceable |
-| new block | deleting it | `filled`: it was typed in, has notes under it (`preview.children`) or comment threads on it (`preview.threads`), or, made with an `ink_url`, holds another stroke file now (`preview.drawn`: strokes were drawn into it). A move or a restyle loses nothing of anyone's and does not stop it |
+| new blocks (a paste's `blocks`) | deleting its top blocks (`ai_revert._plan_pasted`). A drawing in the paste that someone drew into has the paste's strokes merged out (`ops.merged_ink`) and stays, with the blocks above it. A redo puts back the rows that are gone under the same ids (`_put_back`, shared with a deletion's revert) and merges the strokes back into the drawings that stayed | `filled`: a block's text changed, a block the paste did not make sits under one, or comment threads are on one; `drawn` when a drawing's file cannot be read; forceable |
+| new block | deleting it. A drawing someone drew into since has its own strokes merged out, theirs kept, and goes only when nothing of anyone else's is left and it has no caption, notes or thread; a redo merges the recorded strokes back in (`_drawn_again`) | `filled`: it was typed in, has notes under it (`preview.children`) or comment threads on it (`preview.threads`). A move or a restyle loses nothing of anyone's and does not stop it; `force` deletes a drawing whole |
+| property change (`props`) | `ai_revert._plan_props`: an ink group's `before` drawing merged over the strokes drawn since (`base_props {ink_url: after}`), a text box's or a picture's frame key by key (`ops.placed_again`), any other key set back | an ink merge never stops; a frame every part of which changed since, or a plain key whose stored value is neither side's, is `changed` (`preview.keys`); forceable |
 | made page | moving it to Recently deleted (`ops.trash_page`, kind `made`); a redo restores it (`ops.restore_page`) | `filled` (`preview.page`): it holds notes, pages or comment threads; forceable, since Recently deleted keeps it. A page deleted for good is `gone` for a redo |
 | move | moving it back to the old parent at the old key, re-keyed if a sibling took it (across pages: `ops.move_across_pages`) | `moved`: it was moved on since |
 | deletion | inserting the subtree again with the same ids, parents and keys (a no-op when the block is back already); a redo deletes it again | `gone`: the parent it was under was deleted |
@@ -2439,6 +2473,8 @@ words and phrases, not characters: a later rewrite of the agent's sentence
 then clashes with the revert as a whole, where characters would interleave
 the two. A change taken back already is a no-op (`noop`): an edit the text
 still holds reverted (`textmerge.contains`), or a new block that is gone.
+A revert whose ink merge kept strokes someone changed since answers
+`detail` ("2 strokes someone changed since were kept.").
 
 A redo (`redo: true`) runs the same plan the other way. An edit merges
 `before → after`. A new block is inserted again under its old id, parent
@@ -2467,8 +2503,8 @@ pages as they were), saves the conversation
 (`chatSession.edit`), and reloads the touched pages when no socket brought
 the ops.
 
-In the list, an undone row shows "Undone" and its redo button, and a kept
-one "Kept". A stopped row says why, shows the diff, and offers "Undo anyway", "Delete anyway"
+In the list, an undone row shows "Undone" and its redo button, and a
+suggestion "Suggestion" with its Accept. A stopped row says why, shows the diff, and offers "Undo anyway", "Delete anyway"
 or "Move back anyway" (for a redo, "Redo anyway" or "Move anyway") beside
 "Keep it". The buttons wait while a reply streams. A viewer and the share
 view get none. A page tool's row whose every page changed since says so,

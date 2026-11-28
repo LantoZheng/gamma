@@ -9,7 +9,8 @@
 // (Customize… on an item) at that item's chip, selected
 // (settingsNavigation.js).
 import React from "react";
-import { PaneHead, Section, Toggle } from "./SettingsKit";
+import { Section, Toggle } from "./SettingsKit";
+import { PaneHead } from "./SettingsPaneKit";
 import { BarConfigurator, BarNote, GlyphStack, PageHeaderPreview } from "./BarConfigurator";
 import { TextHighlighters } from "./TextHighlighters";
 import { PaneIndex } from "./PaneIndex.jsx";

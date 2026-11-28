@@ -197,9 +197,12 @@ their findings changed the kit rather than single panes:
   editor, the other ⋯ menus do not.
 - Restoring a cloud copy as a new workspace still takes a "Before restore"
   snapshot of the empty workspace it made.
-- The startup JS stands close to its ceiling (under 1 KB below it): the
-  next widget added to `SettingsKit.jsx` belongs in a lazy module, as the
-  dialog's own CSS now is (`settingsDialog.css`).
+- The startup JS stands close to its ceiling. Merged with dev's review
+  mode it went over by about 1 KB; the widgets only the panes use moved
+  from `SettingsKit.jsx` to `SettingsPaneKit.jsx` and `AccountPicker` to
+  a module of its own, both lazy, which left it about 1 KB under. What
+  stays in the kit is used by surfaces outside Settings; a widget only the
+  panes need goes in `SettingsPaneKit.jsx`.
 - Left by the grid round:
   - **Dialogs.** A Section in a SubDialog keeps the flat look, and flat
     rows keep their 8 px padding off the dialog's content lines (Report a

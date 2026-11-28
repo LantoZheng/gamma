@@ -10,7 +10,7 @@
 // own module (and stylesheet), so it ships with the lazy Settings chunk;
 // the chat popover's compact one is the kit's CharSlider.
 import { t, tn } from "../shared/i18n/i18n.js";
-import { UnitInput } from "./SettingsKit";
+import { UnitInput } from "./SettingsPaneKit";
 import { CHARS_MAX, CHARS_MIN, SLIDER_STEPS, charsOf, fromSlider, pageCount, toSlider } from "./charBudget.js";
 import "./budgetSlider.css";
 

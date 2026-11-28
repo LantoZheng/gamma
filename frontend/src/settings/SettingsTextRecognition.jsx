@@ -17,7 +17,8 @@
 // section: textRecognitionShown). Read once for all the Server pane's
 // sections over /api/admin/settings (settingsReads.js).
 import React from "react";
-import { FormNotice, Row, Stepper, Toggle } from "./SettingsKit";
+import { FormNotice, Row, Toggle } from "./SettingsKit";
+import { Stepper } from "./SettingsPaneKit";
 import { useServerOptions } from "./serverOptions.js";
 import { PagesIcon, ScanTextIcon, UploadIcon } from "../shared/ui/Icons";
 import { t } from "../shared/i18n/i18n.js";

@@ -2,7 +2,8 @@
 // pages go dark with it, the colors each tool offers and the groups they
 // come from, the library's cards, and this browser's interface.
 import React from "react";
-import { NameInput, PaneHead, Section, Row, Toggle, Stepper, PictureChoices } from "./SettingsKit";
+import { Section, Row, Toggle, PictureChoices } from "./SettingsKit";
+import { NameInput, PaneHead, Stepper } from "./SettingsPaneKit";
 import { MenuSelect } from "../shared/ui/Menus";
 import { SECTION_PREFS } from "./sectionPrefs.js";
 import { LibraryDisplaySettings } from "./SettingsLibraryDisplay";

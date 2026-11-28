@@ -33,8 +33,8 @@
 // is Account & sync (SettingsAccount.jsx), which leads an admin here.
 import React from "react";
 import { API, apiJson, fmtBytes, getExpectedUser, setExpectedUser } from "../shared/lib/utils";
-import { DialogButtons, Empty, Field, FormNotice, PaneHead, PasswordInput, PersonRow, QuotaMeter, Row, Section, Segmented,
-  StatText, SubDialog, UnitInput } from "./SettingsKit";
+import { DialogButtons, Empty, Field, FormNotice, PasswordInput, PersonRow, Row, Section, Segmented, SubDialog } from "./SettingsKit";
+import { PaneHead, QuotaMeter, StatText, UnitInput } from "./SettingsPaneKit";
 import { CloudSignInSettings } from "./SettingsCloudSignIn";
 import { GuestSettings } from "./SettingsGuests";
 import { ContentReports } from "./SettingsReports";

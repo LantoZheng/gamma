@@ -88,7 +88,7 @@ export const SECTION_PREFS = Object.freeze({
   tools: sections({
     Tools: ["agentEnabled", "agentPerms"],
     Web: ["fetchInBackground"],
-    "Replies & review": ["delegateReads", "toolRounds", "toolRoundsUnlimited", "aiMarkMinutes"],
+    Replies: ["delegateReads", "toolRounds", "toolRoundsUnlimited"],
   }),
   diagnostics: sections({
     // Suggest tours is Support's last row

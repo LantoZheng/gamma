@@ -7,7 +7,8 @@ import { composing } from "../shared/lib/hotkeys.js";
 import { backdropPress } from "../shared/ui/press.js";
 import { API, apiJson, getCurrentWorkspace } from "../shared/lib/utils";
 import { T, localeTag, t, tn } from "../shared/i18n/i18n.js";
-import { PaneHead, Empty, NavAccountCard, Section, SectionLookContext, SettingsDraftContext, SettingsSyncContext } from "./SettingsKit";
+import { Empty, Section, SectionLookContext, SettingsDraftContext, SettingsSyncContext } from "./SettingsKit";
+import { PaneHead, NavAccountCard } from "./SettingsPaneKit";
 import { SettingsNavContext, landOn } from "./settingsNav.js";
 import { nativeHost } from "../shared/lib/host.js";
 import { IS_DESKTOP } from "../shared/lib/connector.js";
@@ -528,7 +529,8 @@ export default function SettingsDialog({
                   {pane === "assistant" ? <ChatPane value={context} prompts={prompts}
                     canEdit={who.signedIn} confirm={workspace?.confirm} setStatus={workspace?.setStatus} /> : null}
                   {pane === "tools" ? <ToolsPane value={context} connections={aiValue.aiKeysInfo} /> : null}
-                  {pane === "integrations" ? <IntegrationSettings key={getCurrentWorkspace()} workspaceId={getCurrentWorkspace()} setStatus={library?.setStatus} /> : null}
+                  {pane === "integrations" ? <IntegrationSettings key={getCurrentWorkspace()} workspaceId={getCurrentWorkspace()} setStatus={library?.setStatus}
+                    closeSettings={workspace?.closeSettings} /> : null}
                   {pane === "account" ? <AccountSettings value={users} workspace={workspace} /> : null}
                   {pane === "users" ? <UsersSettings value={users} /> : null}
                   {pane === "workspaces" ? <WorkspacesSettings value={workspace} /> : null}

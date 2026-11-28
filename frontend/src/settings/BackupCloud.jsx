@@ -21,7 +21,8 @@
 // docs/dev/settings.md.
 import React from "react";
 import { API, apiJson, jsonInit, copyText } from "../shared/lib/utils";
-import { CopyField, DialogButtons, Field, FormNotice, Row, SubDialog, TestResult } from "./SettingsKit";
+import { CopyField, DialogButtons, Field, FormNotice, Row, SubDialog } from "./SettingsKit";
+import { TestResult } from "./SettingsPaneKit";
 import { useSettingsRead } from "./settingsReads.js";
 import { STORE, folderLabel, holdingsText, storeText } from "./backupStores.js";
 import { CloudCheckIcon, CloudIcon, CloudOffIcon, ExternalLinkIcon, HardDriveIcon, XIcon } from "../shared/ui/Icons";

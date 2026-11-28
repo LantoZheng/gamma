@@ -39,7 +39,8 @@
 // it keeps its place in the order.
 import React from "react";
 import { createPortal } from "react-dom";
-import { Caption, Section, Segmented } from "./SettingsKit";
+import { Section, Segmented } from "./SettingsKit";
+import { Caption } from "./SettingsPaneKit";
 import { useDragOrder } from "../shared/ui/useDragOrder.js";
 import { stepIndex } from "../shared/ui/listKeys.js";
 import {

@@ -23,7 +23,8 @@
 // and Reset with an Undo).
 import React from "react";
 import { createPortal } from "react-dom";
-import { Caption, FormNotice, NameInput, Section } from "./SettingsKit";
+import { FormNotice, Section } from "./SettingsKit";
+import { Caption, NameInput } from "./SettingsPaneKit";
 import { PositionRow } from "./BarConfigurator";
 import { SECTION_PREFS } from "./sectionPrefs.js";
 import {

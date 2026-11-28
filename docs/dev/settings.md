@@ -9,7 +9,7 @@ Where every setting lives, and how the Settings dialog is built.
 | Per browser | `localStorage`, one `gamma-*` key per preference, all declared in `PREFS` ([frontend/src/app/prefDefs.js](../../frontend/src/app/prefDefs.js)) with scope `browser` — except `gamma-link-name`, the share view's display name for a visitor without an account, owned by `src/collaboration/linkName.js` because the fetch wrapper reads it outside React | what describes this device: the interface size (`gamma-ui-scale`, applied pre-paint by `index.html`), the status bar, the handwriting input rules, finger undo, the hover preview, the tool strip's eraser and lasso choices and, in the iPad app, what the Apple Pencil's gestures do and its haptics (`gamma-ink-*`: `gamma-ink-pen-only`, `gamma-ink-pen-writes-pdf`, `gamma-ink-pressure`, `gamma-ink-finger-undo`, `gamma-ink-hover-preview`, `gamma-ink-eraser`, `gamma-ink-eraser-size`, `gamma-ink-lasso`, `gamma-ink-lasso-pictures`, `gamma-ink-pencil-tap`, `gamma-ink-pencil-squeeze`, `gamma-ink-haptics`, the ruler's units `gamma-ink-ruler-units` and the zoom window's height `gamma-ink-zoom-height`; the presets themselves, `gamma-ink-tools`, and the Shapes tool's kind and fill are the account's), the style of new text boxes (`gamma-text-box-style`), whether Inbox items ring as system notifications (`gamma-inbox-notifications`, `inboxSystemNotifications`: the browser's permission is this device's; Settings → Appearance › Interface › Inbox notifications, [comments.md](comments.md) "The Inbox") and how a recording plays back (`gamma-replay-mode`, `gamma-replay-rate`, `gamma-replay-follow`; its lead-in `gamma-replay-lead-in` and the automatic transcript `gamma-recording-transcribe` are the account's), the dictation model and language (`gamma-dictation-model`, `gamma-dictation-lang`; the other tasks' models are the account's `ai-models`, below), whether a shown "Linked from" section is folded (`gamma-backlinks-collapsed`; whether it is shown at all is the account's `gamma-backlinks`) and whether a page's "N pages inside" section is (`gamma-sub-pages-collapsed`, `subPagesCollapsed`; it shows whenever the page has sub-pages, [home_library.md](home_library.md#sub-pages)); outside `PREFS`, diagnostics tracing (`gamma-debug-log`), the papers this browser left showing their translation (`gamma-translated:<user>@<workspace>`, `pdf/translateRecall.js`, [translation.md](translation.md#a-paper-opened-again)) and the directories its conversations with a computer's agent began in, so a new one starts where the last did (`gamma-agent-dirs-used`, `chat/computer/usedDirs.js`, [local_agents.md](local_agents.md) "The strip") |
 | Per account, profile | the account-wide `profile` prefs key (`/api/prefs/profile`, one JSON object keyed by preference name), every `PREFS` entry with scope `account`; each also keeps its `gamma-*` localStorage key as the instant-paint cache, and `gamma-profile-seen` keeps the profile as this browser last took it from an account or sent it, whichever account that was (which local value is this browser's own, "Reading & editing" below) | appearance (theme — the pre-paint script in `index.html` reads `gamma-theme`, resolves System to light or dark the way App.jsx's theme effect does and sets `data-theme` with its `data-scheme`, so the first frame has the right tokens ([ui-design.md](ui-design.md#tokens)) — flip page colors, the colour palette (`palette`, the swatches highlights, pens and text boxes offer)), the tours (whether they are suggested, `suggestTours`, and which the account has seen, `tourProgress`, written by the guide and shown nowhere, [onboarding.md](onboarding.md#storage)), the interface language (`gamma-language`, read by `main.jsx` before the first render, [i18n.md](i18n.md)), reading and editing (imported annotations, the PDFs' page direction (`pdfFlow`), smooth wheel scrolling, whether a search on a page opens with its result lists (`searchDetailsPaper`, which the search panel's own toggle sets), how a replaced PDF's highlights, and a changed text file's ranges, are matched — `relocateMinMatch` and `relocateExactChars`, which the server's highlight run also reads from the profile as it starts ([highlight_relocation.md](highlight_relocation.md#the-thresholds))), handwriting (the habits `gamma-ink-draw-hold`, `gamma-ink-scribble-erase`, `gamma-ink-eraser-return` and `gamma-ink-eraser-filter`, the tool strip's presets `gamma-ink-tools`, and the Shapes tool's kind and fill `gamma-ink-shape-kind` and `gamma-ink-shape-fill`), translation (language, selection translation, effort, speed, parallel requests, whether translations are kept, `translateKeep`; the viewer's button is the strip's translate mode), the Enter key, library display and PDF fetching, the topbar's buttons and the viewer's side strip (`topbar`, `viewerTools`: their order, and where each item shows, [below](#bars-order-and-modes)), whether the page header shows an Export button (`pageExportButton`, Toolbars › Page header, on by default; [import_export.md](import_export.md#the-export-dialog)), the text highlighters (`highlightPresets`, [Text highlighters](#text-highlighters)) and the released builds' highlighter colour, which only seeds the first (`highlighterColor`), chat behaviour (tools switch, per-kind tool permissions, reasoning effort and speed — `chatEffort`, `chatSpeed`, which the composer's model chip sets, with no row; the Chat pane's Sending section's tag holds them — the login connection check, tool limits, area picture clearing), a comment field's *Send to {agent}* tick as the person left it last (`commentSendTo`, which the tick itself sets, with no row; Sending's tag holds it too, [comments.md](comments.md) "Sent to an agent"), context budgets, prompts, keyboard shortcuts (`keybindings`: command id → chord or null, [hotkeys.md](hotkeys.md)), citations (the style, its language and Quick Copy's format, `citationStyle`, `citationLocale`, `quickCopyFormat`; the styles the account added are rows of the server's users.db, not the profile, [citations.md](citations.md#settings--citations-and-the-style-store)) |
 | Session only | React state, nothing stored | the Ctrl+scroll text size of the notes list and the chat transcript (`useTextScale` in [Widgets.jsx](../../frontend/src/shared/ui/Widgets.jsx)) — resets on reload |
-| Per account, synced | `/api/prefs/{key}` (small JSON KV: the account-wide keys in `users.db` `user_prefs`, the others in the workspace's `pages.db` `workspace_prefs`, [user_db.md](user_db.md)) | per account AND workspace, kept in that workspace and left out of its exports and backups: open tabs (`open-tabs`, with their groups, [strip_groups.md](strip_groups.md#where-it-is-kept)), the recently-viewed queue (`recent-views`), reading positions (`read-pos`) — they name one workspace's pages (pins are no pref: a pinned page or folder carries `properties.pinned` on its block, [home_library.md](home_library.md) "Pinned"); account-wide: the preference profile (`profile`, previous row). Server wins on load, localStorage (keyed `user@workspace`) is the instant-paint cache. The recents-card cover thumbnails are workspace data, through their own `/api/page-snaps` store (`page_snaps` in the workspace's `data.db` — over the prefs size cap) |
+| Per account, synced | `/api/prefs/{key}` (small JSON KV: the account-wide keys in `users.db` `user_prefs`, the others in the workspace's `pages.db` `workspace_prefs`, [user_db.md](user_db.md)) | per account AND workspace, kept in that workspace and left out of its exports and backups: open tabs (`open-tabs`, with their groups, [strip_groups.md](strip_groups.md#where-it-is-kept)), the recently-viewed queue (`recent-views`), reading positions (`read-pos`) — they name one workspace's pages (pins are no pref: a pinned page or folder carries `properties.pinned` on its block, [home_library.md](home_library.md) "Pinned"); account-wide: the preference profile (`profile`, previous row) and the AI review mode (`ai-review`, `true` for Reviewing, set from the page header's Editing / Reviewing / Reading switch, never synced to Gamma Cloud, [ai.md](ai.md#reviewing-changes); Reading is one page's, stored apart in the workspace's `page_reading`, [ai.md](ai.md#reading-a-page)). Server wins on load, localStorage (keyed `user@workspace`) is the instant-paint cache. The recents-card cover thumbnails are workspace data, through their own `/api/page-snaps` store (`page_snaps` in the workspace's `data.db` — over the prefs size cap) |
 | Per account, seen notices | the account-wide `notices-seen` prefs key (`db.NOTICES_SEEN_PREF_KEY`), `{notice id: fingerprint}`, written only by `POST /api/notices/{id}/seen` (below, "Notices") | which release and which log error the account has already looked at |
 | Per account, done reminders | `users.db` `reminders_done`, a row per dismissed reminder (its key, the workspace it was last found in, when), written by `POST /api/reminders/done` and kept while the reminder exists ([mentions.md](mentions.md) "Reminders"); no pref, as there may be thousands (the `reminders-done` prefs key held them before migration step 39) | which of the account's reminders it has dismissed, in every browser |
 | Per account, server-only | AI provider entries (keys/OAuth tokens) under the reserved `ai-settings` prefs key (account-wide), managed via `/api/ai/providers*`; the browser only ever sees a masked hint. The server's shared entries (next row) are listed after them read-only. Machine-translation keys live the same way under the reserved `translate-engines` key (`/api/translate/engines*`, [translation.md](translation.md)), and the online search settings under the reserved `search-services` key (`/api/ai/search-services*`, [ai_tools.md](ai_tools.md) "search_web"), and the connected Zotero account with its sealed API key under the reserved `zotero-account` key (`/api/zotero/account`, [zotero_sync.md](zotero_sync.md#accounts-and-access)), and the account's own skills under the reserved `skills` key (`/api/ai/skills*`, never synced to Gamma Cloud, [skills.md](skills.md#storage)), and the model each task uses under the reserved `ai-models` key (`/api/ai/models`, written by `/api/ai/models/roles` and `/import`, never synced to Gamma Cloud, [ai.md](ai.md#models-for-each-task)) | API keys, ChatGPT OAuth, Google / Youdao translation keys, the web search engine with Brave / Tavily / SearXNG / OpenAlex settings, the account's skills, the chat, metadata, translation and handwriting models and the favorite models |
@@ -581,7 +581,7 @@ Preferences:
   offer from then on; stored highlights and strokes keep the colour they
   have. The first shape of the preference, `{wash, ink}`, still reads: it
   becomes the two default groups. A group's name, like a text
-  highlighter's, is a `NameInput` (`SettingsKit.jsx`): what is typed stays
+  highlighter's, is a `NameInput` (`SettingsPaneKit.jsx`): what is typed stays
   as typed, spaces and all, and is handed on trimmed when the field loses
   the focus or on Enter (an empty one keeps the old name, or with
   `allowEmpty` hands on ""; Escape puts it back), since the palette trims
@@ -1411,18 +1411,17 @@ AI:
   serves says "Provided by this server", and for an admin offers *Server
   setting…*, which opens Server › Online services there, where the
   SearXNG instance and the OpenAlex key every account shares are set.
-  **Replies & review**, how one reply works whatever the chat and how
-  long what it changed stays marked: **Read long papers
+  **Replies**, how one reply works whatever the chat: **Read long papers
   with a helper** (`delegateReads`, the `read_paper` tool,
-  [ai_tools.md](ai_tools.md)); **Tool rounds**, how many times one reply
-  may call tools, the number then the word *Unlimited* and its switch
-  (`toolRoundsUnlimited`, named "Unlimited rounds", which also lifts the
-  200-change limit; the number waits, greyed, with its value, for when it
-  is off); and **Marks of kept changes** (`aiMarkMinutes`): how long a
-  change you kept, a chat's or a connected assistant's, stays marked in
-  its note ([ai.md](ai.md#reviewing-an-agents-changes)), a `MenuSelect` of
-  1, 5 and 15 minutes, 1 hour, 1 day and Until I clear them, 1 minute by
-  default. Settings search has a row for every permission
+  [ai_tools.md](ai_tools.md)) and **Tool rounds**, how many times one
+  reply may call tools, the number then the word *Unlimited* and its
+  switch (`toolRoundsUnlimited`, named "Unlimited rounds", which also
+  lifts the 200-change limit; the number waits, greyed, with its value,
+  for when it is off). Whether an agent's note and drawing changes ask
+  first or land as suggestions, the person's own edits with them, is not
+  here: it is the page header's Editing / Reviewing switch, the account
+  pref `ai-review` ([ai.md](ai.md#reviewing-changes)).
+  Settings search has a row for every permission
   (`chat/toolCatalog.js`, listed last in the catalog so a common word
   finds a pane's own setting first), for each chat kind and for Each tool.
 - **Integrations** ([SettingsIntegrations.jsx](../../frontend/src/settings/SettingsIntegrations.jsx)):
@@ -1486,11 +1485,13 @@ AI:
   footnote saying a workspace is needed; **Changes** (a connection that
   edits) unfolds what it changed under its chips as a `Timeline`
   ("Settings primitives" below): day heads, a dot per change by
-  its journal state (accent *To review*, green *Kept*, a dashed ring
+  its journal state (accent *Suggestion*, green *Applied*, a dashed ring
   *Undone*, the legend in its foot), the newest selected, its detail
   beside the list (under its line on a narrow pane) with the page, the
-  workspace, the state, Keep while it waits for review and Undo until it
-  is undone (`ConnectionChanges`, [mcp.md](mcp.md) "Undoing a change");
+  workspace, the state, Open for a change in the open workspace, Accept
+  while it is a suggestion and Undo until it is undone, Accept and Undo
+  off on a page set to Reading (`ConnectionChanges`, [mcp.md](mcp.md)
+  "Undoing a change");
   and **Disconnect**. Nothing connected, the card says *No connected apps
   yet: connect an assistant or make a token.*, and the rule has no Refresh
   (the pane reads the list again as the window comes back into focus or
@@ -2392,7 +2393,7 @@ dropped. A write that changes another path's answer reads that path again
 at once: saving the Users pane's sign-in reads `/auth/cloud/status`,
 which the dialog, opening on Account & sync, read a moment before and would
 otherwise still take as fresh. A form over
-read values (`useDraftOf`, SettingsKit.jsx) follows them as they are read
+read values (`useDraftOf`, SettingsPaneKit.jsx) follows them as they are read
 again, unless it was edited since.
 
 `PANE_READS` names each pane's reads, in the order they go out: what the
@@ -2979,8 +2980,13 @@ their picker, the search results, where a jump landed) is
 `settingsDialog.css`, which `SettingsDialog.jsx` imports first, so it
 comes with the dialog's lazy chunk ahead of every pane's stylesheet.
 
-[SettingsKit.jsx](../../frontend/src/settings/SettingsKit.jsx) provides `PaneHead`,
-`Section`, `Row`, `Toggle`, `SubDialog` and the shared controls. A page one
+[SettingsKit.jsx](../../frontend/src/settings/SettingsKit.jsx) provides `Section`,
+`Row`, `Toggle`, `SubDialog` and the shared controls the app's other
+dialogs use too, in the startup chunk;
+[SettingsPaneKit.jsx](../../frontend/src/settings/SettingsPaneKit.jsx) holds
+what only the panes use (`PaneHead`, `NavAccountCard`, `Stat`/`StatText`,
+`Stepper`, `UnitInput`, `NameInput`, …), which ships with the dialog's
+lazy chunk, so a widget no other surface needs goes there. A page one
 level down names its way back in `PaneHead`'s `crumbs`, and `action` puts a
 control at the head's right end (the workspace Manage page's Open
 workspace, Keyboard's filter), which wraps under the title on a line too
