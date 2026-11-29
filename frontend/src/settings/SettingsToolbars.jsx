@@ -1,26 +1,28 @@
 // Settings → Toolbars: what the bars offer, in which order and where —
-// the top bar's buttons and the viewer strip's tools, each configured on a
-// miniature of its bar (BarConfigurator, docs/dev/settings.md "Bars: order
-// and modes"), the page header's Export button beside a picture of the
-// page's title row, then the text highlighters, the strip's and the
-// selection bar's buttons (TextHighlighters). How things look stays in
-// Appearance; the `topbar`, `viewer-tools` and `highlighters` entry points
-// open this pane at their section, and `topbar:<id>` / `viewer-tools:<id>`
-// (Customize… on an item) at that item's chip, selected
+// the top bar's buttons, the page header's and the viewer strip's tools,
+// each arranged as tiles dragged between where they show and where they
+// are hidden (BarConfigurator over the shared TileEditor,
+// docs/dev/settings.md "Bars: order and modes"), then the text
+// highlighters, the strip's and the selection bar's buttons, on the same
+// editor (TextHighlighters). How things look stays in Appearance; the
+// `topbar`, `page-header`, `viewer-tools` and `highlighters` entry points
+// open this pane at their section, and `topbar:<id>`, `page-header:<id>` /
+// `viewer-tools:<id>` (Customize… on an item) at that item's tile
 // (settingsNavigation.js).
 import React from "react";
-import { Section, Toggle } from "./SettingsKit";
 import { PaneHead } from "./SettingsPaneKit";
-import { BarConfigurator, BarNote, GlyphStack, PageHeaderPreview } from "./BarConfigurator";
+import { BarConfigurator, GlyphStack } from "./BarConfigurator";
 import { TextHighlighters } from "./TextHighlighters";
 import { SECTION_PREFS } from "./sectionPrefs.js";
 import { useSettingsNav } from "./settingsNav.js";
 import {
-  ExportIcon, FileTextIcon, FitWidthIcon, HighlightIcon, LanguagesIcon, MenuIcon, MicIcon, MonitorIcon, PanelTopIcon, PenIcon, SettingsIcon,
-  SheetIcon, TextCursorIcon, ZoomInIcon, ZoomOutIcon,
+  ExportIcon, FileTextIcon, FitWidthIcon, HighlightIcon, InfoIcon, LanguagesIcon, MessageSquareIcon, MicIcon, PanelTopIcon,
+  PaperclipIcon, PenIcon, SettingsIcon, SheetIcon, SlidersIcon, TextCursorIcon, TrashIcon, ZoomInIcon, ZoomOutIcon,
 } from "../shared/ui/Icons";
+import { MenuItem } from "../shared/ui/Menus";
 import { TOPBAR } from "../app/topbarItems.js";
 import { TOPBAR_ICONS } from "../app/topbarIcons.js";
+import { PAGE_HEADER, pageHeaderLayout } from "../app/pageHeaderItems.js";
 import { VIEWER_TOOLS, toolWhere } from "../app/viewerToolItems.js";
 import { VIEWERS } from "../documents/viewers.js";
 import { HighlighterGlyph } from "../pdf/MarkTools.jsx";
@@ -29,24 +31,24 @@ import { t } from "../shared/i18n/i18n.js";
 
 // The strip's glyph per item of app/viewerToolItems.js (the top bar's are
 // app/topbarIcons.js, which the panes' stand-ins share): a new item there
-// is a new chip here, given its glyph below. The Inbox's chip is only for
+// is a new tile here, given its glyph below. The Inbox's tile is only for
 // an account that has one.
 const VIEWER_TOOL_ICONS = {
   zoom: ZoomInIcon, ink: PenIcon, record: MicIcon, highlighter: HighlightIcon, translate: LanguagesIcon, paper: SheetIcon, notesView: FileTextIcon,
   selectMode: TextCursorIcon,
 };
+// The page header's, per item of app/pageHeaderItems.js, as the header draws them.
+const PAGE_HEADER_ICONS = { comment: MessageSquareIcon, attach: PaperclipIcon, info: InfoIcon, export: ExportIcon, delete: TrashIcon };
 // The strip's previews: each viewer whose strip has tools
 // (documents/viewers.js), by its word.
 const STRIP_PREVIEWS = Object.keys(VIEWERS).filter((kind) => VIEWERS[kind].tools.length).map((kind) => [kind, VIEWERS[kind].word]);
 const ZOOM_TRIO = [ZoomOutIcon, ZoomInIcon, FitWidthIcon];
 
-// A phone's bottom bar has no room for some items: their card says so,
-// by More's glyph.
-const topbarNote = (item) => (item.phone === false
-  ? <BarNote icon={MenuIcon}>{t("On a phone it is always in More")}</BarNote> : null);
-// A strip tool's card says which viewers have it; the preview fades it
+// A phone's bottom bar has no room for some items: their tooltip says so.
+const topbarNote = (item) => (item.phone === false ? t("On a phone it is always in More") : "");
+// A strip tool's tooltip says which viewers have it; the preview fades it
 // where the viewer shown lacks it.
-const stripNote = (item) => <BarNote icon={MonitorIcon}>{toolWhere(item)}</BarNote>;
+const stripNote = (item) => toolWhere(item);
 const stripFade = (item, kind) => (VIEWERS[kind]?.tools.includes(item.id) ? "" : t("Not in the {viewer} viewer", { viewer: t(VIEWERS[kind].word) }));
 
 export function ToolbarSettings({ value }) {
@@ -65,12 +67,15 @@ export function ToolbarSettings({ value }) {
       </span>
     );
   };
-  // The text highlighter buttons' card leads to the highlighters.
-  const stripExtra = (item) => (item.id === "highlighter" && nav ? (
-    <button type="button" className="uiBtn sm" onClick={() => nav.go("highlighters")}>
-      <SettingsIcon size={14} />{t("Edit highlighters…")}
-    </button>
-  ) : null);
+  // The text highlighter buttons' menu leads to the highlighters.
+  const stripExtra = (item, close) => (item.id === "highlighter" && nav ? [
+    <MenuItem key="highlighters" icon={SettingsIcon} onClick={() => { close(); nav.go("highlighters"); }}>{t("Edit highlighters…")}</MenuItem>,
+  ] : []);
+  // The page header's state chips, which stand before its buttons whenever they apply.
+  const headerFixed = [{
+    id: "status", label: t("Page status"), glyph: <SlidersIcon size={16} />,
+    title: t("The page's editing mode, Notebook, its Zotero and synced-folder chips: shown before the buttons whenever they apply"),
+  }];
   return (
     <div className="toolbarSettings">
       <PaneHead icon={PanelTopIcon} title={t("Toolbars")} />
@@ -81,14 +86,11 @@ export function ToolbarSettings({ value }) {
         resetSaid={t("Top bar reset.")}
         resetTitle={t("Every button back on the bar in the default order, the sync pill on synced pages, and the page's own buttons in each pane while pages are side by side")} />
 
-      {/* the buttons beside a page's title, of which only Export may be turned off */}
-      <Section title={t("Page header")} scope="account" prefs={SECTION_PREFS.toolbars["Page header"]}>
-        <PageHeaderPreview exportOn={!!value.pageExportButton} />
-        <Toggle icon={ExportIcon} label={t("Export button")}
-          hint={t("Beside the page's title; Export… stays in the View menu either way")}
-          title={t("Shows an Export button among the buttons beside a page's title. It opens the Export dialog for that page, as Export… in the View menu does, which stays there either way.")}
-          checked={value.pageExportButton} onChange={value.setPageExportButton} />
-      </Section>
+      <BarConfigurator frame="header" title={t("Page header")} scope="account" prefs={SECTION_PREFS.toolbars["Page header"]}
+        bar={PAGE_HEADER} value={pageHeaderLayout(value.pageHeader, value.pageExportButton)} onChange={value.setPageHeader}
+        setStatus={value.setStatus} icons={PAGE_HEADER_ICONS} fixed={headerFixed}
+        resetSaid={t("Page header reset.")}
+        resetTitle={t("Every button back beside the page's title, in the default order")} />
 
       <BarConfigurator frame="strip" title={t("Viewer tools")} scope="account" prefs={SECTION_PREFS.toolbars["Viewer tools"]}
         bar={VIEWER_TOOLS} value={value.viewerTools} onChange={value.setViewerTools} setStatus={value.setStatus} icons={VIEWER_TOOL_ICONS}

@@ -1,14 +1,21 @@
 // Reorder by dragging (docs/dev/ui-design.md, docs/dev/handwriting.md
 // "Reorder by dragging"): the one drag that moves an item along a row or
 // down a list, for the handwriting strip's presets, the chat's queue and
-// Settings' bar miniatures and highlighter tiles.
+// Settings' tile editors (settings/TileEditor.jsx: the bars' and the text
+// highlighters' tiles).
 //
 // The caller marks each slot inside `containerRef` with data-order-id={id};
 // their DOM order is the visible order. `sourceProps(id)` goes on what is
 // pressed: with `start` "hold" the slot's own button, which a mouse drags
 // past DRAG_PX and a finger or pen after HOLD_MS held (shared/ui/press.js's
 // long press, with its HOLD_SLOP) and then moved, while a hold that never
-// moved stays the button's ordinary click; with "handle" a grip button
+// moved stays the button's ordinary click. A finger that moves before the
+// hold is a scroll where the source lets the page pan (`touch-action:
+// pan-y`, a tile in a scrolling pane): the browser takes it and the press
+// ends; once the hold has begun the drag, a touchmove inside the container
+// is cancelled (a listener on the container alone, so a touch anywhere
+// else never waits on it), and the finger moves the item instead; with
+// "handle" a grip button
 // (touch-action: none, no click of its own) that any pointer drags past
 // DRAG_PX. The pointer is captured (setPointerCapture) and `drag` follows
 // it: { id, x, y, to, bar }, the client point for a ghost (the caller's
@@ -35,7 +42,9 @@
 // another (a group of the tray) is listed before it. `drag` then also
 // names it (`zone`, null over none), its slot is among that zone's own
 // data-order-id slots along its axis (`wrap`: a row that may wrap onto
-// more lines), and the release calls onMove(id, to, zone). Over zones that
+// more lines, a grid of tiles, whose bar stands in the gap between two
+// slots of a line, and after a line's last slot for a point on that line),
+// and the release calls onMove(id, to, zone). Over zones that
 // all refuse the item `drag.refused` names the first, and a release there
 // calls onRefuse(id, zone), for the caller to say why. An empty zone has
 // no bar: the caller marks the zone named by `drag.zone`. `keyProps` moves
@@ -70,17 +79,25 @@ export function useDragOrder({ containerRef, axis = "x", start = "hold", onMove,
   const slotAt = (x, y, box = containerRef.current, ax = axis, wrap = false) => {
     const rects = slotsIn(box).map((el) => el.getBoundingClientRect());
     const down = ax === "y";
+    const grid = wrap && !down && rects.length > 0;
+    const py = grid ? Math.min(Math.max(y, rects[0].top), rects[rects.length - 1].bottom) : y;
     let to;
-    if (wrap && !down && rects.length) {
-      const py = Math.min(Math.max(y, rects[0].top), rects[rects.length - 1].bottom);
-      to = rects.findIndex((r) => py < r.top || (py <= r.bottom && x < r.left + r.width / 2));
-    } else to = rects.findIndex((r) => (down ? y < r.top + r.height / 2 : x < r.left + r.width / 2));
+    if (grid) to = rects.findIndex((r) => py < r.top || (py <= r.bottom && x < r.left + r.width / 2));
+    else to = rects.findIndex((r) => (down ? y < r.top + r.height / 2 : x < r.left + r.width / 2));
     if (to < 0) to = rects.length;
-    const r = rects[Math.min(to, rects.length - 1)];
+    let r = rects[Math.min(to, rects.length - 1)];
     if (!r) return { to, bar: null };
+    let after = to >= rects.length;
+    // in a grid, a point on a line past its last slot drops after that slot
+    // (the next line's first is the same slot, drawn where the point is)
+    const prev = rects[to - 1];
+    if (grid && !after && prev && r.top >= prev.bottom - 1 && py <= prev.bottom) { r = prev; after = true; }
     const c = box.getBoundingClientRect();
     const ox = c.left + box.clientLeft - box.scrollLeft, oy = c.top + box.clientTop - box.scrollTop;
-    const edge = down ? (to < rects.length ? r.top : r.bottom) : (to < rects.length ? r.left : r.right);
+    let edge = down ? (after ? r.bottom : r.top) : (after ? r.right : r.left);
+    // in a grid, the bar stands in the middle of the gap to a neighbour on its line
+    const near = grid ? rects[rects.indexOf(r) + (after ? 1 : -1)] : null;
+    if (near && Math.abs(near.top - r.top) < 1) edge = (edge + (after ? near.left : near.right)) / 2;
     return {
       to,
       bar: down
@@ -142,10 +159,24 @@ export function useDragOrder({ containerRef, axis = "x", start = "hold", onMove,
       end();
     };
   }, [end]);
+  // A finger dragging an item does not pan the page under it: a
+  // non-passive touchmove on the container (moved with it when the caller
+  // draws another), cancelled while a touch drag is live.
+  const panHeld = useRef(null);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (el === panHeld.current?.el) return;
+    panHeld.current?.el.removeEventListener("touchmove", panHeld.current.hold);
+    const hold = (e) => { if (press.current?.live && press.current.touch && e.cancelable) e.preventDefault(); };
+    // (a pointer event cannot hold the pan back; only a cancelled touchmove can)
+    el?.addEventListener("touchmove", hold, { passive: false });
+    panHeld.current = el ? { el, hold } : null;
+  });
+  useEffect(() => () => panHeld.current?.el.removeEventListener("touchmove", panHeld.current.hold), []);
   const sourceProps = (id) => ({
     onPointerDown: (e) => {
       if (press.current || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
-      const p = { id, pointerId: e.pointerId, pen: e.pointerType === "pen", el: e.currentTarget, x: e.clientX, y: e.clientY, timer: 0, live: false, moved: false };
+      const p = { id, pointerId: e.pointerId, pen: e.pointerType === "pen", touch: e.pointerType === "touch", el: e.currentTarget, x: e.clientX, y: e.clientY, timer: 0, live: false, moved: false };
       press.current = p;
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
       if (start === "hold" && e.pointerType !== "mouse") p.timer = setTimeout(() => { if (press.current === p) begin(p); }, HOLD_MS);

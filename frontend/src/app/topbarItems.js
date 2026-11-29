@@ -1,9 +1,8 @@
 // The topbar's configurable items (Settings → Toolbars › Top bar), in the
 // bar's default order, and where each one goes. Pure (no React, no DOM), so
 // node tests it (tests/topbarItems.test.mjs): App places the items with
-// TOPBAR.place, the pane draws them as chips on a miniature of the bar
-// (settings/BarConfigurator.jsx) and drags them into order and into the
-// tray.
+// TOPBAR.place, the pane draws them as tiles (settings/BarConfigurator.jsx)
+// dragged into order and into the account menu's zone.
 //
 // The `topbar` preference (app/prefDefs.js) is a bar layout
 // (shared/model/barLayout.js), { order, modes }: the order the items stand
@@ -57,7 +56,7 @@ export const TOPBAR_ITEMS = Object.freeze([
     hint: T("Exports, backups, imports, downloads and uploads"),
     keywords: "auto tasks progress activity spinner",
     modes: ["always", "auto", "hidden"], phone: false, places: ["top", "pane"],
-    labels: { auto: T("When active") },
+    labels: { always: T("Always"), auto: T("When active") },
     tips: { auto: T("While a task runs, or one failed or has a file to download") },
   },
   {
@@ -88,7 +87,7 @@ export const TOPBAR_ITEMS = Object.freeze([
     hint: T("Mentions, replies, shares and invitations"),
     keywords: "auto bell unread notifications",
     modes: ["always", "auto", "hidden"], phone: false, places: ["top", "pane"],
-    labels: { auto: T("When unread") },
+    labels: { always: T("Always"), auto: T("When unread") },
     tips: { auto: T("Only while something is unread") },
   },
   {
@@ -100,10 +99,10 @@ export const TOPBAR_ITEMS = Object.freeze([
 ]);
 
 // The bar (shared/model/barLayout.js): the preference's default and codec,
-// the edits its Settings miniature makes, and where each item goes.
+// the edits its Settings tiles make, and where each item goes.
 export const TOPBAR = defineBar(TOPBAR_ITEMS, {
   tips: { hidden: T("Hidden, it is a row of the account menu (of More on a phone)") },
-  placeLabels: { top: T("Top bar"), pane: T("Each pane") },
+  placeLabels: { top: T("Show on the top bar"), pane: T("Show in each pane") },
   placeTips: {
     top: T("While pages are side by side, on the top bar"),
     pane: T("While pages are side by side, at the end of each pane's tabs, acting on that pane's page"),

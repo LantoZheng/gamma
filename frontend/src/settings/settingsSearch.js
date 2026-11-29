@@ -2,6 +2,7 @@
 // reads, apart from settingsNavigation.js so App, which only resolves pane
 // names, does not load it before the dialog opens.
 import { t } from "../shared/i18n/i18n.js";
+import { PAGE_HEADER_ITEMS } from "../app/pageHeaderItems.js";
 import { TOPBAR_ITEMS } from "../app/topbarItems.js";
 import { VIEWER_TOOL_ITEMS } from "../app/viewerToolItems.js";
 import { MAX_SHOWN_PRESETS } from "../shared/model/markStyle.js";
@@ -54,15 +55,16 @@ const entries = [
   e("appearance", t("Labels"), t("Library"), t("Show the labels on a file"), "file labels tags chips library home display cards"),
   e("toolbars", t("Toolbars"), null, t("The top bar's, the page header's and the viewer strip's buttons, and the text highlighters"),
     "toolbar toolbars customize customise buttons strip bar layout arrange order show hide"),
-  // Top bar and Viewer tools: a chip per item of app/topbarItems.js and
-  // app/viewerToolItems.js (its data-setting the label, so the jump selects
-  // it), its hint and synonyms
+  // Top bar, Page header and Viewer tools: a tile per item of
+  // app/topbarItems.js, app/pageHeaderItems.js and app/viewerToolItems.js
+  // (its data-setting the label, so the jump lands on it), its hint and
+  // synonyms
   ...TOPBAR_ITEMS.map((item) => e("toolbars", t(item.label), t("Top bar"), t(item.hint),
     `topbar top bar header toolbar button show hide order reorder arrange drag move position account menu${item.places ? " pane split side by side" : ""}${item.phone === false ? " phone more" : ""} ${item.keywords}`)),
   ...VIEWER_TOOL_ITEMS.map((item) => e("toolbars", t(item.label), t("Viewer tools"), t(item.hint),
     `viewer tools strip side toolbar PDF notebook picture button show hide order reorder arrange drag move position ${item.keywords}`)),
-  e("toolbars", t("Export button"), t("Page header"), t("Beside the page's title; Export… stays in the View menu either way"),
-    "export download page header title button show hide annotated PDF markdown"),
+  ...PAGE_HEADER_ITEMS.map((item) => e("toolbars", t(item.label), t("Page header"), t(item.hint),
+    `page header title button show hide order reorder arrange drag move more menu ${item.keywords}`)),
   e("diagnostics", t("Suggest tours"), t("Support"), t("A short tour the first time a feature comes up"), "guide onboarding hints help"),
   e("reading", t("Page direction"), t("Viewing PDFs"), t("Pages one under another, or side by side"), "page direction horizontal vertical scroll scrolling across down side by side layout spread book flip PDF"),
   e("reading", t("Smooth wheel scrolling"), t("Viewing PDFs"), t("Glide one mouse-wheel notch at a time instead of jumping"), "smooth scroll scrolling mouse wheel animation glide PDF"),

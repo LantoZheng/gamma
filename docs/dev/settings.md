@@ -7,7 +7,7 @@ Where every setting lives, and how the Settings dialog is built.
 | Layer | Storage | Examples |
 |---|---|---|
 | Per browser | `localStorage`, one `gamma-*` key per preference, all declared in `PREFS` ([frontend/src/app/prefDefs.js](../../frontend/src/app/prefDefs.js)) with scope `browser` — except `gamma-link-name`, the share view's display name for a visitor without an account, owned by `src/collaboration/linkName.js` because the fetch wrapper reads it outside React | what describes this device: the interface size (`gamma-ui-scale`, applied pre-paint by `index.html`), the status bar, the handwriting input rules, finger undo, the hover preview, the tool strip's eraser and lasso choices and, in the iPad app, what the Apple Pencil's gestures do and its haptics (`gamma-ink-*`: `gamma-ink-pen-only`, `gamma-ink-pen-writes-pdf`, `gamma-ink-pressure`, `gamma-ink-finger-undo`, `gamma-ink-hover-preview`, `gamma-ink-eraser`, `gamma-ink-eraser-size`, `gamma-ink-lasso`, `gamma-ink-lasso-pictures`, `gamma-ink-pencil-tap`, `gamma-ink-pencil-squeeze`, `gamma-ink-haptics`, the ruler's units `gamma-ink-ruler-units` and the zoom window's height `gamma-ink-zoom-height`; the presets themselves, `gamma-ink-tools`, and the Shapes tool's kind and fill are the account's), the style of new text boxes (`gamma-text-box-style`), whether Inbox items ring as system notifications (`gamma-inbox-notifications`, `inboxSystemNotifications`: the browser's permission is this device's; Settings → Appearance › Interface › Inbox notifications, [comments.md](comments.md) "The Inbox") and how a recording plays back (`gamma-replay-mode`, `gamma-replay-rate`, `gamma-replay-follow`; its lead-in `gamma-replay-lead-in` and the automatic transcript `gamma-recording-transcribe` are the account's), the dictation model and language (`gamma-dictation-model`, `gamma-dictation-lang`; the other tasks' models are the account's `ai-models`, below), whether a shown "Linked from" section is folded (`gamma-backlinks-collapsed`; whether it is shown at all is the account's `gamma-backlinks`) and whether a page's "N pages inside" section is (`gamma-sub-pages-collapsed`, `subPagesCollapsed`; it shows whenever the page has sub-pages, [home_library.md](home_library.md#sub-pages)); outside `PREFS`, diagnostics tracing (`gamma-debug-log`), the papers this browser left showing their translation (`gamma-translated:<user>@<workspace>`, `pdf/translateRecall.js`, [translation.md](translation.md#a-paper-opened-again)) and the directories its conversations with a computer's agent began in, so a new one starts where the last did (`gamma-agent-dirs-used`, `chat/computer/usedDirs.js`, [local_agents.md](local_agents.md) "The strip") |
-| Per account, profile | the account-wide `profile` prefs key (`/api/prefs/profile`, one JSON object keyed by preference name), every `PREFS` entry with scope `account`; each also keeps its `gamma-*` localStorage key as the instant-paint cache, and `gamma-profile-seen` keeps the profile as this browser last took it from an account or sent it, whichever account that was (which local value is this browser's own, "Reading & editing" below) | appearance (theme — the pre-paint script in `index.html` reads `gamma-theme`, resolves System to light or dark the way App.jsx's theme effect does and sets `data-theme` with its `data-scheme`, so the first frame has the right tokens ([ui-design.md](ui-design.md#tokens)) — flip page colors, the colour palette (`palette`, the swatches highlights, pens and text boxes offer)), the tours (whether they are suggested, `suggestTours`, and which the account has seen, `tourProgress`, written by the guide and shown nowhere, [onboarding.md](onboarding.md#storage)), the interface language (`gamma-language`, read by `main.jsx` before the first render, [i18n.md](i18n.md)), reading and editing (imported annotations, the PDFs' page direction (`pdfFlow`), smooth wheel scrolling, whether a search on a page opens with its result lists (`searchDetailsPaper`, which the search panel's own toggle sets), how a replaced PDF's highlights, and a changed text file's ranges, are matched — `relocateMinMatch` and `relocateExactChars`, which the server's highlight run also reads from the profile as it starts ([highlight_relocation.md](highlight_relocation.md#the-thresholds))), handwriting (the habits `gamma-ink-draw-hold`, `gamma-ink-scribble-erase`, `gamma-ink-eraser-return` and `gamma-ink-eraser-filter`, the tool strip's presets `gamma-ink-tools`, and the Shapes tool's kind and fill `gamma-ink-shape-kind` and `gamma-ink-shape-fill`), translation (language, selection translation, effort, speed, parallel requests, whether translations are kept, `translateKeep`; the viewer's button is the strip's translate mode), the Enter key, library display and PDF fetching, the topbar's buttons and the viewer's side strip (`topbar`, `viewerTools`: their order, and where each item shows, [below](#bars-order-and-modes)), whether the page header shows an Export button (`pageExportButton`, Toolbars › Page header, on by default; [import_export.md](import_export.md#the-export-dialog)), the text highlighters (`highlightPresets`, [Text highlighters](#text-highlighters)) and the released builds' highlighter colour, which only seeds the first (`highlighterColor`), chat behaviour (tools switch, per-kind tool permissions, reasoning effort and speed — `chatEffort`, `chatSpeed`, which the composer's model chip sets, with no row; the Chat pane's Sending section's tag holds them — the login connection check, tool limits, area picture clearing), a comment field's *Send to {agent}* tick as the person left it last (`commentSendTo`, which the tick itself sets, with no row; Sending's tag holds it too, [comments.md](comments.md) "Sent to an agent"), context budgets, prompts, keyboard shortcuts (`keybindings`: command id → chord or null, [hotkeys.md](hotkeys.md)), citations (the style, its language and Quick Copy's format, `citationStyle`, `citationLocale`, `quickCopyFormat`; the styles the account added are rows of the server's users.db, not the profile, [citations.md](citations.md#settings--citations-and-the-style-store)) |
+| Per account, profile | the account-wide `profile` prefs key (`/api/prefs/profile`, one JSON object keyed by preference name), every `PREFS` entry with scope `account`; each also keeps its `gamma-*` localStorage key as the instant-paint cache, and `gamma-profile-seen` keeps the profile as this browser last took it from an account or sent it, whichever account that was (which local value is this browser's own, "Reading & editing" below) | appearance (theme — the pre-paint script in `index.html` reads `gamma-theme`, resolves System to light or dark the way App.jsx's theme effect does and sets `data-theme` with its `data-scheme`, so the first frame has the right tokens ([ui-design.md](ui-design.md#tokens)) — flip page colors, the colour palette (`palette`, the swatches highlights, pens and text boxes offer)), the tours (whether they are suggested, `suggestTours`, and which the account has seen, `tourProgress`, written by the guide and shown nowhere, [onboarding.md](onboarding.md#storage)), the interface language (`gamma-language`, read by `main.jsx` before the first render, [i18n.md](i18n.md)), reading and editing (imported annotations, the PDFs' page direction (`pdfFlow`), smooth wheel scrolling, whether a search on a page opens with its result lists (`searchDetailsPaper`, which the search panel's own toggle sets), how a replaced PDF's highlights, and a changed text file's ranges, are matched — `relocateMinMatch` and `relocateExactChars`, which the server's highlight run also reads from the profile as it starts ([highlight_relocation.md](highlight_relocation.md#the-thresholds))), handwriting (the habits `gamma-ink-draw-hold`, `gamma-ink-scribble-erase`, `gamma-ink-eraser-return` and `gamma-ink-eraser-filter`, the tool strip's presets `gamma-ink-tools`, and the Shapes tool's kind and fill `gamma-ink-shape-kind` and `gamma-ink-shape-fill`), translation (language, selection translation, effort, speed, parallel requests, whether translations are kept, `translateKeep`; the viewer's button is the strip's translate mode), the Enter key, library display and PDF fetching, the topbar's buttons, the page header's and the viewer's side strip (`topbar`, `pageHeader`, `viewerTools`: their order, and where each item shows, [below](#bars-order-and-modes); `pageHeader` is `{}` until it is first set, and while it is the released builds' Export button switch, `pageExportButton`, decides whether Export starts hidden, [import_export.md](import_export.md#the-export-dialog)), the text highlighters (`highlightPresets`, [Text highlighters](#text-highlighters)) and the released builds' highlighter colour, which only seeds the first (`highlighterColor`), chat behaviour (tools switch, per-kind tool permissions, reasoning effort and speed — `chatEffort`, `chatSpeed`, which the composer's model chip sets, with no row; the Chat pane's Sending section's tag holds them — the login connection check, tool limits, area picture clearing), a comment field's *Send to {agent}* tick as the person left it last (`commentSendTo`, which the tick itself sets, with no row; Sending's tag holds it too, [comments.md](comments.md) "Sent to an agent"), context budgets, prompts, keyboard shortcuts (`keybindings`: command id → chord or null, [hotkeys.md](hotkeys.md)), citations (the style, its language and Quick Copy's format, `citationStyle`, `citationLocale`, `quickCopyFormat`; the styles the account added are rows of the server's users.db, not the profile, [citations.md](citations.md#settings--citations-and-the-style-store)) |
 | Session only | React state, nothing stored | the Ctrl+scroll text size of the notes list and the chat transcript (`useTextScale` in [Widgets.jsx](../../frontend/src/shared/ui/Widgets.jsx)) — resets on reload |
 | Per account, synced | `/api/prefs/{key}` (small JSON KV: the account-wide keys in `users.db` `user_prefs`, the others in the workspace's `pages.db` `workspace_prefs`, [user_db.md](user_db.md)) | per account AND workspace, kept in that workspace and left out of its exports and backups: open tabs (`open-tabs`, with their groups, [strip_groups.md](strip_groups.md#where-it-is-kept)), the recently-viewed queue (`recent-views`), reading positions (`read-pos`) — they name one workspace's pages (pins are no pref: a pinned page or folder carries `properties.pinned` on its block, [home_library.md](home_library.md) "Pinned"); account-wide: the preference profile (`profile`, previous row) and the AI review mode (`ai-review`, `true` for Reviewing, set from the page header's Editing / Reviewing / Reading switch, never synced to Gamma Cloud, [ai.md](ai.md#reviewing-changes); Reading is one page's, stored apart in the workspace's `page_reading`, [ai.md](ai.md#reading-a-page)). Server wins on load, localStorage (keyed `user@workspace`) is the instant-paint cache. The recents-card cover thumbnails are workspace data, through their own `/api/page-snaps` store (`page_snaps` in the workspace's `data.db` — over the prefs size cap) |
 | Per account, seen notices | the account-wide `notices-seen` prefs key (`db.NOTICES_SEEN_PREF_KEY`), `{notice id: fingerprint}`, written only by `POST /api/notices/{id}/seen` (below, "Notices") | which release and which log error the account has already looked at |
@@ -606,16 +606,16 @@ Preferences:
 - **Toolbars** (pane id `toolbars`,
   [SettingsToolbars.jsx](../../frontend/src/settings/SettingsToolbars.jsx)):
   what the bars offer, in which order and where, under the `PaneIndex`
-  its head draws for its four sections. **Top bar** and **Viewer tools** are each a live
-  miniature of the bar, its hidden items in a tray and the selected
-  item's card, with Reset ([below](#bars-order-and-modes)). **Page
-  header** draws the page's title row with its buttons (a picture across
-  the card, a media block, Export at full strength among the muted ones, a
-  dashed gap while off) over the *Export button* switch, its one control. **Text highlighters** is drawn
-  in the same card as the two bars: its tiles on the strip, the hidden
-  ones as the tray, and the selected tile's editor ([below](#text-highlighters)). The `topbar`, `viewer-tools` and
-  `highlighters` entry points open this pane at their sections, and
-  `topbar:<id>` or `viewer-tools:<id>` (`settingsItem`) at an item's chip.
+  its head draws for its four sections. **Top bar**, **Page header** and
+  **Viewer tools** are each a card of tiles dragged between where the
+  bar shows them and where it hides them, under a read-only miniature of
+  the bar, with Reset ([below](#bars-order-and-modes)). **Text
+  highlighters** is drawn on the same editor: its tiles on the strip, the
+  hidden ones as the tray, and the selected tile's editor
+  ([below](#text-highlighters)). The `topbar`, `page-header`,
+  `viewer-tools` and `highlighters` entry points open this pane at their
+  sections, and `topbar:<id>`, `page-header:<id>` or `viewer-tools:<id>`
+  (`settingsItem`) at an item's tile.
 - **Reading & editing** ([SettingsReading.jsx](../../frontend/src/settings/SettingsReading.jsx)): how papers and notes behave, one section per
   subject, every one the account's. **Viewing PDFs**: **Page direction**
   (`pdfFlow`, a `Segmented` Down / Across, each choice drawn with its
@@ -2349,10 +2349,11 @@ pane, its name the header. Picking one opens the pane and focuses the matching
 `data-setting` its pane renders. The search box and the Keyboard filter
 carry their own × (the browser's is hidden).
 Some names open a pane at one of its sections: the targets of the bars'
-and the highlighters' settings rows, `topbar`, `viewer-tools` and
-`highlighters` (Toolbars at the Top bar, Viewer tools or Text highlighters
-section; `topbar:<id>` and `viewer-tools:<id>`, `settingsItem`, at one
-item's chip, selected), the chat's *Manage skills…*, `skills` (Chat at Your
+and the highlighters' settings rows, `topbar`, `page-header`,
+`viewer-tools` and `highlighters` (Toolbars at the Top bar, Page header,
+Viewer tools or Text highlighters section; `topbar:<id>`,
+`page-header:<id>` and `viewer-tools:<id>`, `settingsItem`, at one item's
+tile, focused), the chat's *Manage skills…*, `skills` (Chat at Your
 skills), a citation style menu's *More styles…*, `citation-styles`
 (Citations at Your styles), and the admins' notices about the server,
 `updates`, `server-log` and `databases` (Server at Latest version, at its Log
@@ -2466,10 +2467,11 @@ workspaces by Workspaces.
 
 ## Bars: order and modes
 
-Two bars take an order and a mode per item from the user: the topbar, and
-the viewer's side strip (the column of buttons at the left edge of the PDF
-and the notebook view, `.pdfZoomOverlay`). Settings → Toolbars › Top bar
-and › Viewer tools edit them. Both run on one pure model,
+Three bars take an order and a mode per item from the user: the topbar,
+the page header (the buttons beside a page's title) and the viewer's side
+strip (the column of buttons at the left edge of the PDF and the notebook
+view, `.pdfZoomOverlay`). Settings → Toolbars › Top bar, › Page header and
+› Viewer tools edit them. All three run on one pure model,
 [shared/model/barLayout.js](../../frontend/src/shared/model/barLayout.js)
 (`tests/barLayout.test.mjs`).
 
@@ -2479,6 +2481,10 @@ to `defineBar`:
 - [app/topbarItems.js](../../frontend/src/app/topbarItems.js), `TOPBAR`:
   Add, Background tasks, Search, Share, the sync pill, the Inbox and the
   View menu.
+- [app/pageHeaderItems.js](../../frontend/src/app/pageHeaderItems.js),
+  `PAGE_HEADER`: Comments (the page's own thread), Document (the attach
+  popover, or the attached document's menu), Paper metadata, Export and
+  Delete, each shown or hidden.
 - [app/viewerToolItems.js](../../frontend/src/app/viewerToolItems.js),
   `VIEWER_TOOLS`: Zoom (zoom out, zoom in and fit to width as one item, the
   three buttons the tour's `viewer.zoom` points at), Handwriting tools
@@ -2490,10 +2496,11 @@ to `defineBar`:
 Each entry gives its id (its key in the preference), its Settings card's
 label and hint, its search synonyms and the modes it offers, listed in the
 bar's order (`BAR_MODES`: always, auto, hidden), with `mode` its default
-where that is not the first (the sync pill's `"auto"`). The card offers
-an item's choices in that one order (`bar.modesOf`, `bar.placesOf`),
-never the order an entry lists them in, so a choice stands in the same
-spot from one chip to the next whatever each one's default. Where a strip tool applies is not written by hand:
+where that is not the first (the sync pill's `"auto"`). A tile's menu
+offers an item's choices in that one order (`bar.modesOf`,
+`bar.placesOf`), never the order an entry lists them in, so a choice
+stands in the same spot from one tile to the next whatever each one's
+default. Where a strip tool applies is not written by hand:
 `toolWhere(item)` words it from the viewers whose `tools` hold it
 ([documents/viewers.js](../../frontend/src/documents/viewers.js)), "In the
 PDF and Picture viewers", with ", on touch screens" for the one marked
@@ -2504,14 +2511,16 @@ phone's bottom bar has no room for it. An entry may offer `places`, where
 it stands while pages are side by side ([tab_groups.md](tab_groups.md)),
 with `place` its default where that is not the top: `"top"` on the bar, or
 `"pane"` at the end of each pane's tab strip, acting on that pane's page.
-The card reads them Top bar, then Each pane, for every item. Search,
+A menu reads them *Show on the top bar*, then *Show in each pane*, for
+every item. Search,
 Share and the View menu default to the panes, Add, Background tasks and
 the Inbox to the top;
 the sync pill offers none, so it stays on the bar. The viewer's strip has
 no places.
 
-**What is stored.** `topbar` (`gamma-topbar`) and `viewerTools`
-(`gamma-viewer-tools`) are account preferences, each
+**What is stored.** `topbar` (`gamma-topbar`), `pageHeader`
+(`gamma-page-header`) and `viewerTools` (`gamma-viewer-tools`) are
+account preferences, each
 `{ order: [ids], modes: { id: mode }, places: { id: place } }` (`places`
 holds only the items that offer them, so the strip's is empty).
 `bar.normalize` is their codec:
@@ -2526,6 +2535,14 @@ holds only the items that offer them, so the strip's is empty).
 - anything but an object reads as the default, and so does a value in an
   earlier shape (the topbar's flat `{ id: mode }` map): there is no
   migration.
+
+`pageHeader` alone starts as `{}`, which its codec keeps (the profile
+drops a `null`), meaning none is stored: `pageHeaderLayout(stored,
+pageExportButton)` reads the default then, with Export hidden for an
+account that had turned the released builds' Export button switch off
+(`pageExportButton`, still read, with no row; its section's tag holds
+it). The first edit stores a whole layout, which wins from then on, and
+Reset stores the default rather than `{}`.
 
 Consumers call `bar.read(value)`. The edits Settings makes are
 `bar.setMode(value, id, mode)`, `bar.setPlace(value, id, place)` and
@@ -2600,137 +2617,134 @@ under that section alone.
 the strip ([Text highlighters](#text-highlighters)), in a `.stripMarks`
 group (`data-guide="viewer.highlighter"`, set off by hairlines once it
 holds two). The Viewer tools item (*Text highlighter buttons*) shows or
-hides the group as one, as Zoom's three buttons go together. Its chip is
-drawn as the shown highlighters and its card leads to Text highlighters
-(*Edit highlighters…*); while it is hidden, that section says the
+hides the group as one, as Zoom's three buttons go together. The
+miniature draws it as the shown highlighters and its tile's menu leads to
+Text highlighters (*Edit highlighters…*); while it is hidden, that section says the
 highlighters are in the strip's ⋯ menu and offers *Show on the strip*, so
 the two read as one switch.
+
+**The page header.** App draws a page's configurable buttons from
+`pageHeaderPlaces(layout, applies)`, in the layout's order, each where it
+applies as before: Comments where comments are on (a share's visitors
+too), Document where a document can be attached or is, Paper metadata on
+a PDF or a page with a record, Export always, Delete outside a share
+where the page may be trashed. The state chips beside them (the editing
+mode, Notebook, the Zotero badges, the synced folder) are not items: they
+say what the page is and stand before the buttons whenever they apply. A
+hidden button that applies is a row of the ⋯ at the buttons' end ("More
+page actions": *Comment on this page*, *Document* or *Attach document*,
+*Paper metadata*, *Export…*, *Delete this page*, then *Customize…*), the
+same `BarMore` the strip ends with; comment on the page, the Document
+menu and Delete have no other way in, so the ⋯ is what keeps a hidden
+one in reach. The Document and metadata popovers keep their anchor where
+the button would be, zero wide (`.popoverAnchor.offBar`), so a row opens
+them in their place; a thread from the comment row hangs from the ⋯.
+While pages are side by side the other pane's stand-ins
+(`workspace/PagePane.jsx`) follow the same placement, ⋯ included
+(`shared.pageHeader`, the layout in effect).
 
 **Ways to the setting.** A right-click or a held finger (`menuPress`) on
 the topbar's own background or one of its items' buttons, not on a link,
 a tab, another button or a popover, offers "Customize top bar…"; on an
-item that offers places it first offers *Show on the top bar* and *Show
-in each pane*, the one in force checked, which set the place at once. A
+item it first offers its own choices (`barItemRows` in
+`app/barItemMenu.jsx`, the rows its Settings tile's menu has too): under
+*Show* its shown modes where it has more than one (the sync pill's
+*Synced pages* and *Every page*, Background tasks' and the Inbox's
+*Always* and their auto), under *While side by side* *Show on the top
+bar* and *Show in each pane*, the ones in force checked, which store at
+once. On a button of the page header (not one that opens a menu on the
+press) it offers "Customize page header…". A
 pane's strip, while pages are side by side, has the same menu. With one
 group the bar's menu also offers *Split right*, and while split *Join tab
 groups* ([tab_groups.md](tab_groups.md)). On the strip, except the
 translate button, the text highlighter and the ⋯, which have their own
-menus, it offers "Customize viewer tools…". The ⋯ menu ends with
-Customize….
-They call `openSettingsPane("topbar")` and `openSettingsPane("viewer-tools")`:
-section entry points of Toolbars in `settingsNavigation.js`, which the
-dialog opens at the section's header. Pressed on an item (App's
-`barItemAt`, and `stripItemAt` for a strip tool by its anchor), the
-menu's Customize… names it, `settingsItem("topbar", "search")` →
-`"topbar:search"`: the dialog opens at that item's chip, whose
-`data-setting` is the item's label, and the focus selects it, its card
-open.
+menus, it offers "Customize viewer tools…". The strip's and the page
+header's ⋯ menus end with Customize….
+They call `openSettingsPane("topbar")`, `("page-header")` and
+`("viewer-tools")`: section entry points of Toolbars in
+`settingsNavigation.js`, which the dialog opens at the section's header.
+Pressed on an item (App's `barItemAt`, and `stripItemAt` for a strip
+tool by its anchor), the menu's Customize… names it,
+`settingsItem("topbar", "search")` → `"topbar:search"`: the dialog opens
+at that item's tile, whose `data-setting` is the item's label, and
+focuses it.
 
-**The editor.**
-[settings/BarConfigurator.jsx](../../frontend/src/settings/BarConfigurator.jsx)
-draws a bar on a live miniature of itself, in a plain `Section` (the card
-is the widget's own) whose action is Reset: the bar's default order, modes
-and places, disabled while they are, its pill ("Top bar reset.") offering
-*Undo*, which stores the layout from before. In the card:
+**The editor.** Each bar is a card of tiles, as a phone's quick settings
+are edited: [settings/BarConfigurator.jsx](../../frontend/src/settings/BarConfigurator.jsx)
+says what the zones mean for its bar and draws the miniature, on the
+shared [TileEditor](#settings-primitives), in a plain `Section` (the card
+is the editor's own) whose action is Reset: the bar's default order,
+modes and places, disabled while they are, its pill ("Top bar reset.")
+offering *Undo*, which stores the layout from before. In the card:
 
-- **Preview**, a `Segmented`: the top bar's *One pane*, *Side by side* and
-  *Phone* (a phone-wide dialog opens on Phone), the strip's per viewer
-  whose strip has tools (PDF, Notebook, Text, Picture).
-- **The miniature**, a window sketched in the app's surfaces. The fixed
-  chrome is drawn muted and out of the focus order, titled *Always here*:
-  Home, Back, the tabs and Account on the top bar; the view tabs and More
-  on the phone's bottom bar; the page beside the strip. The items are
-  chips in the layout's order (`app/topbarIcons.js`, which the panes'
-  stand-ins share; the strip's own glyphs: Zoom's three, a mark per shown
-  text highlighter). An item in its auto mode is dashed with a dot,
-  titled with its mode's tip. Side by side, the items placed in the panes
-  stand at the end of each pane's strip, the second pane's a mirror as
-  App's stand-ins are. A strip tool the previewed viewer lacks is faded,
-  titled "Not in the Notebook viewer".
-- **One muted line** under it (the kit's `Caption`): "Drag a button to
-  move or hide it", then, while one is drawn, a dashed sample chip with
-  "Shows only when it has something to show" and a faded one with the
-  viewer's "Not in the … viewer".
-- **The tray**, dashed: the hidden items, the menu they are rows of ("In
-  the account menu", "In the ⋯ menu", headed with the hidden eye). On the
-  phone it is "In More", headed with More's ≡, and under a hairline it
-  keeps apart the shown items marked `phone: false` ("Always in More: a
-  phone's bar has no room for these"), the zone `bar.zoneOf` calls "more".
-- **The card** of the selected chip, the bar's first until another is
-  picked, so it always shows one. It is no box of its own: the
-  configurator's card goes on under a hairline (beside the strip's
-  miniature, a column with no rule). Its icon, label and hint, then rows,
-  each a label and its control: *Show* (its modes, `bar.modesOf`,
-  `bar.modeLabel`, `bar.modeTip`: Shown and Hidden, an item's own words
-  where those would read wrong), *While side by side* for an item
-  offering places (`bar.placesOf`, `bar.placeLabel`, `bar.placeTip`: Top
-  bar and Each pane, disabled while hidden), *Position* ("2 of 7" within
-  its zone and an arrow button a place each way, ← → or ↑ ↓ on the strip,
-  named *Move Search earlier* / *later*, *up* / *down*: `PositionRow`, whose
-  press that reaches an end turns its button off and hands the focus to
-  the other, so it never drops out of the dialog), then notes: where a
-  hidden one goes (the hidden mode's tip as a sentence, "Hidden, it is a
-  row of the account menu (of More on a phone)"), the phone's More, where
-  a strip tool applies (`toolWhere`).
+- **Preview**, a `Segmented` at its head, which decides what the zones
+  are. The top bar's *One pane*: **On the top bar** and **In the account
+  menu**; *Side by side* adds **Beside each pane's tabs** between them;
+  *Phone* (a phone-wide dialog opens on it): **On the bottom bar** and
+  **In More**, where the items marked `phone: false` stand muted and out
+  of the drag whatever their mode, titled that a phone's bar has no room
+  for them (they are moved in the other previews). The strip's preview
+  is per viewer whose strip has tools (PDF, Notebook, Text, Picture):
+  **On the strip** and **In the ⋯ menu**, a tool the previewed viewer
+  lacks faded. The page header has no preview: **Beside the title** and
+  **In the page's ⋯ menu**, its zone of buttons led by one muted tile,
+  *Page status*, for the state chips.
+- **The miniature**, a read-only picture of the bar as the layout makes
+  it, sketched in the app's surfaces: the fixed chrome muted (Home, Back,
+  the tabs and Account on the top bar; the view tabs and More on the
+  phone's bottom bar; the page beside the strip; the page's title, and
+  the ⋯ while something hidden applies), the items as small chips (the
+  strip's own glyphs: Zoom's three, a mark per shown text highlighter), an
+  auto one dashed. The tile being dragged, or whose menu is open, is
+  ringed on it. Side by side it draws both panes with the items placed
+  there. The strip's stands beside the zones above a 40rem pane.
+- **The zones**, each a box of tiles; the hidden one is the dashed tray.
+  A tile is the item's icon in a round over its label (the round tinted
+  in the bar's zones, plain in the tray), its tooltip the item's hint, the
+  auto mode's tip and the caller's note (where a strip tool applies,
+  `toolWhere`; the phone's More); an auto tile is dashed with a dot.
+- **One muted line** under the zones: how a tile moves, and while one is
+  drawn, a dashed sample with "Shows only when it has something to show"
+  and a faded one with the viewer's "Not in the … viewer".
 
-The root is `.barCfg[data-frame]`, a `role="group"` named by the
-section's title as the kit's cards are; the frame never borrows one of the
-app's own class names (`.topbar`), whose global rules would reach in. On
-a phone-wide pane the chips grow to `--ctl-icon-btn`, spaced apart, for a
-finger to press and hold. The card is on the layout grid
-([ui-design.md](ui-design.md#grid-and-alignment)): it spans the pane's column with its
-content inset all round, as a media block's (S1 to E1), its blocks
-`--layout-block-pad` apart but the muted line, which keeps 8 under its
-miniature (the two are one `.barCfgStage`; the tray and the card follow
-in `.barCfgSide`); the tray's content stands on the tray's own
-S1, 12 and 16 from its edge, its chips 8 apart, the glyphs of its head and
-of the card's notes following the Interface size with their words. The
-item's card is an inspector form: its head a media row's (the 32 px tile
-on S1, the label and hint on S2m), its rows a 160 px label column on S1
-and the control a gutter after (one column under a 32rem pane), each row
-a small button tall at least, so every row keeps one pitch, Position's
-buttons 8 apart. The strip's miniature stands beside its tray and card
-above a 40rem pane, where the kit's two-column widgets stack; below it
-the viewer spans the card and centres its page on the ground beside the
-strip, as the viewer does. Inside a miniature the bar keeps its own
-density: it is a drawing, which the grid probe does not measure.
+A drop is one pure edit, `bar.drop(value, id, zone, to, {split, phone,
+isVisible})`: a mode, a place and a move together, `to` counted among
+the zone's tiles as drawn. Into the tray an item is hidden; out of it,
+it takes its default mode, or its first that shows where the default
+hides it (the sync pill as *Synced pages*); on the bar or the panes of
+the side-by-side preview an item offering places takes that place.
+`bar.zoneOf` says where an item is drawn and `bar.accepts` which zones
+take it; one that does not (the panes for the sync pill) dims, says "It
+stays on the top bar" and draws no bar, and a release there changes
+nothing. A press on a tile opens its menu: its own choices
+(`barItemRows`, as App's right-click: *Show*, and *While side by side*
+outside that preview, whose zones are the places), the caller's rows
+(the strip's text highlighter buttons: *Edit highlighters…*), the move
+to each other zone (*Hide in the account menu*, *Show on the top bar*,
+*Show beside each pane's tabs*, *Hide in the ⋯ menu*, *Show beside the
+title*, …) and *Move earlier* / *later*. `filter` leaves out what does
+not apply (the Inbox for an account without one): it keeps its place in
+the order, since `bar.drop` gets the same filter.
 
-Each zone (the bar, the panes, the tray, More's own) is a listbox of its
-chips with one tab stop: the arrow keys, Home and End walk it, and the focus selects,
-so a search result or a Customize… jump onto a chip's `data-setting` opens
-its card. A chip drags (`useDragOrder` with `zones`, the "hold" start, as
-the handwriting strip's presets do,
-[ui-design.md](ui-design.md#reorder-by-dragging-shareduiusedragorderjs)):
-along its zone to reorder, between the top bar and the panes to change its
-place, into the tray to hide it and out of it to show it again in its
-default mode, or its first that shows where the default hides it (the
-sync pill as *Synced pages*). One pure edit
-does each drop, `bar.drop(value, id, zone, to, {split, phone,
-isVisible})`: a mode, a place and a move together, `to` counted among the
-zone's items as drawn. `bar.zoneOf` says where an item is drawn and
-`bar.accepts` which zones take it; one that does not (the panes for the
-sync pill, the phone's bar for an item it has no room for) draws no
-`.dropBar` and is dimmed (`drag.refused`), and a release there changes
-nothing. More's own group stands inside the tray and is listed before
-it, so another item dropped there falls through to the tray and is
-hidden. A zone a drop would land in is ringed, the dragged chip dims
-(`.lifted`) and a chip with its icon and label follows the pointer. Each
-edit, a drop or the card's, is said in a polite live region ("Search: In
-each pane, 1 of 3"); a dropped chip takes the focus back, and a card's
-button keeps it. `filter` leaves out what does not apply (the Inbox for an
-account without one): it keeps its place in the order, since `bar.drop`
-gets the same filter.
+The root is `.tileCard[data-frame]` ("topbar", "strip", "header"),
+never one of the app's own class names (`.topbar`), whose global rules
+would reach in. It is on the layout grid
+([ui-design.md](ui-design.md#grid-and-alignment)): see TileEditor below.
+Inside a miniature the bar keeps its own density: it is a drawing, which
+the grid probe does not measure.
 
 **Adding a bar.** A registry file calling `defineBar`, a `PREFS` entry
 with `json(BAR.normalize)`, a `SECTION_PREFS` line, a `<BarConfigurator>`
 in its pane (`title` first, then `scope="account" prefs={…}`, since
 `tests/sectionPrefs.test.mjs` and `tests/settingsSearch.test.mjs` read the
-call site; a new kind of bar is a new `frame` drawing), settings-search
-entries from the registry, and App rendering `BAR.place(...)` through a
-renderer per id. A new item on an existing bar is a registry entry, its
-icon in the pane's map and its renderer in App.
-`tests/topbarItems.test.mjs` and `tests/viewerToolItems.test.mjs` hold the
-two registries to the model.
+call site; a new kind of bar is a new `frame`: its zones' words and its
+miniature), settings-search entries from the registry, an entry point in
+`settingsNavigation.js` (`SECTIONS` and `BARS`), and App rendering
+`BAR.place(...)` through a renderer per id, a hidden item a row of its
+menu (`BarMore` for a bar that ends with a ⋯). A new item on an existing
+bar is a registry entry, its icon in the pane's map and its renderer in
+App. `tests/topbarItems.test.mjs`, `tests/viewerToolItems.test.mjs` and
+`tests/pageHeaderItems.test.mjs` hold the registries to the model.
 
 ## Text highlighters
 
@@ -2888,53 +2902,47 @@ after Viewer tools; `SECTION_PREFS` "Text highlighters": `highlightPresets`,
 and `highlighterColor`, which only seeds the first): a plain section whose
 rule holds *Add highlighter* (the next look none has: a wash in the first
 swatch no wash highlighter has, then an underline, and so on; it opens the
-new one's editor) and Reset. It is drawn in the card the two bar
-configurators above it draw (`.barCfg`, one grammar for the three): at
-its top the tiles **On the strip** ("2 of 4"), unframed; a one-line hint
-8 under them, as a bar's line is under its miniature
-("Up to 4 show on the strip; keys 1–9 choose them in this order", its
-title adding that the hidden ones count toward the keys too); then
-**Hidden highlighters** as the card's tray (dashed and headed with the
-hidden eye, as the bars' trays are; "In a highlighter's menu", the strip
-menu's *Hidden highlighters*); and the editor of the selected tile under a
-hairline. A tile is a highlighter's look
-(`HighlighterGlyph`), its name and its key, muted among the hidden ones,
-and its ⋯ (`MenuButton`) holds the strip menu's own rows: *Duplicate*,
-*Show on the strip* or *Hide from the strip*, *Move up* and *Move down*
-(which keep the menu open) and *Remove*, greyed as there (at four on the
-strip, at the last shown one, at twelve). The editor always shows one,
-the first on the strip until a press on a tile selects another
-(`aria-current`, `aria-controls`); it is no box of its own, as a bar's
-card is not: its look in a bar card's tile, its name (`NameInput
-allowEmpty`, its look as the placeholder) where a bar item's label stands,
-and its key at its head, then a bar card's rows (`.barCardRow`):
-*Style*, *Color* (the Text highlights swatches and *Another color*, the
-`ColorPicker`) and *Position* (BarConfigurator's `PositionRow`: "1 of 2"
-in its zone, *Move … earlier* / *later*), and on its last line the menu's
-actions as buttons, greyed the same way: *Show on the strip* or *Hide from
-the strip* (one button, so the focus stays on it), *Duplicate* (the copy's
-editor opens at its name) and *Remove* (the focus and the editor go to a
-neighbour's tile). The keyboard reaches
-every action there, since the ⋯ menu does not take the focus. A tile
-drags (`useDragOrder` with two `zones`, the "hold" start) within its zone
-or across: `movePresetTo(list, id, {hidden, to})` (markStyle.js), under
-the strip's caps; its arrow keys, Home and End (`keyProps`) move it within
-its zone. Over a zone that refuses it (a fifth on the strip, the last one
-off it) the zone is dimmed and its head and the live region say why, and
-a release there runs `moveTo`, whose refusal the pill says
-(`onRefuse`). While Viewer tools hides the strip's highlighter buttons, a notice
-says these are in its ⋯ menu, with *Show on the strip*. No set of
-highlighters comes ready-made beyond the seed: what each one means is the
-reader's, made with Add highlighter, Duplicate or Save look as
-highlighter. Reset stores `[]` again, which brings the seed back; it leaves
-`highlighterColor` alone, which released builds still read. Every tile and
-row runs the hook's own command (App hands its `textHighlighter` to the
-section as `hl`), so each says in the pill what the strip's menu says:
-Remove with *Undo*, Hide with *Show*, a Duplicate or an Add past a full
-strip with *Put it on the strip*, a move its new key, a drag across
-`moveTo(id, {hidden, to})` (onto the strip its key; off it, with an
-*Undo*; refused, why), and Reset "Text highlighters reset." with an *Undo*
-that stores the list from before it. A Duplicate here arms nothing
+new one's editor) and Reset. It is drawn on the editor the bars use
+(`TileEditor`, one grammar for the pane): the zone **On the strip** ("2 of
+4"), then **Hidden highlighters** as the tray ("In a highlighter's menu",
+the strip menu's *Hidden highlighters*), a one-line hint under them ("Up
+to 4 show on the strip; keys 1–9 choose them in this order", its title
+adding that the hidden ones count toward the keys too), and the editor of
+the selected tile under a hairline. A tile is a highlighter's look
+(`HighlighterGlyph`) in its round, its name, and its key as a badge. A
+press selects it for the editor (`aria-current`; the editor always shows
+one, the first on the strip until another is picked), so its menu is the
+right-click's or Shift+F10's: *Duplicate*, *Show on the strip* or *Hide
+from the strip* (the move to the other zone), *Move earlier* and *Move
+later* (which keep the menu open) and *Remove*, greyed as on the strip (at
+four on the strip, at the last shown one, at twelve). The editor is
+TileEditor's form (`.tileForm`): the look in its tile, its name
+(`NameInput allowEmpty`, its look as the placeholder) where a media row's
+words stand and its key at its head, then the rows *Style* and *Color*
+(the Text highlights swatches and *Another color*, the `ColorPicker`), and
+on its last line the menu's actions as buttons, greyed the same way:
+*Show on the strip* or *Hide from the strip* (one button, so the focus
+stays on it), *Duplicate* (the copy's editor opens at its name) and
+*Remove* (the focus and the editor go to a neighbour's tile), so a finger
+reaches every action. A tile drags within its zone or across, and Alt
+with the arrow keys moves it: `hl.moveTo(id, {hidden, to})`
+(`movePresetTo`, markStyle.js) under the strip's caps, which are the
+zones' `accepts`. Over a zone that refuses it (a fifth on the strip, the
+last one off it) the zone dims and its head and the live region say why,
+and a release there runs `moveTo`, whose refusal the pill says
+(`onRefuse`). While Viewer tools hides the strip's highlighter buttons, a
+notice at the card's head says these are in its ⋯ menu, with *Show on the
+strip*. No set of highlighters comes ready-made beyond the seed: what each
+one means is the reader's, made with Add highlighter, Duplicate or Save
+look as highlighter. Reset stores `[]` again, which brings the seed back;
+it leaves `highlighterColor` alone, which released builds still read.
+Every tile and row runs the hook's own command (App hands its
+`textHighlighter` to the section as `hl`), so each says in the pill what
+the strip's menu says: Remove with *Undo*, Hide with *Show*, a Duplicate
+or an Add past a full strip with *Put it on the strip*, a move its new
+key, a move across (onto the strip its key; off it, with an *Undo*;
+refused, why), and Reset "Text highlighters reset." with an *Undo* that
+stores the list from before it. A Duplicate here arms nothing
 (`duplicate(id, {arm: false})`).
 
 ## Chat settings are global
@@ -3150,6 +3158,58 @@ waits for ("Fill in the server and its token to continue."). Editor dialogs
 accept a `draft` value for dismissal protection, registered with the
 dialog's guard under the dialog's title. See
 [ui-design.md](ui-design.md) for shared control styling.
+
+Things a person arranges, in an order and between where they show and
+where they are kept, are a `TileEditor`
+([TileEditor.jsx](../../frontend/src/settings/TileEditor.jsx), with
+`tileEditor.css`), dragged as a phone's quick settings are, never a form
+of Position rows: Toolbars' three bars (through `BarConfigurator`) and
+its text highlighters. The caller gives the zones (`{id, label, icon,
+detail, empty, tray, moveTo, accepts, why, fixed}`), which zone holds each
+item, a tile's face (`{label, glyph, title, state, badge, auto, faded}`)
+and the one edit a move is (`onDrop(id, zone, to)`, `to` a slot among the
+zone's tiles as drawn, true when something changed); the editor knows
+nothing else of what its tiles stand for. It draws one card
+(`.tileCard`, a `role="group"` named by the section): an optional `head`
+(a preview choice, a notice), an optional read-only `stage` beside or
+over the zones (given the id being dragged or whose menu is open, to mark
+it), the zones, a `caption`, and `below`, the selected tile's editor
+(`.tileForm`). A zone is a box with its head (a glyph, its name, a detail,
+or why it refuses the tile being dragged, in the warning colour) over a
+grid of tiles, as many to a line as fit, each at least 84 px wide at
+100 %; a tray (`tray`, where hidden things go) is dashed. A tile is a
+button: a glyph in a round over its label (two lines at most), dashed
+with a dot for something that shows only while it has something to show,
+faded for what does not apply to what is previewed, a badge at its corner
+(a key); a zone's `fixed` tiles are drawn muted and dashed, out of the
+drag and the menu. A press dragged moves a tile (`useDragOrder` with a
+zone per box, "hold": a mouse past 6 px, a finger or pen held, the tiles
+`touch-action: pan-y` so a finger's swipe still scrolls the pane); the
+zone it would land in is ringed and tinted, a bar stands in the gap where
+it would go, the tile dims (`.lifted`) and a ghost of it follows the
+pointer; a zone that refuses it (`accepts`) dims and says why (`why`, in
+its head and the live region), and a release there calls `onRefuse`. A
+press that does not drag is the tap: it opens the tile's menu
+(`menuTop`, a row per other zone with its `moveTo` words, off with `why`
+where that zone refuses it, *Move earlier* and *Move later* with Alt+← and
+Alt+→ as their keys, `menuEnd`), or with `onSelect` selects the tile for
+`below`, the menu then the right-click's (a finger's long press is the
+drag). Each zone is a listbox with one tab stop: the arrow keys walk it
+(↑ and ↓ to the nearest tile a line up or down), Home and End to its
+ends; Alt with ← or → moves the tile a place, with Home or End to an end,
+with ↑ or ↓ to the end of the zone before or after (refused, said);
+Enter or Space is the tap; Shift+F10 or the context menu key opens the
+menu, and Escape from it gives the tile the focus back. Each move is said
+in a polite live region ("Search: Beside each pane's tabs, 1 of 3") and
+the moved tile keeps the focus. On the grid
+([ui-design.md](ui-design.md#grid-and-alignment)) the card spans the
+pane's column with its content inset all round (S1 to E1, its 1 px edge
+inside the inset), its blocks `--layout-block-pad` apart, the caption 8
+under the zones; each zone's head stands on the zone's own S1 (12 block
+and 16 inline from its edge, the grid probe's TRAYS); the form is an
+inspector's (its head a media row's: the 32 px tile on S1, the words on
+S2m; its rows a 160 px label column on S1 and the control a gutter after,
+one column under a 32rem pane; the probe's FORMS).
 
 A person, or any item of a managed list, is a `PersonRow` (the glyph in a
 round avatar, as the rail's account card has it, the name with its tags, the lines under it, the buttons at its end), never a

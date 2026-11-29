@@ -2,8 +2,8 @@
 // Toolbars › Viewer tools): its configurable items in the strip's
 // default order. Pure (no React, no DOM), so node tests it
 // (tests/viewerToolItems.test.mjs): App places the strip's buttons with
-// VIEWER_TOOLS.place, the pane draws them on a miniature of the strip and
-// drags them into order (settings/BarConfigurator.jsx).
+// VIEWER_TOOLS.place, the pane draws them as tiles dragged into order
+// (settings/BarConfigurator.jsx).
 //
 // The `viewerTools` preference (app/prefDefs.js) is a bar layout
 // (shared/model/barLayout.js), { order, modes }, each item "always" on the
@@ -82,7 +82,7 @@ export const VIEWER_TOOL_ITEMS = Object.freeze([
 ]);
 
 // The strip (shared/model/barLayout.js): the preference's default and
-// codec, the edits its Settings miniature makes, and where each item goes.
+// codec, the edits its Settings tiles make, and where each item goes.
 export const VIEWER_TOOLS = defineBar(VIEWER_TOOL_ITEMS, {
   tips: { hidden: T("Hidden, it is in the ⋯ menu at the end of the strip") },
 });

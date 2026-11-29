@@ -2603,11 +2603,15 @@ token can already download, and the import takes what it is given.
 
 The View menu's single "Export…" entry → `ExportDialog` in `transfers/ImportExport.jsx`.
 The page header's Export button (`.pageExportBtn`, before the trash
-button, a share's visitors' too) opens the same dialog for the open page.
-It shows while the account preference `pageExportButton` is on, the
-default (Settings → Toolbars › Page header). The View menu keeps its row
-either way. While pages are side by side, the pane beside it draws the
-button too, and a press makes that page live.
+button by default, a share's visitors' too) opens the same dialog for the
+open page. It is one of the header's buttons the account arranges
+(Settings → Toolbars › Page header, the `pageHeader` preference,
+[settings.md](settings.md#bars-order-and-modes)): hidden, it is the
+*Export…* row of the ⋯ at the buttons' end, and an account that had the
+released builds' Export button switch (`pageExportButton`) off starts
+with it hidden. The View menu keeps its row either way. While pages are
+side by side, the pane beside it draws the button too, and a press makes
+that page live.
 Step one is a format card, in rows (`CATEGORIES`): This paper holds
 Annotated PDF and Bibliography (a folder's Papers row, its PDFs and its
 bibliography),

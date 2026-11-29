@@ -4673,7 +4673,7 @@ reach.
       shared `useDragOrder` (`shared/ui/useDragOrder.js`) in its "hold"
       start, its button the `data-order-id` slot and `.pdfInkBar` its
       bounds (the hook is in [ui-design.md](ui-design.md#reorder-by-dragging-shareduiusedragorderjs);
-      Settings' bar miniatures drag their chips across zones with it). The strip takes no
+      Settings' tile editors drag their tiles across zones with it). The strip takes no
       `keyProps`: Move left / right in a preset's menu is its keyboard way.
       - A mouse past 6 px, or a touch or pen past `HOLD_MS` 500 ms from
         `shared/ui/press.js`, takes `setPointerCapture`, draws the
