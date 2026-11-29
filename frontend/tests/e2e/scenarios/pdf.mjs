@@ -864,27 +864,41 @@ export async function pdfScenarios({ server, browser, alice, makePdf, step, unti
       await strip.first().click({ button: "right" });
       await menu.getByRole("menuitem", { name: "Edit highlighters…", exact: true }).click();
       const dialog = p.locator(".settingsModal");
-      await dialog.locator(".hlTile").first().waitFor();
-      assertEq(await dialog.locator(".hlTile").count(), 2);
-      assertEq(await dialog.locator('.hlZone[data-zone="hidden"] .hlTile.off').count(), 1, "the hidden one muted, in the Hidden zone");
-      assertEq(await dialog.locator('.hlZone[data-zone="shown"] .hlTile').count(), 1);
+      const zone = (id) => dialog.locator(`.hlCfg .tileZone[data-zone="${id}"]`);
+      await dialog.locator(".hlCfg .tile").first().waitFor();
+      assertEq(await dialog.locator(".hlCfg .tile").count(), 2);
+      assertEq(await zone("hidden").locator(".tile").count(), 1, "the hidden one a tile of the Hidden zone");
+      assertEq(await zone("shown").locator(".tile").count(), 1);
       // the keyboard's way: the editor shows the strip's first until Enter
-      // on a tile selects another; it holds the ⋯ menu's actions; a tile's
-      // arrow keys move it within its zone
-      const faces = dialog.locator('.hlZone[data-zone="shown"] .hlTileFace');
+      // on a tile selects another; it holds the menu's actions; Alt with an
+      // arrow key moves a tile within its zone
+      const faces = zone("shown").locator(".tile");
       assertEq(await faces.first().getAttribute("aria-current"), "true", "the strip's first in the editor to start");
-      await dialog.locator('.hlZone[data-zone="hidden"] .hlTileFace').focus();
+      await zone("hidden").locator(".tile").focus();
       await p.keyboard.press("Enter");
-      assertEq(await dialog.locator('.hlZone[data-zone="hidden"] .hlTileFace').getAttribute("aria-current"), "true", "Enter selects it");
+      assertEq(await zone("hidden").locator(".tile").getAttribute("aria-current"), "true", "Enter selects it");
       await dialog.locator(".hlEditor").getByRole("button", { name: "Show on the strip", exact: true }).click();
       await profile((v) => v.highlightPresets?.length === 2 && v.highlightPresets.every((h) => !h.hidden), "shown from the editor");
       await until(async () => await faces.count() === 2, { what: "two tiles on the strip" });
       assert(await dialog.locator(".hlEditor").getByRole("button", { name: "Hide from the strip", exact: true })
         .evaluate((el) => el === document.activeElement), "the editor's button keeps the focus");
       await faces.nth(1).focus();
-      await p.keyboard.press("ArrowLeft");
-      await profile((v) => v.highlightPresets?.[0]?.name === "Definition", "Definition first, by its arrow key");
+      await p.keyboard.press("Alt+ArrowLeft");
+      await profile((v) => v.highlightPresets?.[0]?.name === "Definition", "Definition first, by Alt+←");
       await until(() => faces.first().evaluate((el) => el === document.activeElement && el.textContent.includes("Definition")), { what: "the moved tile keeps the focus" });
+      // its menu (Shift+F10): the move to the other zone, refused while it is
+      // the strip's last but one… here two are shown, so it hides it
+      await p.keyboard.press("Shift+F10");
+      const tileMenu = p.getByRole("menu", { name: "Actions for Definition" });
+      await tileMenu.getByRole("menuitem", { name: "Hide from the strip", exact: true }).click();
+      await profile((v) => v.highlightPresets?.find((h) => h.name === "Definition")?.hidden === true, "hidden from its tile's menu");
+      await until(async () => await faces.count() === 1, { what: "one tile on the strip" });
+      // the last one on the strip refuses the move: its menu row is off and says why
+      await faces.first().click({ button: "right" });
+      const last = p.getByRole("menu", { name: /^Actions for / }).getByRole("menuitem", { name: "Hide from the strip", exact: true });
+      assertEq(await last.isDisabled(), true, "one stays on the strip");
+      assertEq(await last.getAttribute("title"), "One stays on the strip");
+      await p.keyboard.press("Escape");
       await p.keyboard.press("Escape");
       await dialog.waitFor({ state: "detached" });
       assertNoProblems(p);

@@ -22,7 +22,7 @@
 //
 // What it measures, per frame (a card `.setGroup`, a list with its own frame
 // `.scrollBox` outside a card, a card of rows of its own `.setRows`, a
-// widget's own card `.barCfg`, a card that is one media row
+// widget's own card (a tile editor's `.tileCard`), a card that is one media row
 // `.acctProfile`):
 // - the section header before it (`.setSection.card`): its height is the label
 //   line, it stands on the column's lines (its label starts on S0, the card's
@@ -51,8 +51,8 @@
 // - data lines (DATA_LINES: a timeline's, a log's, a table's): first leaf on S1 (an empty
 //   first column, its box), at least
 //   --layout-row-data high;
-// - inside a widget's card (TRAYS, FORMS): a tray's head on the tray's own
-//   S1; an inspector form's head words where a media row's are, each row's
+// - inside a widget's card (TRAYS, FORMS): a tray's head (a tile editor's
+//   zone's) on the tray's own S1; an inspector form's head words where a media row's are, each row's
 //   label on the form's start and its control a --layout-form-label column
 //   and a gutter after it (unless the narrow form stacks them);
 // - tiles (`.setStats`): the gutter between them both ways, each tile's content
@@ -102,13 +102,14 @@ export const DATA_LINES = ".tlLine, .sysLogRow, .metaStatRow, .aiUsageRow, .stor
 // Setting rows that take the media lead: those of a media card (Section
 // density="media"), among its connections or people.
 // Frames inside a widget's card with an inset of their own: a tray (a
-// configurator's hidden items), its head on the tray's own S1.
-export const TRAYS = { frame: ".barTray, .hlZone[data-zone=hidden]", head: ".barTrayHead, .hlZoneHead" };
-// Inspector forms (Toolbars' item card, a highlighter's editor), measured
-// from the form's own box, which stands on its column's S1: the head's words
-// on S2m, each row's label at the start, its control after the label column
-// and a gutter.
-export const FORMS = { form: ".barCard, .hlEditor", title: ".barCardTitle, .hlName", row: ".barCardRow", label: ":scope > .barCardLabel" };
+// tile editor's zone, settings/TileEditor.jsx: a bar's, the highlighters'),
+// its head on the tray's own S1.
+export const TRAYS = { frame: ".tileZone", head: ".tileZoneHead" };
+// Inspector forms (a tile editor's form of the selected tile: a
+// highlighter's editor), measured from the form's own box, which stands on
+// its column's S1: the head's words on S2m, each row's label at the start,
+// its control after the label column and a gutter.
+export const FORMS = { form: ".tileForm", title: ".hlName", row: ".tileFormRow", label: ":scope > .tileFormLabel" };
 export const MEDIA_ROWS = ".setGroup.media > .setRow, .setGroup.media > .listMotion > .setRow";
 
 // The measuring itself, in the page: self-contained (Playwright sends its source).
@@ -263,7 +264,7 @@ function gridMeasure(cfg) {
 
   // frames: a card, a list framed on its own, a card of rows of its own, a
   // widget's own card, a card that is itself one media row
-  const CARDS = ".setGroup, .barCfg";
+  const CARDS = ".setGroup, .tileCard";
   const isFrame = (el) => el.matches(`${CARDS}, .acctProfile`)
     || (el.matches(".scrollBox") && !el.parentElement.matches(".setGroup"))
     || (el.matches(".setRows") && !el.parentElement.closest(".setGroup, .scrollBox"));

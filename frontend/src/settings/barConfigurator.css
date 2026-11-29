@@ -1,51 +1,16 @@
-/* BarConfigurator (settings/BarConfigurator.jsx): a bar configured on a
-   miniature of itself, in one card — the Preview choice, the miniature
-   (a window: the bar on the chrome's own --bg-page, the page sketched on
-   --bg-surface), a muted line on how chips move and what a dashed or a
-   faded one means, the tray of hidden items (dashed: a menu, not a bar),
-   and the selected chip's card, unframed under a hairline (the card goes
-   on; a box in it would be a card in a card). The strip's miniature
-   stands beside its tray and card where the pane has room. Toolbars ›
-   Text highlighters (textHighlighters.css) is drawn in the same card, its
-   Hidden zone the tray. A Segmented here keeps one line (the kit's rule). Chips are buttons, so they zoom
-   with the Interface size; the fixed chrome is drawn muted and zooms with
-   them. The frame is `data-frame` ("topbar", "strip"), never the app's
-   own class names, whose global rules would reach in.
-   On the grid (docs/dev/ui-design.md "Grid and alignment"): the card spans
-   the pane's column, its content inset all round as a media block's (S1
-   to E1, its 1 px edge inside the inset), its blocks a text block's pad
-   apart but the line under the miniature, which keeps to its picture (8),
-   a tray's content on the tray's own S1; the selected chip's card
-   an inspector form (its head a media row's: the 32 px tile on S1, the
-   words on S2m; its rows' labels in a 160 column on S1, the controls a
-   gutter after). Inside a miniature the bar's own density holds: it is a
-   drawing, not the grid. */
-.barCfg {
-  --bar-chip: var(--ctl-icon-btn-xs);
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--layout-block-pad);
-  min-width: 0;
-  padding: calc(var(--layout-inset) - 1px);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--bg-block);
-}
-/* The type roles in the card, which is no .setGroup: a hint or a caption
-   (the line under the miniature, the card's hint) 12/16 in the hint colour. */
-.barCfg .settingDesc { font-size: var(--fs-xs); line-height: var(--lh-caption); color: var(--text-hint); }
-.barCfgHead { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); min-width: 0; }
-.barCfgHeadLabel { font-size: var(--fs-xs); line-height: var(--lh-caption); font-weight: 500; color: var(--text-secondary); }
-.barCfgBody, .barCfgSide { display: flex; flex-direction: column; gap: var(--layout-block-pad); min-width: 0; }
-/* the picture and its line, closer to each other than to the tray after */
-.barCfgStage { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-/* The strip's two columns, the miniature and then its tray and card, a
-   gutter apart with their tops aligned; under a 40rem pane one column, as
-   the kit's two-column widgets (.setSplit) stack. */
-@container settings-pane (min-width: 40rem) {
-  .barCfg[data-frame="strip"] .barCfgBody { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); align-items: start; gap: var(--layout-gutter); }
-}
+/* BarConfigurator (settings/BarConfigurator.jsx): a bar arranged as tiles
+   in a TileEditor's card (tileEditor.css), with what is the bar's own —
+   the Preview choice at the card's head, the miniature over the zones (a
+   window: the bar on the chrome's own --bg-page, the page sketched on
+   --bg-surface; beside the zones for the strip), and the caption's
+   samples of a dashed and a faded tile. A picture, so nothing in it looks
+   pressable; the tile being dragged or whose menu is open is ringed on it.
+   Inside a miniature the bar's own density holds: it is a drawing, not the
+   grid. The frame is `data-frame` ("topbar", "strip", "header"), never the
+   app's own class names, whose global rules would reach in. */
+.barTiles { --bar-chip: var(--ctl-icon-btn-xs); }
+.barPreview { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); min-width: 0; }
+.barPreviewLabel { font-size: var(--fs-xs); line-height: var(--lh-caption); font-weight: 500; color: var(--text-secondary); }
 
 /* The window around a miniature, and the page it sketches. */
 .barWin {
@@ -57,8 +22,8 @@
   background: var(--bg-surface);
   overflow: hidden;
 }
-.barWinBody { padding: var(--space-4) var(--space-5); min-height: calc(28px * var(--ui-scale, 1)); }
-.barWinBody.tall { min-height: calc(84px * var(--ui-scale, 1)); }
+.barWinBody { padding: var(--space-4) var(--space-5); min-height: calc(20px * var(--ui-scale, 1)); }
+.barWinBody.tall { min-height: calc(56px * var(--ui-scale, 1)); }
 .barSketch { display: flex; flex-direction: column; gap: var(--space-2); }
 .barSketchLine { display: block; width: 82%; height: 4px; border-radius: 2px; background: var(--border-subtle); }
 .barSketchLine:nth-child(3n + 2) { width: 64%; }
@@ -73,7 +38,6 @@
   min-width: 0;
   padding: var(--space-2) var(--space-3);
   background: var(--bg-page);
-  transition: box-shadow var(--dur-fast);
 }
 .barMini.top { border-bottom: 1px solid var(--border); }
 .barMini.phoneBar { border-top: 1px solid var(--border); }
@@ -90,7 +54,7 @@
 .barMiniTab::after { content: ""; position: absolute; inset-inline: 22%; top: calc(50% - 1px); height: 3px; border-radius: 2px; background: var(--border); }
 .barMiniViews { display: flex; align-items: center; gap: var(--space-1); padding-inline-end: var(--space-3); border-inline-end: 1px solid var(--border-subtle); }
 .barMini.phoneBar .barZone { margin-inline-start: auto; }
-.barMiniPanes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--border); transition: box-shadow var(--dur-fast); }
+.barMiniPanes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--border); }
 .barMiniPane { display: flex; flex-direction: column; min-width: 0; background: var(--bg-surface); }
 .barMiniPaneBar {
   display: flex;
@@ -102,13 +66,12 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 .barMiniPaneBar .barMiniTabs { padding: 0; }
-.barWin.phone { align-self: flex-start; width: min(100%, 22rem); border-radius: var(--radius-lg); }
+.barWin.phone { align-self: center; width: min(100%, 22rem); border-radius: var(--radius-lg); }
 
 /* The viewer: its strip at the start edge, as the real one stands, beside
    a page, outlined so it reads as a page on the viewer's ground in every
    theme, and centred on what is left of the ground, as the viewer centres
-   its page (a viewer as wide as the card, in one column, keeps no empty
-   half). */
+   its page. */
 .barWin.viewer {
   flex-direction: row;
   align-items: center;
@@ -129,8 +92,8 @@
   border-radius: var(--radius-md);
   background: var(--bg-elevated);
   box-shadow: var(--shadow-1);
-  transition: box-shadow var(--dur-fast);
 }
+.barMiniStrip .barZone { flex-direction: column; }
 .barMiniSheet {
   flex: 1 1 auto;
   align-self: stretch;
@@ -144,94 +107,32 @@
   box-shadow: var(--shadow-1);
 }
 
-/* A zone: one listbox of chips (the bar's, the panes', the tray's). Its
-   empty words are a hint, cut to the bar they are drawn in. */
-.barZone { position: relative; flex: 0 1 auto; display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
-.barZone[aria-orientation="vertical"] { flex-direction: column; }
-.barZone.mirror { opacity: 0.6; }
-.barZoneEmpty { min-width: 0; padding-inline: var(--space-3); font-size: var(--fs-xs); line-height: var(--lh-caption); color: var(--text-hint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.barZone[aria-orientation="vertical"] > .barZoneEmpty { padding: var(--space-3) 0; white-space: normal; text-align: center; width: calc(56px * var(--ui-scale, 1)); }
-:is(.barMini, .barMiniPanes, .barMiniStrip, .barTray, .barTrayGroup).dropping { box-shadow: inset 0 0 0 1px var(--accent); }
-:is(.barMini, .barMiniPanes, .barMiniStrip, .barTray, .barTrayGroup).refused { box-shadow: inset 0 0 0 1px var(--border-hover); opacity: 0.6; }
+/* Toolbars › Page header: the title row with its buttons. */
+.barMiniHead { display: flex; align-items: center; gap: var(--space-4); min-width: 0; padding: var(--space-4) var(--space-5) var(--space-2); }
+.barMiniTitle { flex: 1 1 auto; min-width: 0; font-size: var(--fs-md); font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.barMiniHeadBtns { flex: none; display: inline-flex; align-items: center; gap: var(--space-1); }
 
-/* Chrome that is always there. */
-.barFixed {
+/* A zone's items on the miniature, and the chrome that is always there. */
+.barZone { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
+.barFixed, .barChip {
   zoom: var(--ui-scale, 1);
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--bar-chip, var(--ctl-icon-btn-xs));
-  height: var(--bar-chip, var(--ctl-icon-btn-xs));
-  color: var(--text-dim);
-  opacity: 0.75;
-}
-.barFixed.avatar { margin-inline-start: var(--space-2); border-radius: 50%; background: var(--bg-subtle); }
-
-/* A chip: an item as its bar shows it. Selected it is ringed; an auto
-   item is dashed with a dot (it shows while it has something to say); a
-   strip tool the previewed viewer lacks is faded; the dragged one dims. */
-.barChip {
-  position: relative;
-  flex: 0 1 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
   box-sizing: border-box;
   width: var(--bar-chip);
-  min-width: 18px;
   height: var(--bar-chip);
-  padding: 0;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  font-family: inherit;
-  font-size: var(--fs-xs);
-  cursor: pointer;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  transition: background var(--dur-fast), color var(--dur-fast), opacity var(--dur-fast), box-shadow var(--dur-fast);
 }
-span.barChip { zoom: var(--ui-scale, 1); cursor: default; }
+.barFixed { color: var(--text-dim); opacity: 0.75; }
+.barFixed.avatar { margin-inline-start: var(--space-2); border-radius: 50%; background: var(--bg-subtle); }
+.barChip { color: var(--text-secondary); transition: box-shadow var(--dur-fast), background var(--dur-fast); }
 .barMiniStrip .barChip { height: auto; min-height: var(--bar-chip); padding: var(--space-1) 0; }
-.barChip.wide {
-  width: auto;
-  min-width: 0;
-  max-width: 100%;
-  height: calc(var(--bar-chip) + 2px);
-  padding-block: 0;
-  padding-inline: var(--space-3) var(--space-4);
-  border-color: var(--border-subtle);
-  background: var(--bg-surface);
-  color: var(--text-primary);
-}
-.barChipFace { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); flex: none; }
-.barChipLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* the selected chip keeps its look under the pointer */
-@media (hover: hover) {
-  .barChip:is(button):not([aria-selected="true"]):hover { background: var(--bg-hover); color: var(--text-primary); }
-}
 .barChip.auto { border-style: dashed; border-color: var(--border-hover); }
-.barChip.auto::after { content: ""; position: absolute; top: 2px; inset-inline-end: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
-.barChip[aria-selected="true"] { background: var(--bg-selected); color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.barChip.faded .barChipFace { opacity: 0.4; }
-.barChip.lifted { opacity: 0.35; }
-/* The dialog rings whatever its jumps focus; a chip shows its selection
-   instead, and keeps the ring for the keyboard. */
-.settingsPane .barChip:focus:not(:focus-visible) { outline: none; }
-.dragGhost.barGhost {
-  transform: translate(-6px, -50%);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-5);
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-}
+.barChip.faded > * { opacity: 0.4; }
+.barChip.active { background: var(--bg-selected); color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 /* Several buttons kept together in one chip (the strip's Zoom, its text
    highlighters, a hairline between two of them). */
 .barStack, .barMarks { display: inline-flex; flex-direction: column; align-items: center; gap: var(--space-1); }
@@ -239,118 +140,17 @@ span.barChip { zoom: var(--ui-scale, 1); cursor: default; }
 .barMark .inkToolInk { inset-inline: 15%; bottom: 0; height: 2px; } /* the glyph's own ink line, a share of it */
 .barMarks > .barMark + .barMark { border-top: 1px solid var(--border-subtle); }
 
-/* The line under the miniature (the kit's Caption), its samples a chip's
-   own look, smaller. */
-.barLegend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); }
-.barLegendItem { display: inline-flex; align-items: center; gap: var(--space-3); min-width: 0; }
-.barChip.barLegendChip { flex: none; width: 16px; min-width: 0; height: 16px; color: var(--text-secondary); }
+/* The caption's samples: a dashed tile, a faded one, small. */
+.barTiles .tileCaption { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); }
+.barLegend { display: inline-flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.barLegendMark { flex: none; width: 12px; height: 12px; box-sizing: border-box; border: 1px solid var(--border-subtle); border-radius: var(--radius-xs); background: var(--bg-block); }
+.barLegendMark.auto { border-style: dashed; border-color: var(--border-hover); }
+.barLegendMark.faded { opacity: 0.4; background: var(--accent-bg); }
 
-/* The tray: the menu the hidden items are rows of; on the phone, More,
-   whose own group (what the phone's bar has no room for) sits under a
-   hairline running to the tray's edges. A box in the card, so its content
-   stands on its own S1, as a tile's does: 12 block and 16 inline from its
-   edge; its chips are targets, 8 apart. */
-.barTray {
-  --tray-pad-block: calc(var(--layout-block-pad) - 1px);
-  --tray-pad-inline: calc(var(--layout-inset) - 1px);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-  padding: var(--tray-pad-block) var(--tray-pad-inline);
-  border: 1px dashed var(--border-hover);
-  border-radius: var(--radius-md);
-  transition: box-shadow var(--dur-fast);
-}
-.barTrayHead { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-xs); line-height: var(--lh-caption); font-weight: 600; color: var(--text-hint); } /* the sub-group caption's voice */
-/* A glyph beside a hint's words (a tray's head, the card's notes) follows
-   the interface size with them; a note's sits on its first line's box. */
-.barTrayHead > svg { width: var(--glyph-sm); height: var(--glyph-sm); }
-.barTray .barZone { flex-wrap: wrap; gap: var(--space-4); min-height: calc(var(--bar-chip) + 2px); }
-.barTray .barZoneEmpty { padding: 0; white-space: normal; }
-.barTrayGroup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-  margin: var(--space-2) calc(-1 * var(--tray-pad-inline)) calc(-1 * var(--tray-pad-block));
-  padding: var(--tray-pad-block) var(--tray-pad-inline);
-  border-top: 1px solid var(--border-subtle);
-  border-radius: 0 0 var(--radius-md) var(--radius-md);
-  transition: box-shadow var(--dur-fast);
-}
-.barTraySub { font-size: var(--fs-xs); line-height: var(--lh-caption); color: var(--text-hint); }
-
-/* The selected chip's card: the configurator's card goes on under a
-   hairline; beside the strip's miniature it is a column of its own, with
-   no rule. An inspector form: its head a media row's (the item's 32 px
-   tile on S1, its label and hint on S2m), then rows of a label in a 160
-   column and its control a gutter after, then the notes, a hint's words. */
-.barCard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-  padding-top: var(--layout-block-pad);
-  border-top: 1px solid var(--border-subtle);
-}
-@container settings-pane (min-width: 40rem) {
-  .barCfg[data-frame="strip"] .barCard { padding-top: 0; border-top: 0; }
-}
-.barCardHead { display: flex; align-items: flex-start; gap: var(--layout-gutter); min-width: 0; }
-.barCardIcon {
-  position: relative;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--layout-media);
-  min-height: var(--layout-media);
-  padding: var(--space-1);
-  box-sizing: border-box;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-}
-/* The glyph follows the interface size with its tile, as a row's icon does. */
-.barCardIcon > svg { width: var(--glyph-md); height: var(--glyph-md); }
-.barCardIcon > .hlTileGlyph { zoom: var(--ui-font-scale, 1); }
-.barCardText { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
-.barCardTitle { font-size: var(--fs-md); line-height: var(--lh-label); font-weight: 600; color: var(--text-primary); }
-/* Each row a small button tall at least, so rows of lower controls (a
-   highlighter's styles and swatches) keep the one pitch the others have. */
-.barCardRow { display: grid; grid-template-columns: var(--layout-form-label) minmax(0, 1fr); align-items: center; gap: var(--space-2) var(--layout-gutter); min-height: calc(var(--ctl-btn-sm) * var(--ui-scale, 1)); }
-.barCardRow > :is(.segGroup, .markStyles) { justify-self: start; }
-/* Position: "2 of 7", then a button a place each way, 8 apart, the pair a
-   little further from the words. */
-.barMoves { justify-self: start; display: inline-flex; align-items: center; gap: var(--space-4); }
-.barMovesAt { margin-inline-end: var(--space-2); font-size: var(--fs-sm); color: var(--text-primary); font-variant-numeric: tabular-nums; }
-.barCardLabel { font-size: var(--fs-sm); line-height: var(--lh-label); color: var(--text-secondary); }
-.barCardNotes { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--fs-xs); line-height: var(--lh-caption); color: var(--text-hint); }
-.barCardNotes li { display: flex; align-items: flex-start; gap: var(--space-3); }
-.barCardNotes li > svg { flex: none; width: var(--glyph-sm); height: var(--lh-caption); }
-.barCardExtra { display: flex; flex-wrap: wrap; gap: var(--space-4); }
-
-/* Toolbars › Page header: the title row with its buttons, Export at full
-   strength among the muted ones (a dashed gap while it is off); a
-   picture, so nothing in it looks pressable. In its card a media block
-   (`setMedia`): the inset all round, S1 to E1, as the page's own header
-   runs the page's width. */
-.barMiniHead { display: flex; align-items: center; gap: var(--space-4); min-width: 0; padding: var(--space-4) var(--space-5) var(--space-2); }
-.barMiniTitle { flex: 1 1 auto; min-width: 0; font-size: var(--fs-md); font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.barMiniHeadBtns { flex: none; display: inline-flex; align-items: center; gap: var(--space-1); }
-.barFixed.barExport { color: var(--text-primary); opacity: 1; }
-.barFixed.barExport.gone { box-sizing: border-box; border: 1px dashed var(--border-hover); border-radius: var(--radius-sm); }
-
-/* A phone-wide pane: chips a finger can press and hold, spaced apart (the
-   card's inset stays the grid's). */
+/* A phone-wide pane: the miniature's back button goes, the panes stack. */
 @container settings-pane (max-width: 32rem) {
-  .barCfg { --bar-chip: var(--ctl-icon-btn); }
-  .barZone { gap: var(--space-2); }
   .barMini { padding: var(--space-2); gap: 0; }
   .barFixed.back { display: none; }
   .barMiniTabs { padding-inline: var(--space-2); }
   .barMiniPanes { grid-template-columns: minmax(0, 1fr); }
-  .barCardRow { grid-template-columns: minmax(0, 1fr); }
 }

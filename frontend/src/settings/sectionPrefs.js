@@ -31,7 +31,9 @@ export const SECTION_PREFS = Object.freeze({
   }),
   toolbars: sections({
     "Top bar": ["topbar"],
-    "Page header": ["pageExportButton"],
+    // The released builds' Export button switch has no row: it only seeds
+    // the page header's layout while none is stored.
+    "Page header": ["pageHeader", "pageExportButton"],
     "Viewer tools": ["viewerTools"],
     // The released builds' highlighter colour has no row: it only seeds the
     // first text highlighter, so its tag is that section's.

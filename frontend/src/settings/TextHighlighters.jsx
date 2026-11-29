@@ -1,43 +1,36 @@
 // Settings → Toolbars › Text highlighters (docs/dev/settings.md "Text
-// highlighters"; shared/model/markStyle.js): the account's highlighters in
-// the card the bar configurators above it draw (BarConfigurator's .barCfg,
-// one grammar for the three): the tiles On the strip (up to four) at its
-// top, a line on how they count, the Hidden highlighters (the rows of a
-// highlighter's menu) as its dashed tray, and the selected tile's editor
-// under a hairline, always shown (the first tile on the strip until
-// another is picked). Each tile is its look, its name and its key (1–9
-// go to the first nine, hidden ones too), and a ⋯ with the strip menu's
-// own rows (Duplicate, Show on / Hide from the strip, Move up / down,
-// Remove). A tile drags (useDragOrder with zones, "hold") within its zone
-// or across, under the strip's caps (movePresetTo: a fifth on the strip or
-// the last one off it is refused: the zone is marked and says why, and a
-// release there leaves the pill saying it too); its arrow keys, Home and
-// End move it within its zone. A press selects it for the editor: its name
-// (none: it is called by its look), its style and its color from the Text
-// highlights group or any color, its Position (BarConfigurator's
-// PositionRow), and the menu's actions as buttons, so the keyboard reaches
-// each of them. Add highlighter and Reset (the one highlighter an account
-// starts with) are on the section's rule. Every write is a command of
-// useTextHighlighter's (`hl`, App's textHighlighter), the strip's own, so
-// each says in the pill what the strip's menu says (Remove, a hide by drag
-// and Reset with an Undo).
+// highlighters"; shared/model/markStyle.js): the account's highlighters as
+// tiles on the editor the bars use (TileEditor.jsx, one grammar for the
+// pane): On the strip (up to four) and Hidden highlighters (the rows of a
+// highlighter's menu, a tray), a line on how they count, and the selected
+// tile's editor under a hairline, always shown (the first tile on the
+// strip until another is picked). Each tile is its look, its name and its
+// key (1–9 go to the first nine, hidden ones too). A tile drags within its
+// zone or across, under the strip's caps (movePresetTo: a fifth on the
+// strip or the last one off it is refused: the zone dims and says why, and
+// a release there leaves the pill saying it too); Alt with the arrow keys
+// moves it, its menu (a right-click, Shift+F10) holds Duplicate, the move
+// to the other zone, Move earlier / later and Remove. A press selects it
+// for the editor: its name (none: it is called by its look), its style and
+// its color from the Text highlights group or any color, and the menu's
+// actions as buttons, so a finger reaches each of them. Add highlighter
+// and Reset (the one highlighter an account starts with) are on the
+// section's rule. Every write is a command of useTextHighlighter's (`hl`,
+// App's textHighlighter), the strip's own, so each says in the pill what
+// the strip's menu says (Remove, a hide by drag and Reset with an Undo).
 import React from "react";
-import { createPortal } from "react-dom";
 import { FormNotice, Section } from "./SettingsKit";
-import { Caption, NameInput } from "./SettingsPaneKit";
-import { PositionRow } from "./BarConfigurator";
+import { NameInput } from "./SettingsPaneKit";
+import { TileEditor } from "./TileEditor";
 import { SECTION_PREFS } from "./sectionPrefs.js";
 import {
   MARK_STYLES, MAX_PRESETS, MAX_PRESET_NAME, MAX_SHOWN_PRESETS, hiddenPresets, presetFor, presetKey, presetLook, presetName, shownPresets,
 } from "../shared/model/markStyle.js";
 import { colorName, highlightColor, pickerColors } from "../shared/model/palette.js";
 import { ColorPicker } from "../shared/ui/ColorPicker";
-import { ContextMenu, MenuButton, MenuDivider, MenuItem } from "../shared/ui/Menus";
-import { useDragOrder } from "../shared/ui/useDragOrder.js";
+import { MenuItem } from "../shared/ui/Menus";
 import { HighlighterGlyph, StyleRow, SwatchRow } from "../pdf/MarkTools.jsx";
-import {
-  ChevronDownIcon, ChevronUpIcon, DuplicateIcon, EyeIcon, EyeOffIcon, PipetteIcon, PlusIcon, Trash2Icon,
-} from "../shared/ui/Icons";
+import { DuplicateIcon, EyeIcon, EyeOffIcon, PipetteIcon, PlusIcon, Trash2Icon } from "../shared/ui/Icons";
 import { t } from "../shared/i18n/i18n.js";
 import "./textHighlighters.css";
 
@@ -52,11 +45,7 @@ function nextLook(list, colors) {
   return { style: "highlight", color: colors[0] };
 }
 
-const around = (el, by = 8) => {
-  const r = el?.getBoundingClientRect();
-  return r ? { left: r.left - by, right: r.right + by, top: r.top - by, bottom: r.bottom + by } : null;
-};
-const tileFace = (id) => `[data-order-id="${id}"] .hlTileFace`;
+const tileAt = (id) => `.tile[data-order-id="${id}"]`;
 
 // What the strip's caps allow `p` in `list`: why Show on the strip, Hide
 // from the strip (and Remove) or Duplicate is off, "" where it is not.
@@ -71,29 +60,9 @@ function caps(list, p) {
   };
 }
 
-// One highlighter's tile: its face selects it for the editor, drags it, and
-// moves it with the arrow keys, Home and End; its ⋯ the menu.
-function HighlighterTile({ p, list, open, editorId, lifted, onOpen, onMenu, sourceProps, keyProps }) {
-  const name = presetName(p);
-  const key = presetKey(list, p.id);
-  return (
-    <div role="listitem" data-order-id={p.id} className={`hlTile${p.hidden ? " off" : ""}${open ? " selected" : ""}${lifted ? " lifted" : ""}`}>
-      <button type="button" className="hlTileFace" aria-current={open ? "true" : undefined} aria-controls={editorId}
-        aria-keyshortcuts="ArrowLeft ArrowRight Home End" title={t("Edit {name}", { name })} onClick={onOpen}
-        {...sourceProps(p.id)} {...keyProps(p.id)}>
-        <span className="hlTileGlyph" aria-hidden="true"><HighlighterGlyph preset={p} /></span>
-        <span className="hlTileName">{name}</span>
-        {key ? <span className="hlKey" title={t("Key {n}", { n: key })}>{key}</span> : null}
-      </button>
-      <MenuButton open={(e) => onMenu(p.id, e)} label={t("Actions for {name}", { name })} />
-    </div>
-  );
-}
-
-// The selected highlighter's editor, in the rows a bar's card has: its
-// name, style and color, its Position within its zone, and the menu's
-// actions (`act`).
-function HighlighterEditor({ p, hl, colors, id, group, act }) {
+// The selected highlighter's editor, TileEditor's form: its name, style
+// and color, and the menu's actions (`act`).
+function HighlighterEditor({ p, hl, colors, id, act }) {
   const [custom, setCustom] = React.useState(false); // the color picker open
   const name = presetName(p);
   const look = presetLook(p);
@@ -101,20 +70,20 @@ function HighlighterEditor({ p, hl, colors, id, group, act }) {
   const edit = (patch) => hl.edit(p.id, patch);
   const off = caps(hl.list, p);
   return (
-    <div className="hlEditor" id={id} role="region" aria-label={t("Edit {name}", { name })}>
+    <div className="tileForm hlEditor" id={id} role="region" aria-label={t("Edit {name}", { name })}>
       <div className="hlEditorHead">
-        {/* the look in a bar card's tile, so the name stands where a bar item's label does */}
-        <span className="barCardIcon" aria-hidden="true"><span className="hlTileGlyph"><HighlighterGlyph preset={p} /></span></span>
+        {/* the look in the form's tile, so the name stands where a media row's words do */}
+        <span className="tileFormIcon" aria-hidden="true"><span className="hlTileGlyph"><HighlighterGlyph preset={p} /></span></span>
         <NameInput className="aiKeyInput hlName" value={p.name} allowEmpty maxLength={MAX_PRESET_NAME} placeholder={look}
           aria-label={t("Name of {look}", { look })} onCommit={(next) => edit({ name: next })} />
         <span className="hlEditorWhere">{key ? t("Key {n}", { n: key }) : ""}</span>
       </div>
-      <div className="barCardRow">
-        <span className="barCardLabel">{t("Style")}</span>
+      <div className="tileFormRow">
+        <span className="tileFormLabel">{t("Style")}</span>
         <StyleRow value={p.style} color={highlightColor(p.color)} onPick={(style) => edit({ style })} />
       </div>
-      <div className="barCardRow">
-        <span className="barCardLabel">{t("Color")}</span>
+      <div className="tileFormRow">
+        <span className="tileFormLabel">{t("Color")}</span>
         <div className="paletteSwatches" role="group" aria-label={t("Colors of {name}", { name })}>
           <SwatchRow colors={colors} style={p.style}
             selected={(c) => c.hex === p.color.hex && Math.abs(c.alpha - p.color.alpha) < 0.005}
@@ -134,7 +103,6 @@ function HighlighterEditor({ p, hl, colors, id, group, act }) {
           </div>
         </div>
       ) : null}
-      <PositionRow label={name} at={group.indexOf(p)} count={group.length} onStep={(by) => hl.move(p.id, by)} />
       <div className="hlEditorActions">
         {/* one button whichever way, so the focus stays on it */}
         <button type="button" className="uiBtn sm" disabled={!!off.toggle} title={off.toggle || undefined}
@@ -161,43 +129,17 @@ export function TextHighlighters({ hl, presets, palette, stripHidden = false, on
   const list = hl.list;
   const colors = pickerColors(palette, "highlight");
   const [openId, setOpenId] = React.useState(null);
-  const [menu, setMenu] = React.useState(null); // {id, x, y}
-  const [said, setSaid] = React.useState("");
   const shown = shownPresets(list), hidden = hiddenPresets(list);
   // the picked tile, else the strip's first, so the editor always shows one
   const open = list.find((p) => p.id === openId) || shown[0] || list[0] || null;
   const editorId = React.useId();
-  const tiles = { shown: React.useRef(null), hidden: React.useRef(null) };
-  const areas = { shown: React.useRef(null), hidden: React.useRef(null) };
-  const rootRef = React.useRef(null);
   const refocus = React.useRef(null); // a selector in the section that takes the focus once rendered
   const find = (id) => list.find((p) => p.id === id);
-  const drop = (id, to, zone) => {
-    const next = hl.moveTo(id, { hidden: zone === "hidden", to });
-    if (!next) return;
-    const p = next.find((x) => x.id === id);
-    const group = next.filter((x) => !!x.hidden === !!p.hidden);
-    refocus.current = tileFace(id);
-    setSaid(t("{label}: {where}, {n} of {count}", { label: presetName(p), where: p.hidden ? t("Hidden highlighters") : t("On the strip"), n: group.indexOf(p) + 1, count: group.length }));
-  };
-  // Why a zone does not take the dragged tile, while it is over it.
-  const refusal = (zone) => (zone === "shown" ? t("Up to {n} on the strip", { n: MAX_SHOWN_PRESETS }) : t("One stays on the strip"));
-  const { sourceProps, keyProps, drag } = useDragOrder({
-    containerRef: tiles.shown, start: "hold", onMove: drop, onStatus: setSaid,
-    // the hook's own move says why in the pill
-    onRefuse: (id, zone) => hl.moveTo(id, { hidden: zone === "hidden", to: 0 }),
-    zones: [
-      { id: "shown", ref: tiles.shown, wrap: true, bounds: () => around(areas.shown.current),
-        accepts: (id) => !find(id)?.hidden || shown.length < MAX_SHOWN_PRESETS },
-      { id: "hidden", ref: tiles.hidden, wrap: true, bounds: () => around(areas.hidden.current),
-        accepts: (id) => !!find(id)?.hidden || shown.length > 1 },
-    ],
-  });
   React.useEffect(() => {
     const at = refocus.current;
     if (!at) return;
     refocus.current = null;
-    rootRef.current?.querySelector(at)?.focus({ preventScroll: true });
+    document.querySelector(`.hlCfg ${at}`)?.focus({ preventScroll: true });
   });
   const add = () => {
     const id = hl.saveLook(nextLook(list, colors));
@@ -222,38 +164,45 @@ export function TextHighlighters({ hl, presets, palette, stripHidden = false, on
       const near = group[at + 1] || group[at - 1] || list.find((x) => x.id !== p.id);
       hl.remove(p.id);
       if (open?.id === p.id) setOpenId(near?.id ?? null);
-      if (near) refocus.current = tileFace(near.id);
+      if (near) refocus.current = tileAt(near.id);
     },
   };
-  // A zone: On the strip at the card's top, unframed; Hidden highlighters
-  // its tray, dashed as a bar configurator's (a menu, not the strip).
-  const zone = (id, items, { icon: Icon, caption, detail, empty }) => {
-    const refused = drag?.refused === id;
-    return (
-      <div className={`hlZone${drag?.zone === id ? " dropping" : refused ? " refused" : ""}`} data-zone={id} ref={areas[id]}>
-        <div className="hlZoneHead">
-          {Icon ? <Icon size={14} /> : null}
-          <span>{caption}</span>
-          <span className={`hlZoneCount${refused ? " why" : ""}`}>{refused ? refusal(id) : detail}</span>
-        </div>
-        <div className="hlTiles" ref={tiles[id]} role="list" aria-label={caption}>
-          {items.map((p) => (
-            <HighlighterTile key={p.id} p={p} list={list} open={open?.id === p.id} editorId={editorId} lifted={drag?.id === p.id}
-              onOpen={() => setOpenId(p.id)} sourceProps={sourceProps} keyProps={keyProps}
-              onMenu={(pid, e) => setMenu({ id: pid, x: e.clientX, y: e.clientY })} />
-          ))}
-          {!items.length ? <span className="hlZoneEmpty">{empty}</span> : null}
-          {drag?.zone === id && drag.bar ? <span className="dropBar" style={drag.bar} aria-hidden="true" /> : null}
-        </div>
-      </div>
-    );
+  // The strip's caps as the zones' refusals: a fifth on the strip, the
+  // last one off it.
+  const zones = [
+    {
+      id: "shown", label: t("On the strip"), detail: t("{n} of {max}", { n: shown.length, max: MAX_SHOWN_PRESETS }), moveTo: t("Show on the strip"),
+      icon: EyeIcon, accepts: (id) => !find(id)?.hidden || shown.length < MAX_SHOWN_PRESETS,
+      why: () => t("Up to {n} on the strip", { n: MAX_SHOWN_PRESETS }), empty: t("Drag a highlighter here to put it on the strip."),
+    },
+    {
+      id: "hidden", label: t("Hidden highlighters"), detail: t("In a highlighter's menu"), moveTo: t("Hide from the strip"), tray: true,
+      icon: EyeOffIcon, accepts: (id) => !!find(id)?.hidden || shown.length > 1,
+      why: () => t("One stays on the strip"), empty: t("Drag one here to keep it off the strip."),
+    },
+  ];
+  const tile = (p) => {
+    const name = presetName(p);
+    const key = presetKey(list, p.id);
+    return {
+      label: name, glyph: <span className="hlTileGlyph"><HighlighterGlyph preset={p} /></span>, badge: key || null,
+      title: t("Edit {name}", { name }), state: key ? t("Key {n}", { n: key }) : "",
+    };
   };
-  const m = menu ? find(menu.id) : null;
-  const group = m ? (m.hidden ? hidden : shown) : [];
-  const at = m ? group.indexOf(m) : -1;
-  const off = m ? caps(list, m) : null;
-  const closing = (run) => () => { setMenu(null); run(); };
-  const dragged = drag ? find(drag.id) : null;
+  const menuTop = (p, close) => {
+    const off = caps(list, p);
+    return [
+      <MenuItem key="duplicate" icon={DuplicateIcon} disabled={!!off.copy} title={off.copy || undefined}
+        onClick={() => { close(); act.duplicate(p); }}>{t("Duplicate")}</MenuItem>,
+    ];
+  };
+  const menuEnd = (p, close) => {
+    const off = caps(list, p);
+    return [
+      <MenuItem key="remove" icon={Trash2Icon} danger disabled={!!off.remove} title={off.remove || undefined}
+        onClick={() => { close(); act.remove(p); }}>{t("Remove")}</MenuItem>,
+    ];
+  };
   return (
     <Section title={t("Text highlighters")} scope="account" prefs={SECTION_PREFS.toolbars["Text highlighters"]} plain
       action={(
@@ -268,57 +217,23 @@ export function TextHighlighters({ hl, presets, palette, stripHidden = false, on
           </button>
         </>
       )}>
-      <div className="barCfg hlCfg" data-frame="highlighters" ref={rootRef} role="group" aria-label={t("Text highlighters")}>
-        {stripHidden ? (
+      <TileEditor label={t("Text highlighters")} frame="highlighters" className="hlCfg" zones={zones} items={list}
+        zoneOf={(id) => (find(id)?.hidden ? "hidden" : "shown")} tile={tile} menuTop={menuTop} menuEnd={menuEnd}
+        onDrop={(id, zone, to) => !!hl.moveTo(id, { hidden: zone === "hidden", to })}
+        onRefuse={(id, zone) => hl.moveTo(id, { hidden: zone === "hidden", to: 0 })}
+        selected={open?.id} onSelect={setOpenId}
+        head={stripHidden ? (
           <FormNotice tone="info" className="hlStripOff">
             <span>{t("Hidden from the strip: these are in its ⋯ menu.")}</span>
             {onShowStrip ? <button type="button" className="uiBtn sm" onClick={onShowStrip}>{t("Show on the strip")}</button> : null}
           </FormNotice>
         ) : null}
-        {/* the strip's tiles and their line, held together as a bar's miniature and its line are */}
-        <div className="barCfgStage">
-          {zone("shown", shown, {
-            caption: t("On the strip"), detail: t("{n} of {max}", { n: shown.length, max: MAX_SHOWN_PRESETS }),
-            empty: t("Drag a highlighter here to put it on the strip."),
-          })}
-          <Caption className="barLegend" title={t("Each is a style and a color, named if you like. The shown ones are buttons on the viewer's strip and in the selection bar; hidden ones are rows of a highlighter's menu, and the keys count them too.")}>
+        caption={(
+          <span title={t("Each is a style and a color, named if you like. The shown ones are buttons on the viewer's strip and in the selection bar; hidden ones are rows of a highlighter's menu, and the keys count them too.")}>
             {t("Up to {n} show on the strip; keys 1–9 choose them in this order", { n: MAX_SHOWN_PRESETS })}
-          </Caption>
-        </div>
-        {zone("hidden", hidden, {
-          icon: EyeOffIcon, caption: t("Hidden highlighters"), detail: t("In a highlighter's menu"),
-          empty: t("Drag one here to keep it off the strip."),
-        })}
-        {open ? (
-          <HighlighterEditor key={open.id} p={open} hl={hl} colors={colors} id={editorId} act={act}
-            group={open.hidden ? hidden : shown} />
-        ) : null}
-        <span className="srOnly" aria-live="polite">{drag?.refused ? refusal(drag.refused) : said}</span>
-      </div>
-      {m ? (
-        <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} aria-label={t("Actions for {name}", { name: presetName(m) })}>
-          <MenuItem icon={DuplicateIcon} disabled={!!off.copy} title={off.copy || undefined} onClick={closing(() => act.duplicate(m))}>
-            {t("Duplicate")}
-          </MenuItem>
-          {m.hidden ? (
-            <MenuItem icon={EyeIcon} disabled={!!off.toggle} title={off.toggle || undefined} onClick={closing(() => act.show(m))}>{t("Show on the strip")}</MenuItem>
-          ) : (
-            <MenuItem icon={EyeOffIcon} disabled={!!off.toggle} title={off.toggle || undefined} onClick={closing(() => act.hide(m))}>{t("Hide from the strip")}</MenuItem>
-          )}
-          <MenuItem icon={ChevronUpIcon} disabled={at <= 0} onClick={() => hl.move(m.id, -1)}>{t("Move up")}</MenuItem>
-          <MenuItem icon={ChevronDownIcon} disabled={at >= group.length - 1} onClick={() => hl.move(m.id, 1)}>{t("Move down")}</MenuItem>
-          <MenuDivider />
-          <MenuItem icon={Trash2Icon} danger disabled={!!off.remove} title={off.remove || undefined} onClick={closing(() => act.remove(m))}>
-            {t("Remove")}
-          </MenuItem>
-        </ContextMenu>
-      ) : null}
-      {dragged ? createPortal(
-        <div className="dragGhost hlGhost" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
-          <span className="hlTileGlyph"><HighlighterGlyph preset={dragged} /></span>{presetName(dragged)}
-        </div>,
-        document.body,
-      ) : null}
+          </span>
+        )}
+        below={open ? <HighlighterEditor key={open.id} p={open} hl={hl} colors={colors} id={editorId} act={act} /> : null} />
     </Section>
   );
 }

@@ -1220,13 +1220,13 @@ export async function settingsScenarios(env) {
       // the top bar's buttons are an account preference shown under Toolbars
       await nav(page, "Toolbars").click();
       await until(() => sync("Viewer tools").then((v) => v === "saved"));
-      // the Sync pill's chip on the top bar's miniature, then its card's modes
-      const pillCard = page.locator('.settingsPane .setSection[data-setting="Top bar"] + .barCfg .barCard');
+      // the Sync pill's tile on the top bar's editor, then its menu's modes
       await row(page, "Sync pill").click();
-      await pillCard.getByRole("button", { name: "Every page", exact: true }).click();
+      await page.getByRole("menuitemradio", { name: "Every page", exact: true }).click();
       await until(async () => (await user.api("/api/prefs/profile")).value?.topbar?.modes?.sync === "always");
       assertEq(await sync("Viewer tools"), "saved", "the change spins only Top bar");
-      await pillCard.getByRole("button", { name: "Synced pages", exact: true }).click();
+      await row(page, "Sync pill").click();
+      await page.getByRole("menuitemradio", { name: "Synced pages", exact: true }).click();
       await until(async () => (await user.api("/api/prefs/profile")).value?.topbar?.modes?.sync === "auto");
       await nav(page, "Reading & editing").click();
       await row(page, "Enter makes").getByRole("button", { name: "New note", exact: true }).click();
@@ -1349,16 +1349,21 @@ export async function settingsScenarios(env) {
     }
   });
 
-  // A bar in Toolbars (settings/BarConfigurator.jsx): its configurator,
-  // right after its section's header (a plain section), a chip by its
-  // item's id, the ids of a zone's chips in order ("bar", "pane", "menu":
-  // the tray), the card of a chip a click selects, the configurator's live
-  // region, and a mouse drag of a chip to a point (released by the caller).
-  const barCfg = (page, title) => page.locator(`.settingsPane .setSection[data-setting="${title}"] + .barCfg`);
-  const chip = (cfg, id) => cfg.locator(`.barChip[data-order-id="${id}"]`);
-  const zoneIds = (cfg, zone) => cfg.locator(`.barZone[data-zone="${zone}"] > .barChip[data-order-id]`)
+  // A bar in Toolbars (settings/BarConfigurator.jsx on TileEditor.jsx): its
+  // card, right after its section's header (a plain section), a tile by its
+  // item's id, the ids of a zone's tiles in order ("bar", "pane", "menu":
+  // the tray), the menu a press on a tile opens, the card's live region,
+  // and a mouse drag of a tile to a point (released by the caller).
+  const barCfg = (page, title) => page.locator(`.settingsPane .setSection[data-setting="${title}"] + .tileCard`);
+  const chip = (cfg, id) => cfg.locator(`.tile[data-order-id="${id}"]`);
+  const zoneIds = (cfg, zone) => cfg.locator(`.tileZone[data-zone="${zone}"] .tile[data-order-id]`)
     .evaluateAll((els) => els.map((el) => el.dataset.orderId));
-  const pick = async (cfg, id) => { await chip(cfg, id).click(); return cfg.locator(".barCard"); };
+  const pick = async (cfg, id) => {
+    await chip(cfg, id).click();
+    const menu = cfg.page().getByRole("menu", { name: /^Actions for / });
+    await menu.waitFor();
+    return menu;
+  };
   const barSaid = (cfg) => cfg.locator(":scope > .srOnly[aria-live]").innerText();
   const dragChip = async (page, from, x, y) => {
     await from.scrollIntoViewIfNeeded();
@@ -1379,18 +1384,19 @@ export async function settingsScenarios(env) {
       await openSettings(page);
       await nav(page, "Toolbars").click();
       const cfg = barCfg(page, "Top bar");
+      // each tile's menu moves it into the account menu
       for (const id of ["tasks", "search", "view"]) {
-        await (await pick(cfg, id)).getByRole("button", { name: "Hidden", exact: true }).click();
+        await (await pick(cfg, id)).getByRole("menuitem", { name: "Hide in the account menu", exact: true }).click();
       }
       // nothing unread: an Inbox that shows only then is off the bar too
-      await (await pick(cfg, "inbox")).getByRole("button", { name: "When unread", exact: true }).click();
+      await (await pick(cfg, "inbox")).getByRole("menuitemradio", { name: "When unread", exact: true }).click();
       await until(async () => {
         const value = await topbar();
         return value?.tasks === "hidden" && value.search === "hidden" && value.view === "hidden" && value.inbox === "auto";
       });
       assertEq((await zoneIds(cfg, "menu")).join(), "tasks,search,view", "the hidden ones in the tray, in the bar's order");
       assert(await chip(cfg, "inbox").evaluate((el) => el.classList.contains("auto") && !!el.closest('[data-zone="bar"]')),
-        "an auto item stays on the miniature's bar, drawn dashed");
+        "an auto item stays on the bar's zone, drawn dashed");
       await page.getByRole("button", { name: "Close settings", exact: true }).click();
       for (const id of ["header.tasks", "header.search", "header.inbox", "header.view"]) assertEq(await onBar(id), 0, `${id} is off the bar`);
       assertEq(await onBar("header.add"), 1, "Add stays");
@@ -1425,89 +1431,102 @@ export async function settingsScenarios(env) {
     } finally { await ctx.close(); }
   });
 
-  await step("settings: a top bar chip drags along the miniature into place, the bar follows through a reload, the card moves one a place and says where, a drag hides one into the tray and shows it again, and Reset puts the order back", async () => {
+  await step("settings: a top bar tile drags into place, the bar follows through a reload, the keys and the tile's menu move one a place and say where, a drag and Alt+↓ hide one into the account menu and bring it back, and Reset puts the order back", async () => {
     const { ctx, page } = await setup();
     try {
       const topbar = () => user.api("/api/prefs/profile").then((r) => r.value?.topbar);
       // the configurable buttons in the header's own order, Account last
       const header = () => page.locator('.topbar [data-guide^="header."]').evaluateAll((els) => els.map((el) => el.dataset.guide.slice(7))
         .filter((id) => ["add", "tasks", "search", "view", "account"].includes(id)).join());
+      const focused = () => page.evaluate(() => document.activeElement?.dataset.orderId || "");
       assertEq(await header(), "add,tasks,search,view,account");
       await openSettings(page);
       await nav(page, "Toolbars").click();
       const cfg = barCfg(page, "Top bar");
       assertEq(await cfg.getByRole("button", { name: "One pane", exact: true }).getAttribute("aria-pressed"), "true", "a desktop previews one pane");
-      // the miniature spans the card (no app rule centres it), the bar's
-      // first chip is picked so its card shows, and the line under the
-      // miniature names the dashed chip (the sync pill, on synced pages)
+      // the miniature spans the card (no app rule centres it), and the line
+      // under the zones names the dashed tile (the sync pill, on synced pages)
       assert(await cfg.evaluate((el) => {
         const s = getComputedStyle(el);
         const inner = el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
         return Math.abs(el.querySelector(".barWin").getBoundingClientRect().width - inner) < 2;
       }), "the miniature as wide as the card");
-      assertEq(await chip(cfg, "add").getAttribute("aria-selected"), "true", "the bar's first chip picked");
-      assertEq((await cfg.locator(".barCard .barCardTitle").innerText()).trim(), "Add");
-      assert((await cfg.locator(".barLegend").innerText()).includes("Shows only when it has something to show"), "the dashed chip explained");
-      // the card's rows offer their choices in one order whatever the item's
-      // default (Add stands on top, Search in the panes), and its Position
-      // says where it stands
-      const places = () => cfg.locator(".barCard").getByRole("group", { name: "While side by side", exact: true }).getByRole("button").allInnerTexts();
-      assertEq((await places()).map((s) => s.trim()).join(), "Top bar,Each pane", "Add's places");
-      assertEq((await cfg.locator(".barCard .barMovesAt").innerText()).split(" ")[0], "1", "Add first");
-      await pick(cfg, "search");
-      assertEq((await places()).map((s) => s.trim()).join(), "Top bar,Each pane", "Search's, in the same order");
-      assertEq(await cfg.locator(".barCard").getByRole("button", { name: "Each pane", exact: true }).getAttribute("aria-pressed"), "true",
-        "Search in the panes by default");
-      assert(/^3 of \d+$/.test((await cfg.locator(".barCard .barMovesAt").innerText()).trim()), "Search third");
-      // a real drag: Search's chip pressed and moved over the left half of Add's
+      assert((await cfg.locator(".tileCaption").innerText()).includes("Shows only when it has something to show"), "the dashed tile explained");
+      // a tile's menu offers where it stands while side by side, in one
+      // order whatever the item's default (Add on top, Search in the panes)
+      const places = async (id) => {
+        const menu = await pick(cfg, id);
+        const rows = await menu.getByRole("group", { name: "While side by side" }).getByRole("menuitemradio")
+          .evaluateAll((els) => els.map((el) => `${el.textContent.trim()}${el.getAttribute("aria-checked") === "true" ? "*" : ""}`));
+        await page.keyboard.press("Escape");
+        return rows.join();
+      };
+      assertEq(await places("add"), "Show on the top bar*,Show in each pane", "Add's places, the top bar's checked");
+      assertEq(await places("search"), "Show on the top bar,Show in each pane*", "Search's, in the same order, the panes' checked");
+      assertEq(await focused(), "search", "Escape hands the focus back to the tile");
+      // a real drag: Search's tile pressed and moved over the left half of Add's
       await chip(cfg, "add").scrollIntoViewIfNeeded();
       const add = await chip(cfg, "add").boundingBox();
       await dragChip(page, chip(cfg, "search"), add.x + add.width / 4, add.y + add.height / 2);
-      await page.locator(".dragGhost.barGhost").waitFor();
-      const bar = await cfg.locator('.barZone[data-zone="bar"] > .dropBar').boundingBox();
-      assert(Math.abs(bar.x + 1 - add.x) <= 2, `the drop bar marks Add's left edge: bar ${JSON.stringify(bar)}, chip ${JSON.stringify(add)}`);
-      assertEq(await cfg.locator('.barChip[data-order-id="search"].lifted').count(), 1, "the dragged chip is lifted");
+      await page.locator(".dragGhost.tileGhost").waitFor();
+      const bar = await cfg.locator('.tileZone[data-zone="bar"] .dropBar').boundingBox();
+      assert(Math.abs(bar.x + 1 - add.x) <= 2, `the drop bar marks Add's left edge: bar ${JSON.stringify(bar)}, tile ${JSON.stringify(add)}`);
+      assertEq(await cfg.locator('.tile[data-order-id="search"].lifted').count(), 1, "the dragged tile is lifted");
+      assertEq(await cfg.locator('.tileZone[data-zone="bar"].dropping').count(), 1, "the zone it lands in is ringed");
+      assertEq(await cfg.locator(".barMini .barChip.active").count(), 1, "and the miniature marks it");
       await page.mouse.up();
       await until(async () => (await topbar())?.order?.[0] === "search", { what: "Search first in the stored order" });
       assertEq((await zoneIds(cfg, "bar")).slice(0, 3).join(), "search,add,tasks");
       assertEq(await page.locator(".dragGhost").count(), 0, "the ghost is gone after the drop");
-      assertEq(await chip(cfg, "search").getAttribute("aria-selected"), "true", "the dropped chip is selected, its card open");
+      assertEq(await focused(), "search", "the dropped tile has the focus");
       await page.getByRole("button", { name: "Close settings", exact: true }).click();
       await until(async () => (await header()) === "search,add,tasks,view,account", { what: "the header in the new order" });
       await page.reload();
       await page.waitForSelector(".folderNewBtn");
       await until(async () => (await header()) === "search,add,tasks,view,account", { what: "the order kept through a reload" });
-      // the keyboard: the bar's chips are a listbox whose arrow keys walk it
-      // (the focus selects); the card's Move later moves Add a place, says
-      // where, and keeps the focus
+      // the keyboard: a zone is a listbox whose arrow keys walk it; Alt+→
+      // moves Add a place, says where, and keeps the focus on it
       await openSettings(page);
       await nav(page, "Toolbars").click();
       await chip(cfg, "search").focus();
       await page.keyboard.press("ArrowRight");
-      await until(async () => (await chip(cfg, "add").getAttribute("aria-selected")) === "true", { what: "the arrow key selects Add" });
-      assertEq(await chip(cfg, "add").evaluate((el) => el === document.activeElement), true, "and focuses it");
-      const later = cfg.locator(".barCard").getByRole("button", { name: "Move Add later", exact: true });
-      await later.click();
+      await until(async () => (await focused()) === "add", { what: "the arrow key walks to Add" });
+      assertEq(await chip(cfg, "add").getAttribute("aria-selected"), "true", "Add holds the zone's stop");
+      await page.keyboard.press("Alt+ArrowRight");
       await until(async () => (await zoneIds(cfg, "bar")).slice(0, 3).join() === "search,tasks,add", { what: "Add one place on" });
       const said = await barSaid(cfg);
       assert(/^Add: On the top bar, 3 of \d+$/.test(said), `the live region says the new place: ${said}`);
-      assertEq(await later.evaluate((el) => el === document.activeElement), true, "the focus stays on Move later");
-      await until(async () => (await topbar())?.order?.slice(0, 3).join() === "search,tasks,add", { what: "the card's move stored" });
-      // at an end the pressed button turns off and hands the focus to the
-      // other, so Enter moves Add back a place
-      const earlier = cfg.locator(".barCard").getByRole("button", { name: "Move Add earlier", exact: true });
+      assertEq(await focused(), "add", "the moved tile keeps the focus");
+      await until(async () => (await topbar())?.order?.slice(0, 3).join() === "search,tasks,add", { what: "the key's move stored" });
+      // its menu (Enter, the tap) moves it too and stays open; at the start
+      // Move earlier is off; Escape gives the focus back, Alt+→ a place on
+      await page.keyboard.press("Enter");
+      const menu = page.getByRole("menu", { name: "Actions for Add" });
+      // (a row's name ends with its keys, "Alt+←")
+      const earlier = menu.getByRole("menuitem", { name: /^Move earlier/ });
       await earlier.click();
       await earlier.click();
       await until(async () => (await zoneIds(cfg, "bar"))[0] === "add", { what: "Add first" });
       assertEq(await earlier.isDisabled(), true, "Move earlier is off at the start");
-      await until(() => later.evaluate((el) => el === document.activeElement), { what: "the focus on Move later" });
-      await page.keyboard.press("Enter");
+      await page.keyboard.press("Escape");
+      await until(async () => (await focused()) === "add", { what: "the focus back on Add" });
+      await page.keyboard.press("Alt+ArrowRight");
       await until(async () => (await topbar())?.order?.slice(0, 3).join() === "search,add,tasks", { what: "Add second again, by the key" });
+      // Alt+↓ moves a tile into the zone after (the account menu): hidden;
+      // Alt+↑ brings it back to the end of the bar's
+      await chip(cfg, "tasks").focus();
+      await page.keyboard.press("Alt+ArrowDown");
+      await until(async () => (await topbar())?.modes?.tasks === "hidden", { what: "Background tasks hidden by Alt+↓" });
+      assertEq((await zoneIds(cfg, "menu")).join(), "tasks");
+      assert(/^Background tasks: In the account menu, 1 of 1$/.test(await barSaid(cfg)), "said where it went");
+      await page.keyboard.press("Alt+ArrowUp");
+      await until(async () => (await topbar())?.modes?.tasks === "always", { what: "shown again by Alt+↑" });
+      assertEq((await zoneIds(cfg, "bar")).at(-1), "tasks", "at the end of the bar");
       // into the tray: the View menu dropped there is hidden; dropped on the
       // bar before Search it shows again, first
-      const tray = await cfg.locator(".barTray").boundingBox();
+      const tray = await cfg.locator('.tileZone[data-zone="menu"]').boundingBox();
       await dragChip(page, chip(cfg, "view"), tray.x + tray.width / 2, tray.y + tray.height / 2);
-      await cfg.locator(".barTray.dropping").waitFor();
+      await cfg.locator('.tileZone[data-zone="menu"].dropping').waitFor();
       await page.mouse.up();
       await until(async () => (await topbar())?.modes?.view === "hidden", { what: "the View menu hidden by the drop" });
       assertEq((await zoneIds(cfg, "menu")).join(), "view");
@@ -1518,12 +1537,12 @@ export async function settingsScenarios(env) {
         const value = await topbar();
         return value?.modes?.view === "always" && value.order[0] === "view";
       }, { what: "the View menu shown again, first" });
-      // off the miniature no bar shows, and a release there leaves the order
+      // off the zones no bar shows, and a release there leaves the order
       const before = (await topbar()).order.join();
       const pane = await page.locator(".settingsPane").boundingBox();
-      const mini = await cfg.locator(".barMini.top").boundingBox();
-      await dragChip(page, chip(cfg, "add"), pane.x - 20, mini.y + mini.height / 2);
-      await page.locator(".dragGhost.barGhost").waitFor();
+      const zone = await cfg.locator('.tileZone[data-zone="bar"]').boundingBox();
+      await dragChip(page, chip(cfg, "add"), pane.x - 20, zone.y + zone.height / 2);
+      await page.locator(".dragGhost.tileGhost").waitFor();
       assertEq(await cfg.locator(".dropBar").count(), 0, "no drop bar where a release would not land");
       await page.mouse.up();
       await sleep(300);
@@ -1569,25 +1588,27 @@ export async function settingsScenarios(env) {
       await page.getByRole("menuitem", { name: "Customize top bar…", exact: true }).waitFor();
       assertEq(await page.getByRole("menuitemradio", { name: "Show on the top bar" }).getAttribute("aria-checked"), "true", "Add stands on top by default");
       assertEq(await page.getByRole("menuitemradio", { name: "Show in each pane" }).getAttribute("aria-checked"), "false");
-      // its Customize… opens the section at that item's chip, selected, its card open
+      // its Customize… opens the section at that item's tile, focused, its zone's stop
       await page.getByRole("menuitem", { name: "Customize top bar…", exact: true }).click();
-      await until(() => page.evaluate(() => document.activeElement?.dataset.setting === "Add"), { what: "Add's chip focused" });
+      await until(() => page.evaluate(() => document.activeElement?.dataset.setting === "Add"), { what: "Add's tile focused" });
       const cfg = barCfg(page, "Top bar");
       assertEq(await chip(cfg, "add").getAttribute("aria-selected"), "true");
-      assertEq((await cfg.locator(".barCard .barCardTitle").innerText()).trim(), "Add");
       assertNoProblems(page);
     } finally { await ctx.close(); }
   });
 
-  await step("settings: the page header's Export button, before the trash can, exports the open page, and Toolbars › Page header turns it off and on", async () => {
+  await step("settings: the page header's buttons follow Toolbars › Page header: Export before the trash can exports the open page, a button dragged or moved off the header is a row of its ⋯ and still works, and an account that had the Export button off starts with Export hidden", async () => {
     const made = await user.api("/api/pages", { method: "POST", body: { title: "Header export" } });
     await user.api("/api/blocks", { method: "POST", body: { parent_id: made.id, content: "a note to export" } });
     const ctx = await user.context(browser);
+    const stored = () => user.api("/api/prefs/profile").then((r) => r.value?.pageHeader);
     try {
       const page = await openPage(ctx, `${server.base}/?page=${made.id}&ws=${user.ws}`);
       const button = page.locator(".pageActionCol .pageExportBtn");
+      const more = page.locator(".pageActionCol").getByRole("button", { name: "More page actions", exact: true });
       await button.waitFor();
       assert(await button.evaluate((el) => el.nextElementSibling?.classList.contains("pageDeleteBtn")), "Export stands right before the trash can");
+      assertEq(await more.count(), 0, "no ⋯ while every button is on the header");
       await button.click();
       // the page's dialog, not a folder's ("Export “folder”")
       const dialog = page.getByRole("dialog", { name: "Export", exact: true });
@@ -1600,23 +1621,68 @@ export async function settingsScenarios(env) {
       await download;
       await dialog.getByRole("button", { name: "Done", exact: true }).click();
       await dialog.waitFor({ state: "detached" });
-      const shown = () => user.api("/api/prefs/profile").then((r) => r.value?.pageExportButton);
-      const toggle = (on) => row(page, "Export button").getByRole("checkbox")[on ? "check" : "uncheck"]();
+      // Settings: the comment button dragged into the ⋯ menu's zone, Delete
+      // moved there by its tile's menu; the state chips stand muted first
       await openSettings(page);
       await nav(page, "Toolbars").click();
-      await toggle(false);
-      await until(async () => (await shown()) === false, { what: "off, stored with the account" });
+      const cfg = barCfg(page, "Page header");
+      assertEq((await zoneIds(cfg, "bar")).join(), "comment,attach,info,export,delete");
+      assert(await cfg.locator('.tileZone[data-zone="bar"] .tile').first().evaluate((el) => el.classList.contains("fixed")), "the state chips first, muted");
+      await cfg.locator('.tileZone[data-zone="menu"]').scrollIntoViewIfNeeded();
+      const tray = await cfg.locator('.tileZone[data-zone="menu"]').boundingBox();
+      await dragChip(page, chip(cfg, "comment"), tray.x + tray.width / 2, tray.y + tray.height / 2);
+      await page.mouse.up();
+      await until(async () => (await stored())?.modes?.comment === "hidden", { what: "the comment button hidden, stored with the account" });
+      await (await pick(cfg, "delete")).getByRole("menuitem", { name: "Hide in the page's ⋯ menu", exact: true }).click();
+      await until(async () => (await stored())?.modes?.delete === "hidden", { what: "Delete hidden by its menu" });
+      assertEq((await zoneIds(cfg, "menu")).join(), "comment,delete");
+      assertEq(await cfg.locator(".barMiniHeadBtns > .barFixed").count(), 1, "the miniature ends with the ⋯");
       await page.getByRole("button", { name: "Close settings", exact: true }).click();
-      await button.waitFor({ state: "detached" });
+      // the header: neither button, a ⋯ listing both, each still working
+      await page.locator(".pageActionCol .pageDeleteBtn").waitFor({ state: "detached" });
+      assertEq(await page.locator(".pageActionCol .pageCommentBtn").count(), 0);
+      assert(await button.evaluate((el) => el.nextElementSibling?.getAttribute("aria-label") === "More page actions"), "the ⋯ after the buttons");
+      await more.click();
+      const menu = page.getByRole("menu", { name: "More page actions" });
+      const rows = await menu.getByRole("menuitem").evaluateAll((els) => els.map((el) => el.textContent.trim()));
+      assertEq(rows.join(" | "), "Comment on this page | Delete this page | Customize…", "the hidden buttons, then the way to their setting");
+      await menu.getByRole("menuitem", { name: "Comment on this page", exact: true }).click();
+      await page.locator(".commentPopover").waitFor();
+      await page.keyboard.press("Escape");
+      await page.locator(".commentPopover").waitFor({ state: "detached" });
+      // a right-click on a button of the header offers Customize page header…
+      await button.click({ button: "right" });
+      await page.getByRole("menuitem", { name: "Customize page header…", exact: true }).waitFor();
+      await page.keyboard.press("Escape");
+      await more.click();
+      await menu.getByRole("menuitem", { name: "Customize…", exact: true }).click();
+      await page.getByRole("dialog", { name: "Settings", exact: true }).waitFor();
+      await until(() => page.evaluate(() => document.activeElement?.dataset.setting === "Page header"), { what: "the Page header section focused" });
+      await page.getByRole("button", { name: "Close settings", exact: true }).click();
+      // an account whose Export button was off, with no layout stored yet: Export starts hidden, in the ⋯
+      await user.api("/api/prefs/profile", { method: "PATCH", body: { set: { pageHeader: {}, pageExportButton: false } } });
+      await page.reload();
       await page.locator(".pageActionCol .pageDeleteBtn").waitFor();
+      assertEq(await button.count(), 0, "no Export button");
+      await more.click();
+      assertEq((await menu.getByRole("menuitem").evaluateAll((els) => els.map((el) => el.textContent.trim()))).join(" | "), "Export… | Customize…");
+      await page.keyboard.press("Escape");
       await openSettings(page);
       await nav(page, "Toolbars").click();
-      await toggle(true);
-      await until(async () => (await shown()) === true, { what: "on again, stored" });
+      assertEq((await zoneIds(cfg, "menu")).join(), "export", "Settings shows it hidden");
+      await cfg.locator('.tileZone[data-zone="menu"]').scrollIntoViewIfNeeded();
+      const first = await chip(cfg, "comment").boundingBox();
+      await dragChip(page, chip(cfg, "export"), first.x + 2, first.y + first.height / 2);
+      await page.mouse.up();
+      await until(async () => (await stored())?.modes?.export === "always", { what: "shown again, the layout now stored" });
       await page.getByRole("button", { name: "Close settings", exact: true }).click();
       await button.waitFor();
+      assertEq(await more.count(), 0, "nothing hidden: no ⋯");
       assertNoProblems(page);
-    } finally { await ctx.close(); }
+    } finally {
+      await ctx.close();
+      await user.api("/api/prefs/profile", { method: "PATCH", body: { set: { pageHeader: {}, pageExportButton: true } } });
+    }
   });
 
   await step("settings: a viewer tool hidden in Settings is a row of the strip's ⋯ menu, whose Customize… opens Viewer tools; the strip follows the order in the PDF and the notebook viewer", async () => {
@@ -1637,10 +1703,10 @@ export async function settingsScenarios(env) {
       await openSettings(page);
       await nav(page, "Toolbars").click();
       const cfg = barCfg(page, "Viewer tools");
-      await (await pick(cfg, "record")).getByRole("button", { name: "Hidden", exact: true }).click();
-      // Translate's chip dragged up the strip, over the top of Zoom's: first
+      await (await pick(cfg, "record")).getByRole("menuitem", { name: "Hide in the ⋯ menu", exact: true }).click();
+      // Translate's tile dragged over the left half of Zoom's: first
       const zoom = await chip(cfg, "zoom").boundingBox();
-      await dragChip(page, chip(cfg, "translate"), zoom.x + zoom.width / 2, zoom.y + 3);
+      await dragChip(page, chip(cfg, "translate"), zoom.x + zoom.width / 4, zoom.y + zoom.height / 2);
       await page.mouse.up();
       await until(async () => {
         const value = await tools();
@@ -1648,8 +1714,8 @@ export async function settingsScenarios(env) {
       }, { what: "Record hidden and Translate first, stored" });
       assertEq((await zoneIds(cfg, "menu")).join(), "record", "a hidden tool waits in the tray");
       assertEq((await zoneIds(cfg, "bar"))[0], "translate");
-      // the card says where a tool applies; a preview fades what its viewer lacks
-      assert((await (await pick(cfg, "translate")).innerText()).includes("In the PDF viewer"), "Translate's card names its viewer");
+      // a tile's tooltip says where its tool applies; a preview fades what its viewer lacks
+      assert((await chip(cfg, "translate").getAttribute("title")).includes("In the PDF viewer"), "Translate's tile names its viewer");
       await cfg.getByRole("button", { name: "Notebook", exact: true }).click();
       assert(await chip(cfg, "translate").evaluate((el) => el.classList.contains("faded")), "a notebook has no Translate");
       assert(!(await chip(cfg, "paper").evaluate((el) => el.classList.contains("faded"))), "but its paper");
@@ -3836,11 +3902,15 @@ export async function settingsScenarios(env) {
       await nav(page, "Toolbars").click();
       await row(page, "Sync pill").waitFor();
       assertEq(await barCfg(page, "Top bar").getByRole("button", { name: "Phone", exact: true }).getAttribute("aria-pressed"), "true", "a phone previews the phone's bar");
-      assert(await row(page, "Sync pill").evaluate((el) => !!el.closest('.phoneBar [data-zone="bar"]')), "the Sync pill on the bottom bar");
-      // the tray is More: what the phone's bar has no room for kept apart in it
-      const phoneTray = barCfg(page, "Top bar").locator(".barTray");
-      assertEq((await phoneTray.locator(".barTrayHead").innerText()).trim(), "In More");
-      assert((await zoneIds(barCfg(page, "Top bar"), "more")).includes("view"), "the View menu is one More keeps, not a hidden one");
+      assert(await row(page, "Sync pill").evaluate((el) => el.closest(".tileZone")?.querySelector(".tileZoneLabel")?.textContent === "On the bottom bar"),
+        "the Sync pill on the bottom bar");
+      // the tray is More: what the phone's bar has no room for stands in it, muted, out of the drag
+      const phoneTray = barCfg(page, "Top bar").locator('.tileZone[data-zone="menu"]');
+      assertEq((await phoneTray.locator(".tileZoneLabel").innerText()).trim(), "In More");
+      assert((await phoneTray.locator(".tile.fixed").allInnerTexts()).some((text) => text.includes("View menu")), "the View menu is one More keeps, not a hidden one");
+      // tiles wrap three to a line, a finger's width each
+      const tops = await barCfg(page, "Top bar").locator('.tileZone[data-zone="bar"] .tile').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+      assertEq(new Set(tops).size, 2, `the bottom bar's four tiles on two lines: ${tops}`);
       assert(!(await page.locator(".settingsPane").evaluate((el) => el.scrollWidth > el.clientWidth + 1)), "toolbars fit the phone without horizontal scrolling");
       await barCfg(page, "Top bar").getByRole("button", { name: "Side by side", exact: true }).click();
       assert(!(await page.locator(".settingsPane").evaluate((el) => el.scrollWidth > el.clientWidth + 1)), "and side by side, the panes stacked");

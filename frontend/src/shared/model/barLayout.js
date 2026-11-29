@@ -31,11 +31,11 @@
 // the items offering them have a place in the preference; a bar without
 // panes (the viewer's strip) has none.
 //
-// Settings draws a bar as a miniature of zones (the bar, each pane's
-// strip, the menu its hidden items go to, and on a phone what More keeps
-// because the bar has no room for it): `zoneOf` says where an item is
-// drawn, `accepts` which zones take it, and `drop` is a drag into a zone,
-// a mode, a place and a move in one edit.
+// Settings arranges a bar as tiles in zones (settings/BarConfigurator.jsx:
+// the bar, each pane's strip, the menu its hidden items go to; a phone's
+// More keeps what the bar has no room for): `zoneOf` says where an item
+// is drawn, `accepts` which zones take it, and `drop` is a move into a
+// zone, a mode, a place and a move in one edit.
 import { T } from "../i18n/locales.js";
 
 export const BAR_MODES = ["always", "auto", "hidden"];
@@ -153,10 +153,10 @@ export function defineBar(items, { tips = {}, placeLabels = {}, placeTips = {} }
     });
   }
 
-  // The zone of Settings' miniature (settings/BarConfigurator.jsx) an item
-  // is drawn in: "menu" (the tray) while it is hidden; in the phone's
-  // preview "more" for one shown that the phone's bar has no room for (a
-  // row of More whatever its mode, drawn apart in the tray); "pane" in the
+  // The zone of Settings' tiles (settings/BarConfigurator.jsx) an item is
+  // drawn in: "menu" (the tray) while it is hidden; in the phone's preview
+  // "more" for one shown that the phone's bar has no room for (a row of
+  // More whatever its mode, drawn muted in its tray); "pane" in the
   // side-by-side preview (`split`) when its place is the panes; else "bar".
   // An auto item is drawn on its bar, where it shows whenever it has
   // something to say. Null for an id the bar lacks.
@@ -169,7 +169,7 @@ export function defineBar(items, { tips = {}, placeLabels = {}, placeTips = {} }
     return split && !phone && places[id] === "pane" ? "pane" : "bar";
   }
 
-  // Whether a zone of the miniature takes `id`: the menu an item that can
+  // Whether a zone of Settings' tiles takes `id`: the menu an item that can
   // be hidden, the panes (side by side alone) one offering that place, a
   // phone's bar any but one it has no room for, and a phone's "more" only
   // those.
@@ -183,7 +183,7 @@ export function defineBar(items, { tips = {}, placeLabels = {}, placeTips = {} }
     return zone === "bar" && !roomless;
   }
 
-  // A drop in the miniature: `id` into `zone` at the slot `to` among the
+  // A drop in Settings' tiles: `id` into `zone` at the slot `to` among the
   // zone's items as they were drawn (the item counted among them when it
   // stood in that zone already, else not), the others keeping their places.
   // Into the menu it is hidden; out of it, it takes its default mode where
@@ -191,7 +191,7 @@ export function defineBar(items, { tips = {}, placeLabels = {}, placeTips = {} }
   // on a phone's bar or in what its More keeps alike; on the bar or the
   // panes of the side-by-side preview an item offering places takes that
   // place. A zone that does not take the item (`accepts`) leaves the
-  // layout as it is. `isVisible` is move's: the items the miniature draws
+  // layout as it is. `isVisible` is move's: the items Settings draws
   // (the Inbox only for an account that has one).
   function drop(value, id, zone, to, { split = false, phone = false, isVisible = () => true } = {}) {
     const layout = read(value);

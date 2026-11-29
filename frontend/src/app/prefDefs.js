@@ -32,6 +32,7 @@ import { normalizeChord } from "../shared/lib/hotkeys.js";
 import { normalizePresets } from "../shared/model/markStyle.js";
 import { DEFAULT_PALETTE, normalizeColor, normalizePalette } from "../shared/model/palette.js";
 import { DARK_THEMES, THEMES, themeScheme } from "./theme.js";
+import { PAGE_HEADER, PAGE_HEADER_UNSET, isUnset } from "./pageHeaderItems.js";
 import { TOPBAR } from "./topbarItems.js";
 import { VIEWER_TOOLS } from "./viewerToolItems.js";
 
@@ -186,8 +187,14 @@ export const PREFS = {
   // one on the strip or a row of its ⋯ menu. Translate hidden is the
   // translate button turned off.
   viewerTools: pref("gamma-viewer-tools", ACCOUNT, VIEWER_TOOLS.DEFAULT, json(VIEWER_TOOLS.normalize)),
-  // The Export button among the page's buttons beside its title (Settings
-  // → Toolbars › Page header): the View menu's Export… for the open page.
+  // The page's buttons beside its title (Settings → Toolbars › Page header;
+  // app/pageHeaderItems.js): { order, modes }, each beside the title or a
+  // row of the ⋯ at their end. {} until the first edit stores one, so the
+  // layout in effect follows pageExportButton, which it replaced
+  // (pageHeaderLayout).
+  pageHeader: pref("gamma-page-header", ACCOUNT, PAGE_HEADER_UNSET, json((value) => (isUnset(value) ? PAGE_HEADER_UNSET : PAGE_HEADER.normalize(value)))),
+  // The released builds' Export button switch, read only while pageHeader
+  // is unset: off, the page header starts with Export hidden. No row.
   pageExportButton: flag("gamma-page-export-button", ACCOUNT, true),
   // The colour the released builds' single text highlighter highlights in
   // (#rrggbbaa, "" for the picker's first swatch): what they still write.
