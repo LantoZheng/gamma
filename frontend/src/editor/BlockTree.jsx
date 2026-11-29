@@ -64,7 +64,7 @@ import { useSelectionToolbar } from "./useSelectionToolbar.js";
 import { dispatch as dispatchHotkey } from "../shared/lib/hotkeys.js";
 import { blockStartInSource, gapInSource, renderedGaps, sourceOffsetAtPoint } from "./clickToSource";
 import { noteTextParts } from "./noteText";
-import { highlightCode, makeCopyButton } from "./codeHighlight";
+import { highlightCode, makeCopyButton, useCodeHighlightReady } from "./codeHighlight";
 import { codeMarksAt, codePaste, fenceInnerAt } from "./fences.js";
 import { backspacePlan, enterPlan, pastePlacements } from "./mdLines.js";
 import { dollarMath, pasteMath } from "./pasteMath.js";
@@ -449,7 +449,8 @@ function HighlightedCodePre({ children }) {
   const codeProps = React.Children.toArray(children).find((c) => c?.props)?.props || {};
   const lang = /language-([\w+#-]+)/.exec(codeProps.className || "")?.[1] || "";
   const raw = textOf(codeProps.children).replace(/\n$/, "");
-  const html = useMemo(() => highlightCode(raw, lang), [raw, lang]);
+  const ready = useCodeHighlightReady(); // colours once the highlighter is in
+  const html = useMemo(() => highlightCode(raw, lang), [raw, lang, ready]);
   const rawRef = useRef(raw);
   rawRef.current = raw;
   const preRef = useRef(null);

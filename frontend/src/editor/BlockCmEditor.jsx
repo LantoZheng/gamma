@@ -18,7 +18,7 @@ import { editBarSpace } from "./EditBar";
 import { emptyLeftPair, escapedAt, leftDelimiterEdit, rightDelimiterAt } from "./latexInput";
 import { latexErrors, visibleLatexErrors } from "./latexLint";
 import { calloutType } from "./callouts";
-import { highlightCode, makeCopyButton } from "./codeHighlight";
+import { codeHighlightReady, highlightCode, loadCodeHighlight, makeCopyButton } from "./codeHighlight";
 import { codeMarksAt, codePaste, fenceInnerAt, scanFences } from "./fences.js";
 import { codeFences } from "../shared/lib/mdCode.js";
 import { scanImageSyntax, scanMarks } from "./mdMarks";
@@ -168,6 +168,11 @@ class CodeBlockWidget extends WidgetType {
     const codeEl = document.createElement("code");
     codeEl.className = "hljs";
     codeEl.innerHTML = highlightCode(this.code, this.lang);
+    // drawn before the highlighter is in: coloured in place once it lands (the
+    // card's size stays, and CodeMirror ignores changes inside a widget)
+    if (this.lang && !codeHighlightReady()) {
+      loadCodeHighlight().then(() => { codeEl.innerHTML = highlightCode(this.code, this.lang); }, () => {});
+    }
     pre.appendChild(codeEl);
     if (this.lang) {
       const badge = document.createElement("span");
