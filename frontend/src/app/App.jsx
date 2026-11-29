@@ -174,7 +174,7 @@ import {
   blocksFromNodes,
 } from "../shared/model/blockModel";
 import { SAME_PLACE, copyFor } from "../shared/model/blockCopy.js";
-import { BLOCKS_TYPE, encodeBlocks, landingBlocks, placeOf, readBlocks } from "../editor/blockClipboard.js";
+import { BLOCKS_TYPE, encodeBlocks, pastedBlocks, pastedMessage, placeOf, readBlocks } from "../editor/blockClipboard.js";
 import { useBlockSelection } from "../editor/useBlockSelection.js";
 import { sourceCopied } from "../editor/sourceCopy.js";
 import { chordLabel, composing, dispatch as dispatchHotkey, effectiveKeys, isTextField } from "../shared/lib/hotkeys.js";
@@ -9522,24 +9522,6 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // The open page as the clipboard knows a place (editor/blockClipboard.js
   // placeOf): this server and workspace, the page, its file.
   const placeHere = () => placeOf({ origin: window.location.origin, ws: wsId, page: focusedBlockId, doc: fileHash(doc) });
-  // The blocks a paste brings beside block `id` of `tree`: {payload},
-  // notes copied in Gamma (readBlocks), as a copy of them lands here
-  // (shared/model/blockCopy.js), or {nodes}, another app's Markdown (POST
-  // /api/markdown-blocks), as new notes. {blocks, left}, `left` the
-  // handwriting groups that stayed with their document.
-  function pastedBlocks(source, id, tree) {
-    if (!source.payload) return { blocks: blocksFromNodes(source.nodes), left: 0 };
-    const sheet = sheetOfBlock(tree, id);
-    return landingBlocks(source.payload, { ...placeHere(), underSheet: !!sheet && sheet !== id });
-  }
-  const pastedStatus = (made, left) => {
-    const count = (list) => list.reduce((k, b) => k + 1 + count(b.children), 0);
-    const n = count(made);
-    if (!n) return t("The handwriting stayed with the document it is placed on.");
-    return left ? tn("Pasted {n} block; handwriting placed on another document stayed there.",
-      "Pasted {n} blocks; handwriting placed on another document stayed there.", n)
-      : tn("Pasted {n} block.", "Pasted {n} blocks.", n);
-  };
   // What the keys and the handle's menu do to a selection of notes
   // (editor/useBlockSelection.js): `ids` are its roots in document order,
   // each taking the blocks under it along; `data` the DataTransfer of the
@@ -9608,13 +9590,13 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
           const now = blocksRef.current, at = ids[n - 1];
           // Another page, or the note it follows gone, while the text was split.
           if (focusedBlockIdRef.current !== page || !findBlock(now, at)) return undefined;
-          const { blocks: made, left } = pastedBlocks(source, at, now);
+          const { blocks: made, left } = pastedBlocks(source, at, now, placeHere());
           if (!made.length) {
-            if (left) setStatus(pastedStatus(made, left));
+            if (left) setStatus(pastedMessage(made, left));
             return undefined;
           }
           setBlocks(insertBlocks(now, { type: "sibling", id: at, above: false }, made));
-          undoableStatus(pastedStatus(made, left));
+          undoableStatus(pastedMessage(made, left));
           return made.map((b) => b.id);
         };
         const own = readBlocks(data);
@@ -12853,13 +12835,13 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
                   },
                   // None on a page whose notes are locked: the blocks would be
                   // notes, so a paste stays text in the highlight's editor.
-                  // `source`: {payload} or {nodes}, as pastedBlocks takes it.
+                  // `source`: {payload} or {nodes}, as blockClipboard.js pastedBlocks takes it.
                   // True when blocks went in.
                   onPasteBlocks: notesLocked ? null : (id, source, { replace = false } = {}) => {
                     if (readOnly) return false;
-                    const { blocks: created, left } = pastedBlocks(source, id, blocks);
+                    const { blocks: created, left } = pastedBlocks(source, id, blocks, placeHere());
                     if (!created.length) {
-                      if (left) setStatus(pastedStatus(created, left));
+                      if (left) setStatus(pastedMessage(created, left));
                       return false;
                     }
                     // A paste into an empty line (`replace`: nothing else in
@@ -12883,7 +12865,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
                       pendingFocusRef.current = { id: last.id, caret: "end" };
                       setFocusedId(last.id);
                     }
-                    undoableStatus(pastedStatus(created, left));
+                    undoableStatus(pastedMessage(created, left));
                     return true;
                   },
                   onStatus: (msg) => setStatus(msg),

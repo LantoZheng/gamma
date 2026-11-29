@@ -18,7 +18,9 @@
 // Pure but for the plain-paste key: tests/blockClipboard.test.mjs.
 import { blockMarkdown, subtreeMarkdown } from "./blockSelection.js";
 import { COPIED, copyFor, readCopied } from "../shared/model/blockCopy.js";
-import { isPlainNote, isRecord } from "../shared/model/blockModel.js";
+import { blocksFromNodes, isPlainNote, isRecord } from "../shared/model/blockModel.js";
+import { sheetOfBlock } from "../notebook/notebook.js";
+import { t, tn } from "../shared/i18n/i18n.js";
 
 export const BLOCKS_TYPE = "application/x-gamma-blocks";
 const KIND = "gamma/blocks";
@@ -130,4 +132,26 @@ export function landingBlocks(payload, { from, page, doc, underSheet = false }) 
   const left = { ink: 0 };
   const blocks = payload.blocks.map((b) => copyFor(b, here, left)).filter(Boolean);
   return { blocks, left: left.ink };
+}
+
+// The blocks a paste brings beside block `id` of `tree`, on the page at
+// `place` (placeOf): `source` {payload}, notes copied in Gamma (readBlocks),
+// as a copy of them lands there, or {nodes}, another app's Markdown (POST
+// /api/markdown-blocks), as new notes. {blocks, left} as landingBlocks's;
+// the place is on a sheet of paper when `id` is under one.
+export function pastedBlocks(source, id, tree, place) {
+  if (!source.payload) return { blocks: blocksFromNodes(source.nodes), left: 0 };
+  const sheet = sheetOfBlock(tree, id);
+  return landingBlocks(source.payload, { ...place, underSheet: !!sheet && sheet !== id });
+}
+
+// What the status line says of a paste of `made` (the blocks that went in)
+// that left `left` handwriting groups behind.
+export function pastedMessage(made, left) {
+  const count = (list) => list.reduce((k, b) => k + 1 + count(b.children), 0);
+  const n = count(made);
+  if (!n) return t("The handwriting stayed with the document it is placed on.");
+  return left ? tn("Pasted {n} block; handwriting placed on another document stayed there.",
+    "Pasted {n} blocks; handwriting placed on another document stayed there.", n)
+    : tn("Pasted {n} block.", "Pasted {n} blocks.", n);
 }
