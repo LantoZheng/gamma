@@ -28,6 +28,14 @@ test("while none is stored, an account that turned the Export button off starts 
   assert.equal(pageHeaderLayout(undefined, false).modes.export, "hidden", "a profile that never had one");
 });
 
+test("while a tour runs or a hint is offered, a hidden button is back beside the title, where its steps point", () => {
+  const layout = PAGE_HEADER.setMode(PAGE_HEADER.setMode(undefined, "attach", "hidden"), "info", "hidden");
+  const all = { comment: true, attach: true, info: true, export: true, delete: true };
+  assert.deepEqual(pageHeaderPlaces(layout, all).more, ["attach", "info"]);
+  assert.deepEqual(pageHeaderPlaces(layout, all, { guide: true }).more, []);
+  assert.deepEqual(pageHeaderPlaces(layout, all, { guide: true }).shown, ["comment", "attach", "info", "export", "delete"]);
+});
+
 test("a page shows its applicable buttons in the layout's order, and its ⋯ lists the hidden ones that apply", () => {
   const layout = PAGE_HEADER.setMode(PAGE_HEADER.setMode(PAGE_HEADER.move(undefined, "delete", 0), "comment", "hidden"), "info", "hidden");
   assert.deepEqual(pageHeaderPlaces(layout, ALL), { all: ["delete", "comment", "attach", "info", "export"], shown: ["delete", "attach", "export"], more: ["comment", "info"] });
