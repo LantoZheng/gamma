@@ -2,6 +2,7 @@
 // reads, apart from settingsNavigation.js so App, which only resolves pane
 // names, does not load it before the dialog opens.
 import { t } from "../shared/i18n/i18n.js";
+import { PAGE_HEADER_ITEMS } from "../app/pageHeaderItems.js";
 import { TOPBAR_ITEMS } from "../app/topbarItems.js";
 import { VIEWER_TOOL_ITEMS } from "../app/viewerToolItems.js";
 import { MAX_SHOWN_PRESETS } from "../shared/model/markStyle.js";
@@ -54,15 +55,16 @@ const entries = [
   e("appearance", t("Labels"), t("Library"), t("Show the labels on a file"), "file labels tags chips library home display cards"),
   e("toolbars", t("Toolbars"), null, t("The top bar's, the page header's and the viewer strip's buttons, and the text highlighters"),
     "toolbar toolbars customize customise buttons strip bar layout arrange order show hide"),
-  // Top bar and Viewer tools: a chip per item of app/topbarItems.js and
-  // app/viewerToolItems.js (its data-setting the label, so the jump selects
-  // it), its hint and synonyms
+  // Top bar, Page header and Viewer tools: a tile per item of
+  // app/topbarItems.js, app/pageHeaderItems.js and app/viewerToolItems.js
+  // (its data-setting the label, so the jump lands on it), its hint and
+  // synonyms
   ...TOPBAR_ITEMS.map((item) => e("toolbars", t(item.label), t("Top bar"), t(item.hint),
     `topbar top bar header toolbar button show hide order reorder arrange drag move position account menu${item.places ? " pane split side by side" : ""}${item.phone === false ? " phone more" : ""} ${item.keywords}`)),
   ...VIEWER_TOOL_ITEMS.map((item) => e("toolbars", t(item.label), t("Viewer tools"), t(item.hint),
     `viewer tools strip side toolbar PDF notebook picture button show hide order reorder arrange drag move position ${item.keywords}`)),
-  e("toolbars", t("Export button"), t("Page header"), t("Beside the page's title; Export… stays in the View menu either way"),
-    "export download page header title button show hide annotated PDF markdown"),
+  ...PAGE_HEADER_ITEMS.map((item) => e("toolbars", t(item.label), t("Page header"), t(item.hint),
+    `page header title button show hide order reorder arrange drag move more menu ${item.keywords}`)),
   e("diagnostics", t("Suggest tours"), t("Support"), t("A short tour the first time a feature comes up"), "guide onboarding hints help"),
   e("reading", t("Page direction"), t("Viewing PDFs"), t("Pages one under another, or side by side"), "page direction horizontal vertical scroll scrolling across down side by side layout spread book flip PDF"),
   e("reading", t("Smooth wheel scrolling"), t("Viewing PDFs"), t("Glide one mouse-wheel notch at a time instead of jumping"), "smooth scroll scrolling mouse wheel animation glide PDF"),
@@ -77,13 +79,8 @@ const entries = [
   e("reading", t("Save external PDFs"), t("Opening & replacing PDFs"), t("Keep a server copy of PDFs opened from a URL"), "download storage offline URL library"),
   desktopOnly(e("reading", t("Add opened PDFs to the library"), t("Opening & replacing PDFs"), t("In the desktop app, a PDF opened from this computer goes into the library"),
     "desktop open with file computer disk opened files read in place store library")),
-  e("reading", t("Highlight matching"), t("Opening & replacing PDFs"), t("How closely changed text must match for a highlight to move"),
-    "replace new version highlights relocate move rough fuzzy exact strict strictly balanced loose loosely custom match threshold similarity dashed"),
-  // Custom's two numbers: a jump to either unfolds them
-  e("reading", t("Apply a rough match from"), t("Opening & replacing PDFs"), t("How alike a changed passage must read to move"),
-    "replace new version highlights relocate move rough fuzzy match threshold percent similarity dashed custom"),
-  e("reading", t("Match exactly below"), t("Opening & replacing PDFs"), t("A shorter passage moves only where it is found unchanged"),
-    "replace new version highlights relocate exact short passage characters minimum length custom"),
+  e("reading", t("Highlight matching"), t("Opening & replacing PDFs"), t("How alike changed text must read for a highlight to move"),
+    "replace new version highlights relocate move rough fuzzy exact exactly strict loose loosely match threshold slider percent similarity alike short passage characters dashed"),
   e("reading", t("Enter makes"), t("Notes"), t("A new note or a new line; Shift+Enter makes the other"), "enter key new note line break notes shift return keyboard"),
   e("reading", t("Linked from"), t("Notes"), t("List the pages whose notes link to this one"), "backlinks linked mentions references links notes"),
   // the section's action, on its rule

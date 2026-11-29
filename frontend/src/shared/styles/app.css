@@ -4073,6 +4073,10 @@ html.appFocusFullscreen, html.appFocusFullscreen body { overflow: hidden; oversc
   padding: 0;
 }
 .pageActionBtn:disabled { opacity: 0.6; cursor: default; }
+/* A hidden Document or metadata button (Settings → Toolbars › Page header):
+   only its popover's anchor, zero wide, as tall as the row, its gap given
+   back, so the popover hangs where the button would be. */
+.pageActionCol > .popoverAnchor.offBar { width: 0; align-self: stretch; margin-inline-start: -2px; }
 .pageActionBtn.active { color: var(--text-primary); }
 .attachFileName { display: flex; align-items: center; gap: 6px; padding: 4px 10px 8px; word-break: break-all; }
 .pageActionBtn.pageDeleteBtn:hover { color: #d05050; }

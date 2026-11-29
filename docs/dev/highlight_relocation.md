@@ -764,15 +764,18 @@ is applied. `ROUGH_MIN_CHARS` (12) is the folded length of a needle or
 piece under which only an exact copy counts. They are the defaults. An
 account sets its own in Settings → Reading & editing › Opening & replacing PDFs
 ([settings.md](settings.md) "The Settings dialog"), where *Highlight
-matching* offers them as three words, Strictly (100% and 20 characters),
-Balanced (80% and 12, the defaults) and Loosely (65% and 6), or Custom,
-which unfolds the two numbers (`settings/highlightMatching.js`):
+matching* is one slider over both (`settings/highlightMatching.js`):
 
-- **Apply a rough match from** (`relocateMinMatch`): 50 to 100% in steps of
-  5, default 80, a `Stepper` with Reset. At 100% only an exact copy moves a
-  highlight.
-- **Match exactly below** (`relocateExactChars`): 0 to 60 characters,
-  default 12, a `Stepper` with Reset. At 0 every passage may match roughly.
+- It sets **how alike** a changed passage must read to move
+  (`relocateMinMatch`), 50 to 100% in steps of 5, default 80, from
+  Loosely to Exactly. At 100% only an exact copy moves a highlight.
+- The **shortest rough match** (`relocateExactChars`) follows it on one
+  line, 2 characters for every 5% over 50 (`exactFor`): 0 at 50%, 12 at
+  the default 80%, 20 at 100%, where the old presets Loosely (65% and 6),
+  Balanced and Strictly stood. At 0 every passage may match roughly.
+- A pair set otherwise (by hand before the slider, or a profile from
+  elsewhere; the codec still takes 0 to 60 characters) keeps its numbers,
+  which the row's line says, until the slider moves.
 
 Both are account preferences in `PREFS`, kept in the profile and synced.
 Their codecs, `stepClamped(50, 100, 5)` and `intClamped(0, 60)`, read a

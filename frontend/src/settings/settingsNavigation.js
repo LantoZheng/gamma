@@ -1,6 +1,7 @@
 // Settings pane names: what App needs to open the dialog at a pane (the
 // search catalog is settingsSearch.js).
 import { T } from "../shared/i18n/locales.js";
+import { PAGE_HEADER } from "../app/pageHeaderItems.js";
 import { TOPBAR } from "../app/topbarItems.js";
 import { VIEWER_TOOLS } from "../app/viewerToolItems.js";
 
@@ -17,11 +18,13 @@ const SECTIONS = {
   // with no notice, Ctrl+,): Account & sync, and on a phone the category
   // index first (SettingsDialog's `home`).
   home: ["account", ""],
-  // Customize… on a right-click or held finger on the top bar's background
-  // or the viewer strip, and the strip's ⋯ menu's Customize…: Toolbars, at
-  // the Top bar or the Viewer tools section (on one of their items, at its
-  // chip: settingsItem below).
+  // Customize… on a right-click or held finger on the top bar's background,
+  // the page header's buttons or the viewer strip, and the strip's and the
+  // page header's ⋯ menus' Customize…: Toolbars, at the Top bar, the Page
+  // header or the Viewer tools section (on one of their items, at its
+  // tile: settingsItem below).
   topbar: ["toolbars", T("Top bar")],
+  "page-header": ["toolbars", T("Page header")],
   // Edit highlighters… (the selection popup's fold, a strip highlighter's
   // menu): Toolbars, at the Text highlighters section.
   highlighters: ["toolbars", T("Text highlighters")],
@@ -68,9 +71,9 @@ const SECTIONS = {
 };
 // A bar's entry point may name one of its items after a colon (Customize…
 // on a top bar button or a strip tool: "topbar:search", settingsItem):
-// Toolbars then opens at that item's chip, whose data-setting is the
-// item's label, and the focus selects it (settings/BarConfigurator.jsx).
-const BARS = { topbar: TOPBAR, "viewer-tools": VIEWER_TOOLS };
+// Toolbars then opens at that item's tile, whose data-setting is the
+// item's label, and focuses it (settings/TileEditor.jsx).
+const BARS = { topbar: TOPBAR, "page-header": PAGE_HEADER, "viewer-tools": VIEWER_TOOLS };
 export const settingsItem = (entry, id) => `${entry}:${id}`;
 const entryOf = (pane) => {
   const at = typeof pane === "string" ? pane.indexOf(":") : -1;

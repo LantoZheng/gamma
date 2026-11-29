@@ -1,29 +1,33 @@
 // Reading & editing › Opening & replacing PDFs › Highlight matching
-// (settings/highlightMatching.js): the presets stand for pairs of the two
-// thresholds the server's highlight run reads, Balanced for the defaults,
-// Custom for any other pair.
+// (settings/highlightMatching.js): one slider over how alike a changed
+// passage must read to move, the shortest rough match following it on one
+// line; the defaults lie on it, and so do the old presets.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MATCHING_PRESETS, matchingPreset } from "../src/settings/highlightMatching.js";
+import { MATCH_STOPS, exactFor, onLine } from "../src/settings/highlightMatching.js";
 import { PREFS, readProfile } from "../src/app/prefDefs.js";
 
-test("Balanced is the preferences' defaults, so a new account reads as it", () => {
-  assert.equal(matchingPreset(PREFS.relocateMinMatch.default, PREFS.relocateExactChars.default), "balanced");
+test("the defaults lie on the slider's line, so a new account's slider stands on them", () => {
+  assert.ok(onLine(PREFS.relocateMinMatch.default, PREFS.relocateExactChars.default));
 });
 
-test("every preset is a pair the profile keeps as it is, and they run from strict to loose", () => {
-  for (const [id, , { min, exact }] of MATCHING_PRESETS) {
-    assert.deepEqual(readProfile({ relocateMinMatch: min, relocateExactChars: exact }), { relocateMinMatch: min, relocateExactChars: exact }, id);
-    assert.equal(matchingPreset(min, exact), id);
+test("the stops run 50 to 100 by 5, each a pair the profile keeps as it is", () => {
+  assert.deepEqual(MATCH_STOPS, [50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100]);
+  for (const min of MATCH_STOPS) {
+    const pair = { relocateMinMatch: min, relocateExactChars: exactFor(min) };
+    assert.deepEqual(readProfile(pair), pair, String(min));
   }
-  const mins = MATCHING_PRESETS.map(([, , v]) => v.min);
-  const exacts = MATCHING_PRESETS.map(([, , v]) => v.exact);
-  assert.deepEqual(mins, [...mins].sort((a, b) => b - a), "each one moves more than the one before");
-  assert.deepEqual(exacts, [...exacts].sort((a, b) => b - a));
 });
 
-test("a pair no preset has is Custom, one number off included", () => {
-  assert.equal(matchingPreset(80, 13), "custom");
-  assert.equal(matchingPreset(85, 12), "custom");
-  assert.equal(matchingPreset(100, 12), "custom", "a preset's percentage with another's characters");
+test("the shortest rough match grows with the threshold, where the old presets stood", () => {
+  assert.deepEqual([50, 65, 80, 100].map(exactFor), [0, 6, 12, 20], "any length, Loosely, Balanced, Strictly");
+  const exacts = MATCH_STOPS.map(exactFor);
+  assert.deepEqual(exacts, [...exacts].sort((a, b) => a - b));
+});
+
+test("a pair off the line is told apart, one number off included", () => {
+  assert.equal(onLine(80, 13), false);
+  assert.equal(onLine(82, exactFor(82)), false, "no stop between 80 and 85");
+  assert.equal(onLine(100, 12), false);
+  assert.equal(onLine(100, 20), true);
 });

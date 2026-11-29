@@ -221,7 +221,7 @@ test("placeLabel and placeTip: the bar's word for a place, else the place itself
   assert.equal(PANED.placeTip("top"), "");
 });
 
-// Settings' miniature (settings/BarConfigurator.jsx): a bar with places
+// Settings' tiles (settings/BarConfigurator.jsx): a bar with places
 // and an item the phone's bar has no room for, as the top bar is.
 const MINI = defineBar([
   { id: "add", modes: ["always", "hidden"], places: ["top", "pane"] },
@@ -312,7 +312,7 @@ test("drop: a phone's bar refuses what it has no room for; what More keeps reord
   assert.deepEqual(back.order, ["add", "search", "sync", "view", "tasks"], "after view, the one More kept");
 });
 
-test("drop: an item the miniature leaves out keeps its place", () => {
+test("drop: an item Settings leaves out keeps its place", () => {
   const noTasks = (item) => item.id !== "tasks";
   assert.deepEqual(MINI.drop(undefined, "search", "bar", 0, { isVisible: noTasks }).order, ["search", "add", "tasks", "sync", "view"]);
   assert.deepEqual(MINI.drop(undefined, "add", "bar", 2, { isVisible: noTasks }).order, ["tasks", "search", "add", "sync", "view"],

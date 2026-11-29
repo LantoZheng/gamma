@@ -1,13 +1,15 @@
 /* Settings › Reading & editing (SettingsReading.jsx), lazy with the
-   Settings chunk: Custom's two numbers unfold under the Highlight matching
-   row, inside its card, as rows nested under it (docs/dev/ui-design.md
-   "Grid and alignment"; the kit's nested rows look through the Collapse
-   that unfolds them): their icons on the parent's S2, their words on 80.
-   On a narrow pane each stepper takes the line under its words, its Reset
-   wrapping under it 8 below. */
-.settingsPane .setGroup > div.matchingDetails { margin: 0; }
+   Settings chunk. Highlight matching's slider (the shared StopSlider): its
+   ends' words in the hint voice around the track, the percentage after it
+   in one width, so nothing jogs as it moves; on a narrow pane the slider
+   takes the line under the row's words, its track the room left. */
+.matchSlider { display: inline-flex; align-items: center; gap: var(--space-4); min-width: 0; }
+.matchSlider > .stopSlider { flex: 0 1 auto; width: calc(160px * var(--ui-scale, 1)); min-width: 0; }
+.matchEnd { flex-shrink: 0; font-size: var(--fs-xs); line-height: var(--lh-caption); color: var(--text-hint); white-space: nowrap; }
+.matchValue { flex-shrink: 0; width: 4ch; font-size: var(--fs-sm); font-weight: 500; font-variant-numeric: tabular-nums; text-align: end; color: var(--text-primary); }
 @container settings-pane (max-width: 36rem) {
-  .matchingDetails .setRow > .stepper { flex-wrap: wrap; row-gap: var(--space-4); }
+  .matchSlider { display: flex; width: 100%; }
+  .matchSlider > .stopSlider { flex: 1 1 auto; width: auto; }
 }
 
 /* Transcribe recordings' line leads to Models › Speech to text: a link in

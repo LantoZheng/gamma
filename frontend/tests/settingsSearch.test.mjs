@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SETTINGS_SEARCH, hostCaps, searchSettings } from "../src/settings/settingsSearch.js";
+import { PAGE_HEADER_ITEMS } from "../src/app/pageHeaderItems.js";
 import { TOPBAR_ITEMS } from "../src/app/topbarItems.js";
 import { VIEWER_TOOL_ITEMS } from "../src/app/viewerToolItems.js";
 import { PERMISSION_TEXT } from "../src/chat/toolCatalog.js";
@@ -16,7 +17,8 @@ const source = (file) => fs.readFileSync(path.join(SETTINGS, file), "utf8");
 // The sources each pane renders: its own file and the sections it pulls in.
 const PANE_FILES = {
   appearance: ["SettingsAppearance.jsx", "SettingsLibraryDisplay.jsx"],
-  toolbars: ["SettingsToolbars.jsx", "TextHighlighters.jsx", "BarConfigurator.jsx", "../app/topbarItems.js", "../app/viewerToolItems.js"],
+  toolbars: ["SettingsToolbars.jsx", "TextHighlighters.jsx", "BarConfigurator.jsx", "TileEditor.jsx", "../app/topbarItems.js",
+    "../app/pageHeaderItems.js", "../app/viewerToolItems.js"],
   reading: ["SettingsReading.jsx"],
   handwriting: ["SettingsHandwriting.jsx"],
   citations: ["SettingsDialog.jsx", "SettingsCitations.jsx", "../citations/CitationChoices.jsx"],
@@ -40,15 +42,15 @@ const PANE_FILES = {
   diagnostics: ["SettingsHelp.jsx"],
 };
 // Rows a pane draws from a table (label={label}): the table holds the t()
-// call, or the T() of a registry the row translates (the Top bar's and the
-// Viewer tools' items, a chip each, data-setting its label; the tool permissions and chat kinds, chat/toolCatalog.js;
+// call, or the T() of a registry the row translates (the Top bar's, the
+// Page header's and the Viewer tools' items, a tile each, data-setting its label; the tool permissions and chat kinds, chat/toolCatalog.js;
 // Chat's prompts, SettingsChat.jsx PROMPTS; the pen section's words, SettingsHandwriting.jsx PEN_WORDS;
 // the backup destinations' rows, named in backupStores.js STORE).
 const FROM_TABLES = new Set(["Folder chat", "PDF chat", "Notes chat", "Single paper", "Metadata extraction", "Multi-paper total",
   "Chat system prompt", "With tools", "Slide citation", ...PERMISSION_TEXT.map((p) => p.label),
   "Google Drive", "OneDrive", "Bucket", "SearXNG for every account", "OpenAlex key for every account",
   "Double tap", "Squeeze", "Pen button", "Second pen button",
-  ...TOPBAR_ITEMS.map((item) => item.label), ...VIEWER_TOOL_ITEMS.map((item) => item.label)]);
+  ...TOPBAR_ITEMS.map((item) => item.label), ...PAGE_HEADER_ITEMS.map((item) => item.label), ...VIEWER_TOOL_ITEMS.map((item) => item.label)]);
 // The hosts the pen section is worded for: the iPad app's HostInfo
 // (ipad/GammaIPad/Shell/Bridge.swift) and the Android app's.
 const IPAD = { platform: "ipad", version: "0.2.0", ink: true, hold: true, pencil: true, pencilPhases: true, pencilRoll: true, haptics: true };
@@ -94,7 +96,8 @@ test("labels that hold the query come first; hints and synonyms find the rest", 
     assert.ok(storage.includes(label), `"storage" finds ${label}`);
   }
   assert.equal(searchSettings("enter key", all)[0].label, "Enter makes");
-  assert.equal(searchSettings("delete", all)[0].target, "Your workspaces", "a Manage-page setting jumps to the list it sits under");
+  assert.equal(searchSettings("delete", all).find((r) => r.label === "Delete workspace")?.target, "Your workspaces",
+    "a Manage-page setting jumps to the list it sits under");
   assert.ok(searchSettings("microsoft", all).some((r) => r.label === "Translation services"), "the hint is searched");
   // the Zotero section, headed by the account's row, where the links are made
   const zotero = searchSettings("zotero", all).map((r) => `${r.pane}/${r.label}`);

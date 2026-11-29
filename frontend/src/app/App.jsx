@@ -189,8 +189,10 @@ import { McpAuthorization } from "../auth/McpConsent";
 import { STANDBY_ERROR, StandbyPage } from "../auth/StandbyPage";
 import { TRANSLATE_LANGS, preloadPrefs, readPref, useAppPrefs, useProfileSync } from "./prefs";
 import { TOPBAR, TOPBAR_ITEMS } from "./topbarItems.js";
+import { pageHeaderLayout, pageHeaderPlaces } from "./pageHeaderItems.js";
+import { BarMore } from "./BarMore.jsx";
+import { barItemRows } from "./barItemMenu.jsx";
 import { TOPBAR_ICONS } from "./topbarIcons.js";
-import { BAR_PLACES } from "../shared/model/barLayout.js";
 import { VIEWER_TOOLS } from "./viewerToolItems.js";
 import { adoptAccountLook, takeBootRead } from "./boot.js";
 import { applyTheme } from "./theme.js";
@@ -3469,7 +3471,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     keybindings, setKeybindings,
     statusBarVisible, setStatusBarVisible, suggestTours, setSuggestTours, tourProgress, setTourProgress,
     inboxSystemNotifications, setInboxSystemNotifications, commentSendTo, setCommentSendTo,
-    topbar, setTopbar, viewerTools, setViewerTools, pageExportButton, setPageExportButton, highlighterColor, highlightPresets, setHighlightPresets,
+    topbar, setTopbar, viewerTools, setViewerTools, pageHeader, setPageHeader, pageExportButton, highlighterColor, highlightPresets, setHighlightPresets,
     chatEffort, setChatEffort, chatSpeed, setChatSpeed, chatFollowUpMode, setChatFollowUpMode, aiLoginCheck, setAiLoginCheck,
     dictationModel, setDictationModel, dictationLang, setDictationLang,
     chatSystem, setChatSystem, agentSystem, setAgentSystem,
@@ -4188,11 +4190,6 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // A translated paragraph's menu while it is open: what the viewer says of
   // the paragraph (PdfViewer onParagraphContext), indices, never nodes.
   const [paraMenu, setParaMenu] = useState(null);
-  const [toolsMenu, setToolsMenu] = useState(null); // {x, y} while the strip's ⋯ menu is open
-  const toolsMoreRef = useRef(null); // the ⋯ button: its own press toggles the menu
-  // The ⋯ going (its tools back on the strip, the viewer closed) takes its
-  // menu along, so the menu does not come back on its own with the ⋯.
-  const toolsMoreAt = useCallback((el) => { toolsMoreRef.current = el; if (!el) setToolsMenu(null); }, []);
   // A menu from a button of the viewer's strip opens beside it, off the
   // strip's right edge.
   function stripMenuAt(el) {
@@ -10989,9 +10986,9 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   const paneShared = useMemo(() => ({
     refCache, libTree, fileChipCtx, commentsOn, keybindings, enterNewBlock, pages: pageBlocks,
     textScaleStyle: notesTextScale.style, darkPage: pdfDarkPage, hideEmbeddedAnnots: embAnnots === "hide", pageFlow: pdfFlow,
-    canWrite: !viewOnly, labels: !shareMode, review: viewOnly || shareMode ? null : "decide", exportButton: pageExportButton,
+    canWrite: !viewOnly, labels: !shareMode, review: viewOnly || shareMode ? null : "decide", pageHeader: pageHeaderLayout(pageHeader, pageExportButton),
     onFetchRefs: (...a) => paneFnsRef.current.onFetchRefs(...a), onCacheRef: (...a) => paneFnsRef.current.onCacheRef(...a),
-  }), [refCache, libTree, fileChipCtx, commentsOn, keybindings, enterNewBlock, pageBlocks, notesTextScale.style, pdfDarkPage, embAnnots, pdfFlow, viewOnly, shareMode, pageExportButton]);
+  }), [refCache, libTree, fileChipCtx, commentsOn, keybindings, enterNewBlock, pageBlocks, notesTextScale.style, pdfDarkPage, embAnnots, pdfFlow, viewOnly, shareMode, pageHeader, pageExportButton]);
 
   // A share link that can't open yet: sign in (signed-in / specific-people
   // shares), or explain why not. "signin" is the blocked page's own sign-in,
@@ -11219,6 +11216,460 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   const notesReplayDock = !viewerInk && (playerBar || recordingNow)
     ? <div className="notesReplayDock">{playerBar}<RecordingPill /></div> : null;
 
+  // The page's buttons beside its title (app/pageHeaderItems.js, Settings →
+  // Toolbars › Page header) in the account's order, each where it applies;
+  // a hidden one is a row of the ⋯ at their end, the Document and metadata
+  // popovers keeping their anchor in its place, zero wide (`.offBar`).
+  const headerPlaces = pageHeaderPlaces(pageHeaderLayout(pageHeader, pageExportButton), {
+    comment: commentsOn, export: true, delete: !shareMode && openRules.trash,
+    attach: !shareMode && !!(doc || zoteroPdf || (!readOnly && !notebook && !focusedFile)),
+    info: !shareMode && !!(isPdf(doc) || pageMeta) && (!focusedFile || openInLibrary),
+  });
+  const pageButton = {
+    // the page's own thread, for a share's visitors too
+    comment: (on) => on && (
+      <button
+        type="button"
+        className={`pageActionBtn pageCommentBtn${comments.countByBlock.get(focusedBlockId) ? " has" : ""}`}
+        data-comment-for={focusedBlockId}
+        title={comments.countByBlock.get(focusedBlockId)
+          ? tn("{n} open comment on this page", "{n} open comments on this page", comments.countByBlock.get(focusedBlockId))
+          : t("Comment on this page")}
+        aria-label={t("Comment on this page")}
+        onPointerEnter={ThreadPopover.preload}
+        onFocus={ThreadPopover.preload}
+        onClick={(e) => openThread(focusedBlockId, e.currentTarget)}
+      >
+        <MessageSquareIcon size={16} />
+        {comments.countByBlock.get(focusedBlockId)
+          ? <span className="pageCommentCount">{shortCount(comments.countByBlock.get(focusedBlockId))}</span> : null}
+      </button>
+    ),
+    // a work folder's file is read where it is: no document is attached to one
+    attach: (on) => (
+      <span data-popover="attach" className={`popoverAnchor${on ? "" : " offBar"}`}>
+        {on ? (<button
+          className={`pageActionBtn ${doc ? "active" : ""}`} data-guide="page.document"
+          title={doc
+            ? t("Document: {name}", { name: doc.name || defaultPageTitle(doc) })
+            : zoteroPdfShown ? zoteroCard.title
+            : t("Attach a document to this page: a PDF by URL, arXiv id or DOI, or any file by upload — it gets its viewer, notes and comments.")}
+          aria-label={doc ? t("Document") : zoteroPdfShown ? t("PDF in Zotero") : t("Attach document")}
+          aria-haspopup={doc ? "menu" : undefined}
+          aria-expanded={openPopover === "attach"}
+          disabled={loading}
+          onClick={() => setOpenPopover((p) => (p === "attach" ? null : "attach"))}
+        >{zoteroPdfShown ? <CloudDownloadIcon size={16} /> : <PaperclipIcon size={16} />}</button>) : null}
+        {openPopover === "attach" && doc ? (
+          <Popover as={MenuScope} className="addPopover attachPopover" aria-label={t("Document")} data-guide="page.documentMenu">
+            <div className="popoverTitle">{t("Document")}</div>
+            <div className="popoverHint attachFileName" title={doc.url}>
+              <PaperclipIcon size={14} /> {doc.name || defaultPageTitle(doc)}
+            </div>
+            <MenuItem icon={pdfHidden ? EyeIcon : EyeOffIcon} onClick={() => { setPdfHidden((h) => !h); setOpenPopover(null); }}>
+              {isPdf(doc) ? (pdfHidden ? t("Show the PDF") : t("Hide the PDF")) : pdfHidden ? t("Show the file") : t("Hide the file")}
+            </MenuItem>
+            {pdfUrl ? (
+              <MenuItem icon={DownloadIcon} onClick={exportRawPdf} title={t("Download the PDF file exactly as stored — no highlights or notes")}>
+                {t("Download the PDF")}
+              </MenuItem>
+            ) : null}
+            {/* the highlights drawn dashed or hollow after a replacement, to
+                review: the first one's card (a PDF's: a text file's ranges are
+                reviewed from their menus); the dashed ones accepted as one edit */}
+            {reviewHighlights.length && isPdf(doc) ? (
+              <MenuItem icon={TextSearchIcon} onClick={reviewPending} data-guide="page.review"
+                title={t("Show the first dashed or hollow highlight with what it matched and where it was before")}>
+                {tn("Review {n} highlight", "Review {n} highlights", reviewHighlights.length)}
+              </MenuItem>
+            ) : null}
+            {pendingHighlights.length && !readOnly ? (
+              <MenuItem icon={CheckIcon} data-guide="page.acceptAll"
+                onClick={() => { setOpenPopover(null); acceptHighlightPlaces(pendingHighlights.map((h) => h.id)); }}
+                title={t("Draw every dashed highlight solid where it is now")}>
+                {tn("Accept {n} rough match", "Accept all {n} rough matches", pendingHighlights.length)}
+              </MenuItem>
+            ) : null}
+            {!readOnly ? (
+              <>
+                {/* A document read where it lies on this computer (its doc at "path") has its
+                    file: a new one is a new version of that file, which comes by itself, or
+                    the file found again (Locate…); an upload or another file would leave the
+                    page reading the old one. The page keeps its format: the picker offers the
+                    format's own extensions (documents/viewerSurface.js replaceAccept). */}
+                {!pdfLinked ? (
+                  <MenuItem icon={UploadIcon} disabled={loading}
+                    onClick={() => pickFiles({ accept: replaceAccept(doc) }, ([f]) => attachPdfToPage({ file: f, replace: true }))}
+                    title={isPdf(doc)
+                      ? t("Upload a new version of this PDF: the notes and highlights stay, and each highlight moves to where its text is in the new file")
+                      : t("Upload a new version of this file: the notes and comments stay")}>
+                    {t("Replace the file…")}
+                  </MenuItem>
+                ) : null}
+                {/* In the desktop app: its page preload passes the message to the app, which
+                    asks for the file and pushes each new version of it here, a synced vault of
+                    one file (desktop/docs/architecture.md). Making one takes an editor of the
+                    workspace, as a folder's does (a share link's editor is none). */}
+                {IS_DESKTOP && lib.organize && !pdfLinked && isPdf(doc) ? (
+                  <MenuItem icon={HardDriveIcon} data-guide="page.pushFile"
+                    title={t("Each time a PDF on this computer changes, it becomes this page's PDF: the notes and highlights stay, and each highlight moves to where its text is")}
+                    onClick={() => {
+                      setOpenPopover(null);
+                      askShell("follow-file-on-disk", { page: focusedBlockId });
+                    }}>{t("Push from a file on this computer…")}</MenuItem>
+                ) : null}
+                {isPdf(doc) || (doc?.format === "text" && pdfStored) ? (
+                  <MenuItem icon={LocateIcon} disabled={loading || relocating || !pdfStored} onClick={relocateHighlights}
+                    title={!pdfStored ? t("This PDF is shown from its link and not stored on the server, so its highlights cannot be placed in it")
+                      : relocating ? t("This page's highlights are being placed — see Background tasks")
+                      : t("Find each highlight's text in this file and move the highlight there; one matched roughly is drawn dashed, one whose text is gone hollow")}>
+                    {isPdf(doc) ? t("Find highlights in this PDF") : t("Find highlights in this file")}
+                  </MenuItem>
+                ) : null}
+                {ocrRow ? (
+                  <MenuItem icon={ScanTextIcon} disabled={loading || ocrRow.busy} title={ocrRow.title} data-ocr="recognize"
+                    onClick={() => { setOpenPopover(null); ocrState.startRecognizing(tasks, focusedBlockId, ocrRow, { title: pageTitle || defaultPageTitle(doc), say: setStatus }).catch((err) => setStatus(t("Could not start: {message}", { message: err.message }))); }}>
+                    {ocrRow.label}
+                  </MenuItem>
+                ) : null}
+                {/* Asked first, for everyone in the workspace (pdf/ocrState.js forgetBox). */}
+                {ocrDrop ? (
+                  <MenuItem icon={Trash2Icon} danger disabled={loading || ocrDrop.busy} title={ocrDrop.title} data-ocr="forget"
+                    onClick={() => { setOpenPopover(null); setConfirmBox(ocrState.forgetBox(tasks, focusedBlockId, pageTitle || defaultPageTitle(doc), setStatus)); }}>
+                    {t("Forget the recognized text…")}
+                  </MenuItem>
+                ) : null}
+                {!pdfLinked ? <MenuItem icon={ScissorsIcon} onClick={detachPdfFromPage}>{t("Detach the file…")}</MenuItem> : null}
+              </>
+            ) : null}
+          </Popover>
+        ) : openPopover === "attach" && zoteroPdfShown ? (
+          <Popover className="addPopover attachPopover" aria-label={t("PDF in Zotero")}>
+            <ZoteroPdfCard pdf={zoteroPdf} source={zoteroSource} onFetch={() => fetchZoteroPdfNow(focusedBlockId)} />
+          </Popover>
+        ) : openPopover === "attach" ? (
+          <Popover className="addPopover attachPopover">
+            {/* a PDF in Zotero that cannot come: why, above the page's own copy */}
+            {zoteroPdf ? (
+              <ZoteroPdfCard pdf={zoteroPdf} source={zoteroSource} ownCopy={!readOnly && !notebook && !focusedFile}
+                onFetch={() => fetchZoteroPdfNow(focusedBlockId)} />
+            ) : null}
+            {!readOnly && !notebook && !focusedFile ? <>
+              <div className="popoverTitle">{t("Attach a document")}</div>
+              <input
+                autoFocus={!zoteroPdf}
+                className="searchInput"
+                value={attachUrl}
+                onChange={(e) => setAttachUrl(e.target.value)}
+                placeholder={t("PDF URL, arXiv id, or DOI — press Enter")}
+                onKeyDown={(e) => {
+                  if (composing(e)) return;
+                  if (e.key === "Enter" && attachUrl.trim() && !loading) attachPdfToPage({ url: attachUrl.trim() });
+                  else if (e.key === "Escape") setOpenPopover(null);
+                }}
+              />
+              <MenuItem icon={UploadIcon} disabled={loading}
+                onClick={() => pickFiles({}, ([f]) => attachPdfToPage({ file: f }))}>{t("Upload a file…")}</MenuItem>
+            </> : null}
+          </Popover>
+        ) : null}
+      </span>
+    ),
+    // a work folder's file has a record only once it is in the library
+    info: (on) => (
+      <span data-popover="meta" className={`popoverAnchor${on ? "" : " offBar"}`} ref={metaBtnRef}>
+        {on ? (<button
+          className="pageActionBtn"
+          data-guide="page.metadata"
+          title={metaBusy
+            ? t("Fetching paper metadata…")
+            : metaSrc?.warn
+              ? t(metaSrc.hint)
+              : t("Edit metadata (authors, venue, DOI, cite key…)")}
+          aria-label={t("Paper metadata")}
+          onClick={() => openMetaPopover()}
+        >
+          {/* Same busy affordance as the translate button: the
+              icon becomes a spinner while a fetch is running. */}
+          {metaBusy ? <span className="pillSpin" aria-hidden="true" /> : <InfoIcon size={16} />}
+        </button>) : null}
+        {/* Metadata nothing ties to this document (AI-extracted,
+            or an identifier resolved but unconfirmed) — flag it
+            so nobody cites it unverified. Only for things that
+            claim to be papers: course notes, slides etc.
+            (meta.kind) have no registry record to verify against. */}
+        {on && !metaBusy && metaSrc?.warn ? (
+          <span className="metaWarnDot" aria-hidden="true">!</span>
+        ) : null}
+        {openPopover === "meta" ? (
+          <Popover
+            className="sourcePopover metaPopover"
+            style={{
+              position: "fixed",
+              top: metaPopPos.top,
+              right: metaPopPos.right,
+              left: "auto",
+              zIndex: 1400,
+              maxHeight: `calc(100vh - ${metaPopPos.top + 12}px)`,
+              overflowY: "auto",
+            }}
+          >
+            <div className="popoverTitle citeSectionRow">
+              <span>{t("Paper metadata")}</span>
+              <button
+                className="searchToggle"
+                title={t("Refresh metadata (arXiv → DOI → AI)")}
+                disabled={metaBusy}
+                onClick={() => focusedBlock && fetchMetadata(focusedBlock, true)}
+              >{metaBusy ? "…" : "↻"}</button>
+            </div>
+            <div className="metaTable">
+              {/* The item type (Zotero's names) picks the BibTeX
+                  entry type and the rows below it: a chapter's
+                  venue is its book, a thesis's publisher its
+                  university. */}
+              <div className="metaRow metaTypeRow">
+                <span className="metaKey">{t("Type")}</span>
+                <span className="metaVal metaValEdit">
+                  <MenuSelect
+                    value={metaDraft?.kind || itemTypeOf(pageMeta)}
+                    options={ITEM_TYPES}
+                    label={t("Item type")}
+                    onChange={(kind) => setMetaDraft((d) => ({ ...(d || metadataToDraft(pageMeta)), kind }))}
+                  />
+                </span>
+              </div>
+              {[
+                [T("Title"), "title"],
+                [T("Authors"), "authors"],
+                ...itemTypeFields(metaDraft?.kind || itemTypeOf(pageMeta), metaDraft),
+                ["DOI", "doi"],
+                ["arXiv", "arxiv_id"],
+              ].map(([label, key]) => (
+                <div className="metaRow" key={key}>
+                  <span className="metaKey">{t(label)}</span>
+                  <span className="metaVal metaValEdit">
+                    <input
+                      className="metaInput"
+                      value={metaDraft?.[key] ?? ""}
+                      onChange={(e) => setMetaDraft((d) => ({ ...(d || metadataToDraft(null)), [key]: e.target.value }))}
+                      onKeyDown={(e) => {
+                        if (composing(e)) return;
+                        if (e.key !== "Enter") return;
+                        e.preventDefault();
+                        // Enter = Save (only when something actually changed)
+                        if (metaDirty) saveMetaEdits();
+                      }}
+                      placeholder="—"
+                      title={key === "authors" ? t("One name per author, separated by semicolons") : undefined}
+                    />
+                    {/* Identifier rows: open the registry page, or copy its URL. */}
+                    {(key === "doi" || key === "arxiv_id") && metaDraft?.[key]?.trim() ? (() => {
+                      const id = metaDraft[key].trim();
+                      const url = key === "doi" ? `https://doi.org/${id}` : `https://arxiv.org/abs/${id}`;
+                      const site = key === "doi" ? "doi.org" : "arXiv";
+                      return (
+                        <>
+                          <a className="metaLink" href={url} target="_blank" rel="noreferrer" title={t("Open on {site}", { site: site })}>
+                            <ExternalLinkIcon size={14} />
+                          </a>
+                          <button
+                            className="chatMsgActionBtn metaRowBtn"
+                            title={t("Copy the {site} link", { site: site })}
+                            aria-label={t("Copy {site} link", { site: site })}
+                            onClick={() => copyFlash(key, url)}
+                          >
+                            <IconSwap swap={copiedKey === key} from={<CopyIcon size={14} />} to={<CheckIcon size={14} />} />
+                          </button>
+                        </>
+                      );
+                    })() : null}
+                    {key === "title" ? (
+                      <button
+                        className="searchToggle metaRowBtn"
+                        title={t("AI: read the PDF and fill in the paper's title")}
+                        aria-label={t("Fill in title with AI")}
+                        disabled={aiTitleBusy}
+                        onClick={aiFillTitle}
+                      >{aiTitleBusy ? "…" : <SparklesIcon size={14} />}</button>
+                    ) : null}
+                  </span>
+                </div>
+              ))}
+              {/* The citation key the bibliography export will
+                  use. Empty = generated from the record (shown as
+                  the placeholder); typed = pinned, and a refetch
+                  leaves it alone. */}
+              <div className="metaRow">
+                <span className="metaKey">{t("Cite key")}</span>
+                <span className="metaVal metaValEdit">
+                  <input
+                    className="metaInput metaCiteKey"
+                    value={citeKeyDraft}
+                    onChange={(e) => setCiteKeyDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (composing(e)) return;
+                      if (e.key !== "Enter") return;
+                      e.preventDefault();
+                      if (metaDirty) saveMetaEdits();
+                    }}
+                    placeholder={citationKeyOf(pageBibtex) || "—"}
+                    title={t("The key your LaTeX document cites this paper by. Leave it empty to generate it from the authors and year; type one to pin it, and a metadata refresh will keep it.")}
+                    aria-label={t("Citation key")}
+                  />
+                  {pageCiteKey ? (
+                    <button
+                      className="chatMsgActionBtn metaRowBtn"
+                      title={t("Unpin: go back to the generated key")}
+                      aria-label={t("Unpin the citation key")}
+                      onClick={() => setCiteKeyDraft("")}
+                    >
+                      <PinIcon size={14} />
+                    </button>
+                  ) : null}
+                </span>
+              </div>
+              {metaSrc ? (
+                <div className="metaRow">
+                  <span className="metaKey">{t("Source")}</span>
+                  <span className="metaVal metaValEdit">
+                    <span className={metaSrc.warn ? "metaValWarn" : undefined} title={t(metaSrc.hint)}>
+                      {t(metaSrc.label)}
+                    </span>
+                    {metaSrc.warn && !readOnly ? (
+                      <button
+                        className="uiBtn sm metaVerifyBtn"
+                        title={t("I checked these fields against the paper — mark the record as correct")}
+                        onClick={verifyMeta}
+                      >
+                        <CheckIcon size={12} />{t("Verify")}
+                      </button>
+                    ) : null}
+                  </span>
+                </div>
+              ) : null}
+              {pageMeta?.at ? (
+                <div className="metaRow">
+                  <span className="metaKey">{pageMeta.source === "manual" ? t("Edited") : t("Fetched")}</span>
+                  <span className="metaVal">{fmtDate(pageMeta.at, { dateStyle: "medium", timeStyle: "short" })}</span>
+                </div>
+              ) : null}
+              <div className="metaRow">
+                <span className="metaKey">{t("Status")}</span>
+                <span className="metaVal metaStatus">
+                  <span className={`metaCell ${!pdfTextInfo || pdfTextInfo.checking || pdfTextInfo.error ? "muted" : pdfTextInfo.ok ? "ok" : "bad"}`}
+                    title={ocrState.textStatusTitle(pdfTextInfo, ocrRow)
+                      || (!pdfTextInfo || pdfTextInfo.checking ? t("Checking whether the PDF has a text layer")
+                      : pdfTextInfo.error ? t("Text check failed — {error}", { error: pdfTextInfo.error })
+                      : !pdfTextInfo.found ? t("The PDF file is not on the server")
+                      : pdfTextInfo.ok ? t("The PDF has a text layer — the AI and search can read it")
+                      : t("No text layer — scanned or image-only? The AI can't read it"))}>
+                    <i className="setDot" />{!pdfTextInfo || pdfTextInfo.checking ? "checking" : pdfTextInfo.error ? t("text ?") : !pdfTextInfo.found ? t("no file") : pdfTextInfo.ok ? "text" : t("no text")}
+                  </span>
+                  <span className={`metaCell ${!pdfTextInfo || pdfTextInfo.checking || pdfTextInfo.error || pdfTextInfo.indexed === undefined ? "muted" : pdfTextInfo.indexed ? "ok" : "muted"}`}
+                    title={t("Whether library-wide search can find text in this paper. Papers index automatically in the background; Settings → Maintenance → ⋯ → Rebuild the whole index forces a full re-index.")}>
+                    <i className="setDot" />{!pdfTextInfo || pdfTextInfo.checking ? "…" : pdfTextInfo.error || pdfTextInfo.indexed === undefined ? t("index ?")
+                      : pdfTextInfo.indexed ? "indexed" : pdfTextInfo.index_stale ? t("stale index") : t("not indexed")}
+                  </span>
+                  {pdfTextInfo?.ok ? (
+                    <button className="searchToggle metaRowBtn" style={{ marginLeft: "auto" }}
+                      title={t("Preview the extracted text (what the AI reads)")}
+                      onClick={openPdfTextPreview}><EyeIcon size={14} /></button>
+                  ) : null}
+                  {pdfTextInfo && !pdfTextInfo.checking && !pdfTextInfo.ok ? (
+                    <button
+                      className="searchToggle metaRowBtn"
+                      style={{ marginLeft: "auto" }}
+                      title={t("Re-check text extraction (e.g. after replacing the source file) — retries the metadata lookup if text appears")}
+                      onClick={() => checkPdfText(true)}
+                    >↻</button>
+                  ) : null}
+                </span>
+              </div>
+              {doc && inputUrl ? (
+                <div className="metaRow">
+                  <span className="metaKey">{t("Source file")}</span>
+                  <span className="metaVal metaValEdit">
+                    <span className="metaPath" title={inputUrl}>{inputUrl}</span>
+                    <button
+                      className="chatMsgActionBtn metaRowBtn"
+                      title={t("Copy the source URL")}
+                      aria-label={t("Copy source URL")}
+                      onClick={() => copyFlash("source", inputUrl)}
+                    >
+                      <IconSwap swap={copiedKey === "source"} from={<CopyIcon size={14} />} to={<CheckIcon size={14} />} />
+                    </button>
+                  </span>
+                </div>
+              ) : null}
+              {pdfTextPreview ? (
+                <DialogOverlay {...backdropPress(() => setPdfTextPreview(null))}>
+                  <div className="reportModal" style={{ width: "min(640px, calc(100vw - 32px))" }} onClick={(e) => e.stopPropagation()}>
+                    <div className="reportModalTitle">{t("Extracted PDF text")}</div>
+                    <div className="reportPageList" style={{ maxHeight: "60vh", whiteSpace: "pre-wrap", fontSize: "calc(12px * var(--ui-font-scale, 1))", color: "var(--text-secondary)", padding: 10 }}>
+                      {pdfTextPreview.loading ? t("Extracting…") : pdfTextPreview.text}
+                    </div>
+                    {!pdfTextPreview.loading ? <div className="reportModalHint">{t("First 12,000 characters — the AI context is drawn from this.")}</div> : null}
+                    <div className="reportModalBtns">
+                      <button className="uiBtn" onClick={() => setPdfTextPreview(null)}>{t("Close")}</button>
+                    </div>
+                  </div>
+                </DialogOverlay>
+              ) : null}
+            </div>
+            {/* the saved record as the default style cites it, under the table */}
+            <ReferenceLine cite={cite} pageId={focusedBlockId} pageBibtex={pageBibtex} meta={pageMeta} />
+            {!pageMeta ? (
+              <div className="popoverHint">{metaBusy
+                ? t("Fetching metadata…")
+                : focusedBlock?.properties?.meta_error
+                  ? t("A previous lookup found nothing — it won't retry automatically. Fill the fields in by hand, or hit ↻ to retry.")
+                  : t("No metadata found — fill the fields in by hand, or hit ↻ to retry.")}</div>
+            ) : null}
+            {metaDirty ? (
+              <div className="reportModalBtns">
+                <button className="uiBtn primary" disabled={metaSaving} onClick={saveMetaEdits}>
+                  <MorphText>{metaSaving ? t("Saving…") : t("Save metadata")}</MorphText>
+                </button>
+              </div>
+            ) : null}
+          </Popover>
+        ) : null}
+      </span>
+    ),
+    // the View menu's Export… for this page
+    export: (on) => on && (
+      <button className="pageActionBtn pageExportBtn" aria-label={t("Export…")}
+        title={t("Download this page — the PDF with highlights and notes, Markdown, a Logseq graph, a Zotero library, or a Gamma export")}
+        onClick={() => { setOpenPopover(null); setExportFolder(null); setExportOpen(true); }}>
+        <ExportIcon size={16} />
+      </button>
+    ),
+    delete: (on) => on && (
+      <button
+        className="pageActionBtn pageDeleteBtn"
+        title={viewOnly ? t("You can only view this workspace") : t("Delete this page")}
+        disabled={viewOnly}
+        onClick={deleteOpenPage}
+      >
+        <TrashIcon size={16} />
+      </button>
+    ),
+  };
+  // A hidden button's row in the page's ⋯ (BarMore: its `close`, and its
+  // button, which a thread opened from the row hangs from).
+  const pageMoreRow = {
+    comment: (close, el) => <MenuItem key="comment" icon={MessageSquareIcon} onClick={() => { close(); openThread(focusedBlockId, el); }}>{t("Comment on this page")}</MenuItem>,
+    attach: (close) => (
+      <MenuItem key="attach" icon={PaperclipIcon} onClick={() => { close(); setOpenPopover("attach"); }}>
+        {doc ? t("Document") : zoteroPdfShown ? t("PDF in Zotero") : t("Attach document")}
+      </MenuItem>
+    ),
+    info: (close) => <MenuItem key="info" icon={InfoIcon} onClick={() => { close(); openMetaPopover(); }}>{t("Paper metadata")}</MenuItem>,
+    export: (close) => <MenuItem key="export" icon={ExportIcon} onClick={() => { close(); setExportFolder(null); setExportOpen(true); }}>{t("Export…")}</MenuItem>,
+    delete: (close) => <MenuItem key="delete" icon={TrashIcon} danger disabled={viewOnly} onClick={() => { close(); deleteOpenPage(); }}>{t("Delete this page")}</MenuItem>,
+  };
+
   // When no viewer shows (home, a page with no document pane nor its
   // notebook view, the owner's pages and shared pages alike, or the pane
   // closed) the notes window takes the center instead of an empty viewer,
@@ -11429,26 +11880,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
                 here under them. */}
             <div className="pageHeadSide">
             {focusedBlockId ? (
-              <div className="pageActionCol">
-                {/* The page's own thread, for a share's visitors too. */}
-                {commentsOn ? (
-                <button
-                  type="button"
-                  className={`pageActionBtn pageCommentBtn${comments.countByBlock.get(focusedBlockId) ? " has" : ""}`}
-                  data-comment-for={focusedBlockId}
-                  title={comments.countByBlock.get(focusedBlockId)
-                    ? tn("{n} open comment on this page", "{n} open comments on this page", comments.countByBlock.get(focusedBlockId))
-                    : t("Comment on this page")}
-                  aria-label={t("Comment on this page")}
-                  onPointerEnter={ThreadPopover.preload}
-                  onFocus={ThreadPopover.preload}
-                  onClick={(e) => openThread(focusedBlockId, e.currentTarget)}
-                >
-                  <MessageSquareIcon size={16} />
-                  {comments.countByBlock.get(focusedBlockId)
-                    ? <span className="pageCommentCount">{shortCount(comments.countByBlock.get(focusedBlockId))}</span> : null}
-                </button>
-                ) : null}
+              <div className="pageActionCol" {...customizePress("page-header", (el) => !!el.closest(".pageActionBtn") && !el.closest(".popover, [aria-haspopup]"))}>
                 {!shareMode ? (<>
                 {/* how this page takes edits for the account, and its
                     suggestions: the account's own, so none through a share
@@ -11464,136 +11896,6 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
                     title={t("Notebook view: the pages beside the notes")}>
                     <NotebookIcon size={16} /> {t("Notebook")}
                   </button>
-                ) : null}
-                {/* a work folder's file is read where it is: no document is attached to one */}
-                {doc || zoteroPdf || (!readOnly && !notebook && !focusedFile) ? (
-                  <span data-popover="attach" className="popoverAnchor">
-                    <button
-                      className={`pageActionBtn ${doc ? "active" : ""}`} data-guide="page.document"
-                      title={doc
-                        ? t("Document: {name}", { name: doc.name || defaultPageTitle(doc) })
-                        : zoteroPdfShown ? zoteroCard.title
-                        : t("Attach a document to this page: a PDF by URL, arXiv id or DOI, or any file by upload — it gets its viewer, notes and comments.")}
-                      aria-label={doc ? t("Document") : zoteroPdfShown ? t("PDF in Zotero") : t("Attach document")}
-                      aria-haspopup={doc ? "menu" : undefined}
-                      aria-expanded={openPopover === "attach"}
-                      disabled={loading}
-                      onClick={() => setOpenPopover((p) => (p === "attach" ? null : "attach"))}
-                    >{zoteroPdfShown ? <CloudDownloadIcon size={16} /> : <PaperclipIcon size={16} />}</button>
-                    {openPopover === "attach" && doc ? (
-                      <Popover as={MenuScope} className="addPopover attachPopover" aria-label={t("Document")} data-guide="page.documentMenu">
-                        <div className="popoverTitle">{t("Document")}</div>
-                        <div className="popoverHint attachFileName" title={doc.url}>
-                          <PaperclipIcon size={14} /> {doc.name || defaultPageTitle(doc)}
-                        </div>
-                        <MenuItem icon={pdfHidden ? EyeIcon : EyeOffIcon} onClick={() => { setPdfHidden((h) => !h); setOpenPopover(null); }}>
-                          {isPdf(doc) ? (pdfHidden ? t("Show the PDF") : t("Hide the PDF")) : pdfHidden ? t("Show the file") : t("Hide the file")}
-                        </MenuItem>
-                        {pdfUrl ? (
-                          <MenuItem icon={DownloadIcon} onClick={exportRawPdf} title={t("Download the PDF file exactly as stored — no highlights or notes")}>
-                            {t("Download the PDF")}
-                          </MenuItem>
-                        ) : null}
-                        {/* the highlights drawn dashed or hollow after a replacement, to
-                            review: the first one's card (a PDF's: a text file's ranges are
-                            reviewed from their menus); the dashed ones accepted as one edit */}
-                        {reviewHighlights.length && isPdf(doc) ? (
-                          <MenuItem icon={TextSearchIcon} onClick={reviewPending} data-guide="page.review"
-                            title={t("Show the first dashed or hollow highlight with what it matched and where it was before")}>
-                            {tn("Review {n} highlight", "Review {n} highlights", reviewHighlights.length)}
-                          </MenuItem>
-                        ) : null}
-                        {pendingHighlights.length && !readOnly ? (
-                          <MenuItem icon={CheckIcon} data-guide="page.acceptAll"
-                            onClick={() => { setOpenPopover(null); acceptHighlightPlaces(pendingHighlights.map((h) => h.id)); }}
-                            title={t("Draw every dashed highlight solid where it is now")}>
-                            {tn("Accept {n} rough match", "Accept all {n} rough matches", pendingHighlights.length)}
-                          </MenuItem>
-                        ) : null}
-                        {!readOnly ? (
-                          <>
-                            {/* A document read where it lies on this computer (its doc at "path") has its
-                                file: a new one is a new version of that file, which comes by itself, or
-                                the file found again (Locate…); an upload or another file would leave the
-                                page reading the old one. The page keeps its format: the picker offers the
-                                format's own extensions (documents/viewerSurface.js replaceAccept). */}
-                            {!pdfLinked ? (
-                              <MenuItem icon={UploadIcon} disabled={loading}
-                                onClick={() => pickFiles({ accept: replaceAccept(doc) }, ([f]) => attachPdfToPage({ file: f, replace: true }))}
-                                title={isPdf(doc)
-                                  ? t("Upload a new version of this PDF: the notes and highlights stay, and each highlight moves to where its text is in the new file")
-                                  : t("Upload a new version of this file: the notes and comments stay")}>
-                                {t("Replace the file…")}
-                              </MenuItem>
-                            ) : null}
-                            {/* In the desktop app: its page preload passes the message to the app, which
-                                asks for the file and pushes each new version of it here, a synced vault of
-                                one file (desktop/docs/architecture.md). Making one takes an editor of the
-                                workspace, as a folder's does (a share link's editor is none). */}
-                            {IS_DESKTOP && lib.organize && !pdfLinked && isPdf(doc) ? (
-                              <MenuItem icon={HardDriveIcon} data-guide="page.pushFile"
-                                title={t("Each time a PDF on this computer changes, it becomes this page's PDF: the notes and highlights stay, and each highlight moves to where its text is")}
-                                onClick={() => {
-                                  setOpenPopover(null);
-                                  askShell("follow-file-on-disk", { page: focusedBlockId });
-                                }}>{t("Push from a file on this computer…")}</MenuItem>
-                            ) : null}
-                            {isPdf(doc) || (doc?.format === "text" && pdfStored) ? (
-                              <MenuItem icon={LocateIcon} disabled={loading || relocating || !pdfStored} onClick={relocateHighlights}
-                                title={!pdfStored ? t("This PDF is shown from its link and not stored on the server, so its highlights cannot be placed in it")
-                                  : relocating ? t("This page's highlights are being placed — see Background tasks")
-                                  : t("Find each highlight's text in this file and move the highlight there; one matched roughly is drawn dashed, one whose text is gone hollow")}>
-                                {isPdf(doc) ? t("Find highlights in this PDF") : t("Find highlights in this file")}
-                              </MenuItem>
-                            ) : null}
-                            {ocrRow ? (
-                              <MenuItem icon={ScanTextIcon} disabled={loading || ocrRow.busy} title={ocrRow.title} data-ocr="recognize"
-                                onClick={() => { setOpenPopover(null); ocrState.startRecognizing(tasks, focusedBlockId, ocrRow, { title: pageTitle || defaultPageTitle(doc), say: setStatus }).catch((err) => setStatus(t("Could not start: {message}", { message: err.message }))); }}>
-                                {ocrRow.label}
-                              </MenuItem>
-                            ) : null}
-                            {/* Asked first, for everyone in the workspace (pdf/ocrState.js forgetBox). */}
-                            {ocrDrop ? (
-                              <MenuItem icon={Trash2Icon} danger disabled={loading || ocrDrop.busy} title={ocrDrop.title} data-ocr="forget"
-                                onClick={() => { setOpenPopover(null); setConfirmBox(ocrState.forgetBox(tasks, focusedBlockId, pageTitle || defaultPageTitle(doc), setStatus)); }}>
-                                {t("Forget the recognized text…")}
-                              </MenuItem>
-                            ) : null}
-                            {!pdfLinked ? <MenuItem icon={ScissorsIcon} onClick={detachPdfFromPage}>{t("Detach the file…")}</MenuItem> : null}
-                          </>
-                        ) : null}
-                      </Popover>
-                    ) : openPopover === "attach" && zoteroPdfShown ? (
-                      <Popover className="addPopover attachPopover" aria-label={t("PDF in Zotero")}>
-                        <ZoteroPdfCard pdf={zoteroPdf} source={zoteroSource} onFetch={() => fetchZoteroPdfNow(focusedBlockId)} />
-                      </Popover>
-                    ) : openPopover === "attach" ? (
-                      <Popover className="addPopover attachPopover">
-                        {/* a PDF in Zotero that cannot come: why, above the page's own copy */}
-                        {zoteroPdf ? (
-                          <ZoteroPdfCard pdf={zoteroPdf} source={zoteroSource} ownCopy={!readOnly && !notebook && !focusedFile}
-                            onFetch={() => fetchZoteroPdfNow(focusedBlockId)} />
-                        ) : null}
-                        {!readOnly && !notebook && !focusedFile ? <>
-                          <div className="popoverTitle">{t("Attach a document")}</div>
-                          <input
-                            autoFocus={!zoteroPdf}
-                            className="searchInput"
-                            value={attachUrl}
-                            onChange={(e) => setAttachUrl(e.target.value)}
-                            placeholder={t("PDF URL, arXiv id, or DOI — press Enter")}
-                            onKeyDown={(e) => {
-                              if (composing(e)) return;
-                              if (e.key === "Enter" && attachUrl.trim() && !loading) attachPdfToPage({ url: attachUrl.trim() });
-                              else if (e.key === "Escape") setOpenPopover(null);
-                            }}
-                          />
-                          <MenuItem icon={UploadIcon} disabled={loading}
-                            onClick={() => pickFiles({}, ([f]) => attachPdfToPage({ file: f }))}>{t("Upload a file…")}</MenuItem>
-                        </> : null}
-                      </Popover>
-                    ) : null}
-                  </span>
                 ) : null}
                 {/* a note page that is a Zotero note Gamma cannot write back */}
                 {focusedBlock?.properties?.zotero_readonly ? <ZoteroReadonlyBadge props={focusedBlock.properties} onPage /> : null}
@@ -11613,287 +11915,11 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
                   }}
                   onReveal={() => askShell("reveal-on-disk", { page: focusedBlockId })}
                   onEdit={() => vault.setEditing(focusedBlockId)} {...work.chip} />
-                {/* a work folder's file has a record only once it is in the library */}
-                {(isPdf(doc) || pageMeta) && (!focusedFile || openInLibrary) ? (
-                  <span data-popover="meta" className="popoverAnchor">
-                    <button
-                      ref={metaBtnRef}
-                      className="pageActionBtn"
-                      data-guide="page.metadata"
-                      title={metaBusy
-                        ? t("Fetching paper metadata…")
-                        : metaSrc?.warn
-                          ? t(metaSrc.hint)
-                          : t("Edit metadata (authors, venue, DOI, cite key…)")}
-                      aria-label={t("Paper metadata")}
-                      onClick={() => openMetaPopover()}
-                    >
-                      {/* Same busy affordance as the translate button: the
-                          icon becomes a spinner while a fetch is running. */}
-                      {metaBusy ? <span className="pillSpin" aria-hidden="true" /> : <InfoIcon size={16} />}
-                    </button>
-                    {/* Metadata nothing ties to this document (AI-extracted,
-                        or an identifier resolved but unconfirmed) — flag it
-                        so nobody cites it unverified. Only for things that
-                        claim to be papers: course notes, slides etc.
-                        (meta.kind) have no registry record to verify against. */}
-                    {!metaBusy && metaSrc?.warn ? (
-                      <span className="metaWarnDot" aria-hidden="true">!</span>
-                    ) : null}
-                    {openPopover === "meta" ? (
-                      <Popover
-                        className="sourcePopover metaPopover"
-                        style={{
-                          position: "fixed",
-                          top: metaPopPos.top,
-                          right: metaPopPos.right,
-                          left: "auto",
-                          zIndex: 1400,
-                          maxHeight: `calc(100vh - ${metaPopPos.top + 12}px)`,
-                          overflowY: "auto",
-                        }}
-                      >
-                        <div className="popoverTitle citeSectionRow">
-                          <span>{t("Paper metadata")}</span>
-                          <button
-                            className="searchToggle"
-                            title={t("Refresh metadata (arXiv → DOI → AI)")}
-                            disabled={metaBusy}
-                            onClick={() => focusedBlock && fetchMetadata(focusedBlock, true)}
-                          >{metaBusy ? "…" : "↻"}</button>
-                        </div>
-                        <div className="metaTable">
-                          {/* The item type (Zotero's names) picks the BibTeX
-                              entry type and the rows below it: a chapter's
-                              venue is its book, a thesis's publisher its
-                              university. */}
-                          <div className="metaRow metaTypeRow">
-                            <span className="metaKey">{t("Type")}</span>
-                            <span className="metaVal metaValEdit">
-                              <MenuSelect
-                                value={metaDraft?.kind || itemTypeOf(pageMeta)}
-                                options={ITEM_TYPES}
-                                label={t("Item type")}
-                                onChange={(kind) => setMetaDraft((d) => ({ ...(d || metadataToDraft(pageMeta)), kind }))}
-                              />
-                            </span>
-                          </div>
-                          {[
-                            [T("Title"), "title"],
-                            [T("Authors"), "authors"],
-                            ...itemTypeFields(metaDraft?.kind || itemTypeOf(pageMeta), metaDraft),
-                            ["DOI", "doi"],
-                            ["arXiv", "arxiv_id"],
-                          ].map(([label, key]) => (
-                            <div className="metaRow" key={key}>
-                              <span className="metaKey">{t(label)}</span>
-                              <span className="metaVal metaValEdit">
-                                <input
-                                  className="metaInput"
-                                  value={metaDraft?.[key] ?? ""}
-                                  onChange={(e) => setMetaDraft((d) => ({ ...(d || metadataToDraft(null)), [key]: e.target.value }))}
-                                  onKeyDown={(e) => {
-                                    if (composing(e)) return;
-                                    if (e.key !== "Enter") return;
-                                    e.preventDefault();
-                                    // Enter = Save (only when something actually changed)
-                                    if (metaDirty) saveMetaEdits();
-                                  }}
-                                  placeholder="—"
-                                  title={key === "authors" ? t("One name per author, separated by semicolons") : undefined}
-                                />
-                                {/* Identifier rows: open the registry page, or copy its URL. */}
-                                {(key === "doi" || key === "arxiv_id") && metaDraft?.[key]?.trim() ? (() => {
-                                  const id = metaDraft[key].trim();
-                                  const url = key === "doi" ? `https://doi.org/${id}` : `https://arxiv.org/abs/${id}`;
-                                  const site = key === "doi" ? "doi.org" : "arXiv";
-                                  return (
-                                    <>
-                                      <a className="metaLink" href={url} target="_blank" rel="noreferrer" title={t("Open on {site}", { site: site })}>
-                                        <ExternalLinkIcon size={14} />
-                                      </a>
-                                      <button
-                                        className="chatMsgActionBtn metaRowBtn"
-                                        title={t("Copy the {site} link", { site: site })}
-                                        aria-label={t("Copy {site} link", { site: site })}
-                                        onClick={() => copyFlash(key, url)}
-                                      >
-                                        <IconSwap swap={copiedKey === key} from={<CopyIcon size={14} />} to={<CheckIcon size={14} />} />
-                                      </button>
-                                    </>
-                                  );
-                                })() : null}
-                                {key === "title" ? (
-                                  <button
-                                    className="searchToggle metaRowBtn"
-                                    title={t("AI: read the PDF and fill in the paper's title")}
-                                    aria-label={t("Fill in title with AI")}
-                                    disabled={aiTitleBusy}
-                                    onClick={aiFillTitle}
-                                  >{aiTitleBusy ? "…" : <SparklesIcon size={14} />}</button>
-                                ) : null}
-                              </span>
-                            </div>
-                          ))}
-                          {/* The citation key the bibliography export will
-                              use. Empty = generated from the record (shown as
-                              the placeholder); typed = pinned, and a refetch
-                              leaves it alone. */}
-                          <div className="metaRow">
-                            <span className="metaKey">{t("Cite key")}</span>
-                            <span className="metaVal metaValEdit">
-                              <input
-                                className="metaInput metaCiteKey"
-                                value={citeKeyDraft}
-                                onChange={(e) => setCiteKeyDraft(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (composing(e)) return;
-                                  if (e.key !== "Enter") return;
-                                  e.preventDefault();
-                                  if (metaDirty) saveMetaEdits();
-                                }}
-                                placeholder={citationKeyOf(pageBibtex) || "—"}
-                                title={t("The key your LaTeX document cites this paper by. Leave it empty to generate it from the authors and year; type one to pin it, and a metadata refresh will keep it.")}
-                                aria-label={t("Citation key")}
-                              />
-                              {pageCiteKey ? (
-                                <button
-                                  className="chatMsgActionBtn metaRowBtn"
-                                  title={t("Unpin: go back to the generated key")}
-                                  aria-label={t("Unpin the citation key")}
-                                  onClick={() => setCiteKeyDraft("")}
-                                >
-                                  <PinIcon size={14} />
-                                </button>
-                              ) : null}
-                            </span>
-                          </div>
-                          {metaSrc ? (
-                            <div className="metaRow">
-                              <span className="metaKey">{t("Source")}</span>
-                              <span className="metaVal metaValEdit">
-                                <span className={metaSrc.warn ? "metaValWarn" : undefined} title={t(metaSrc.hint)}>
-                                  {t(metaSrc.label)}
-                                </span>
-                                {metaSrc.warn && !readOnly ? (
-                                  <button
-                                    className="uiBtn sm metaVerifyBtn"
-                                    title={t("I checked these fields against the paper — mark the record as correct")}
-                                    onClick={verifyMeta}
-                                  >
-                                    <CheckIcon size={12} />{t("Verify")}
-                                  </button>
-                                ) : null}
-                              </span>
-                            </div>
-                          ) : null}
-                          {pageMeta?.at ? (
-                            <div className="metaRow">
-                              <span className="metaKey">{pageMeta.source === "manual" ? t("Edited") : t("Fetched")}</span>
-                              <span className="metaVal">{fmtDate(pageMeta.at, { dateStyle: "medium", timeStyle: "short" })}</span>
-                            </div>
-                          ) : null}
-                          <div className="metaRow">
-                            <span className="metaKey">{t("Status")}</span>
-                            <span className="metaVal metaStatus">
-                              <span className={`metaCell ${!pdfTextInfo || pdfTextInfo.checking || pdfTextInfo.error ? "muted" : pdfTextInfo.ok ? "ok" : "bad"}`}
-                                title={ocrState.textStatusTitle(pdfTextInfo, ocrRow)
-                                  || (!pdfTextInfo || pdfTextInfo.checking ? t("Checking whether the PDF has a text layer")
-                                  : pdfTextInfo.error ? t("Text check failed — {error}", { error: pdfTextInfo.error })
-                                  : !pdfTextInfo.found ? t("The PDF file is not on the server")
-                                  : pdfTextInfo.ok ? t("The PDF has a text layer — the AI and search can read it")
-                                  : t("No text layer — scanned or image-only? The AI can't read it"))}>
-                                <i className="setDot" />{!pdfTextInfo || pdfTextInfo.checking ? "checking" : pdfTextInfo.error ? t("text ?") : !pdfTextInfo.found ? t("no file") : pdfTextInfo.ok ? "text" : t("no text")}
-                              </span>
-                              <span className={`metaCell ${!pdfTextInfo || pdfTextInfo.checking || pdfTextInfo.error || pdfTextInfo.indexed === undefined ? "muted" : pdfTextInfo.indexed ? "ok" : "muted"}`}
-                                title={t("Whether library-wide search can find text in this paper. Papers index automatically in the background; Settings → Maintenance → ⋯ → Rebuild the whole index forces a full re-index.")}>
-                                <i className="setDot" />{!pdfTextInfo || pdfTextInfo.checking ? "…" : pdfTextInfo.error || pdfTextInfo.indexed === undefined ? t("index ?")
-                                  : pdfTextInfo.indexed ? "indexed" : pdfTextInfo.index_stale ? t("stale index") : t("not indexed")}
-                              </span>
-                              {pdfTextInfo?.ok ? (
-                                <button className="searchToggle metaRowBtn" style={{ marginLeft: "auto" }}
-                                  title={t("Preview the extracted text (what the AI reads)")}
-                                  onClick={openPdfTextPreview}><EyeIcon size={14} /></button>
-                              ) : null}
-                              {pdfTextInfo && !pdfTextInfo.checking && !pdfTextInfo.ok ? (
-                                <button
-                                  className="searchToggle metaRowBtn"
-                                  style={{ marginLeft: "auto" }}
-                                  title={t("Re-check text extraction (e.g. after replacing the source file) — retries the metadata lookup if text appears")}
-                                  onClick={() => checkPdfText(true)}
-                                >↻</button>
-                              ) : null}
-                            </span>
-                          </div>
-                          {doc && inputUrl ? (
-                            <div className="metaRow">
-                              <span className="metaKey">{t("Source file")}</span>
-                              <span className="metaVal metaValEdit">
-                                <span className="metaPath" title={inputUrl}>{inputUrl}</span>
-                                <button
-                                  className="chatMsgActionBtn metaRowBtn"
-                                  title={t("Copy the source URL")}
-                                  aria-label={t("Copy source URL")}
-                                  onClick={() => copyFlash("source", inputUrl)}
-                                >
-                                  <IconSwap swap={copiedKey === "source"} from={<CopyIcon size={14} />} to={<CheckIcon size={14} />} />
-                                </button>
-                              </span>
-                            </div>
-                          ) : null}
-                          {pdfTextPreview ? (
-                            <DialogOverlay {...backdropPress(() => setPdfTextPreview(null))}>
-                              <div className="reportModal" style={{ width: "min(640px, calc(100vw - 32px))" }} onClick={(e) => e.stopPropagation()}>
-                                <div className="reportModalTitle">{t("Extracted PDF text")}</div>
-                                <div className="reportPageList" style={{ maxHeight: "60vh", whiteSpace: "pre-wrap", fontSize: "calc(12px * var(--ui-font-scale, 1))", color: "var(--text-secondary)", padding: 10 }}>
-                                  {pdfTextPreview.loading ? t("Extracting…") : pdfTextPreview.text}
-                                </div>
-                                {!pdfTextPreview.loading ? <div className="reportModalHint">{t("First 12,000 characters — the AI context is drawn from this.")}</div> : null}
-                                <div className="reportModalBtns">
-                                  <button className="uiBtn" onClick={() => setPdfTextPreview(null)}>{t("Close")}</button>
-                                </div>
-                              </div>
-                            </DialogOverlay>
-                          ) : null}
-                        </div>
-                        {/* the saved record as the default style cites it, under the table */}
-                        <ReferenceLine cite={cite} pageId={focusedBlockId} pageBibtex={pageBibtex} meta={pageMeta} />
-                        {!pageMeta ? (
-                          <div className="popoverHint">{metaBusy
-                            ? t("Fetching metadata…")
-                            : focusedBlock?.properties?.meta_error
-                              ? t("A previous lookup found nothing — it won't retry automatically. Fill the fields in by hand, or hit ↻ to retry.")
-                              : t("No metadata found — fill the fields in by hand, or hit ↻ to retry.")}</div>
-                        ) : null}
-                        {metaDirty ? (
-                          <div className="reportModalBtns">
-                            <button className="uiBtn primary" disabled={metaSaving} onClick={saveMetaEdits}>
-                              <MorphText>{metaSaving ? t("Saving…") : t("Save metadata")}</MorphText>
-                            </button>
-                          </div>
-                        ) : null}
-                      </Popover>
-                    ) : null}
-                  </span>
-                ) : null}
                 </>) : null}
-                {/* the View menu's Export… for this page, unless Settings → Toolbars › Page header turns it off */}
-                {pageExportButton ? (
-                  <button className="pageActionBtn pageExportBtn" aria-label={t("Export…")}
-                    title={t("Download this page — the PDF with highlights and notes, Markdown, a Logseq graph, a Zotero library, or a Gamma export")}
-                    onClick={() => { setOpenPopover(null); setExportFolder(null); setExportOpen(true); }}>
-                    <ExportIcon size={16} />
-                  </button>
-                ) : null}
-                {!shareMode && openRules.trash ? (
-                  <button
-                    className="pageActionBtn pageDeleteBtn"
-                    title={viewOnly ? t("You can only view this workspace") : t("Delete this page")}
-                    disabled={viewOnly}
-                    onClick={deleteOpenPage}
-                  >
-                    <TrashIcon size={16} />
-                  </button>
+                {headerPlaces.all.map((id) => <React.Fragment key={id}>{pageButton[id](headerPlaces.shown.includes(id))}</React.Fragment>)}
+                {headerPlaces.more.length ? (
+                  <BarMore label={t("More page actions")} className="pageActionBtn" onCustomize={() => openSettingsPane("page-header")}
+                    rows={(close, el) => headerPlaces.more.map((id) => pageMoreRow[id](close, el))} />
                 ) : null}
               </div>
             ) : null}
@@ -14087,9 +14113,10 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
       </button>
     ),
   };
-  // A tool's rows in the ⋯ menu: what its button does, under its word.
-  const stripRow = (run) => () => { setToolsMenu(null); run(); };
-  const viewerToolRows = {
+  // A tool's rows in the ⋯ menu (BarMore's `close`): what its button does, under its word.
+  const viewerToolRows = (close) => {
+  const stripRow = (run) => () => { close(); run(); };
+  return {
     zoom: () => [
       <MenuItem key="zoomOut" icon={ZoomOutIcon} onClick={stripRow(() => zoomStep(-1))}>{t("Zoom out")}</MenuItem>,
       <MenuItem key="zoomIn" icon={ZoomInIcon} onClick={stripRow(() => zoomStep(1))}>{t("Zoom in")}</MenuItem>,
@@ -14107,7 +14134,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     translate: () => (
       <MenuItem key="translate" icon={TranslateGlyph} aria-haspopup="menu"
         trailing={<ChevronRightIcon size={14} className="ctxSubChev" />}
-        onClick={(e) => { const at = stripMenuAt(e.currentTarget); setToolsMenu(null); setTransMenu(at); }}>
+        onClick={(e) => { const at = stripMenuAt(e.currentTarget); close(); setTransMenu(at); }}>
         {t("Translate")}
       </MenuItem>
     ),
@@ -14119,6 +14146,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
       <MenuItem key="selectMode" icon={areaSelectMode ? RectSelectIcon : TextCursorIcon}
         onClick={stripRow(() => setAreaSelectMode((v) => !v))}>{t("Toggle selection mode")}</MenuItem>
     ),
+  };
   };
   // A right-click or a held finger on a bar's own background offers its
   // Customize… row (Settings → Toolbars at the bar's section). `pane` is
@@ -14132,7 +14160,8 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // finger's press names the bar, so the item is the one at its point); on
   // the viewer's strip on a tool's (stripItemAt). Customize… then opens
   // Settings at that item's chip.
-  const customizePress = (pane, space = () => true) => {
+  // (A declaration, so the page header drawn earlier in the render reaches it.)
+  function customizePress(pane, space = () => true) {
     const { "data-press": _, ...press } = menuPress((e) => {
       e.preventDefault();
       const at = document.elementFromPoint(e.clientX, e.clientY) || e.target;
@@ -14143,7 +14172,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
       onContextMenu: (e) => { if (mine(e)) press.onContextMenu(e); },
       onPointerDown: (e) => { if (mine(e)) press.onPointerDown(e); },
     };
-  };
+  }
   // The topbar item a press is on: a pane's stand-in button, or the button
   // of an item's anchor (named by its popover), never its open popover.
   const barItemAt = (el) => {
@@ -14437,53 +14466,26 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
       )}
       {/* A strip highlighter's menu: its look, name and place in the list. */}
       <HighlighterMenu hl={textHighlighter} />
-      {/* The strip's ⋯: the tools off it, then the way to their setting. */}
-      {toolsMenu && toolsMore ? (
-        <ContextMenu x={toolsMenu.x} y={toolsMenu.y} onClose={() => setToolsMenu(null)} ignoreRef={toolsMoreRef}
-          aria-label={t("More tools")}>
-          {stripMenuTools.map(({ id }) => viewerToolRows[id]())}
-          <MenuDivider />
-          <MenuItem icon={SettingsIcon} onClick={() => { setToolsMenu(null); openSettingsPane("viewer-tools"); }}>
-            {t("Customize…")}
-          </MenuItem>
-        </ContextMenu>
-      ) : null}
       {barMenu ? (
-        // The bar's menu: on an item that offers places, where it stands
-        // while pages are side by side; on the top bar or a pane's strip,
-        // the split itself; then Customize….
+        // The bar's menu: on a top bar item, its own choices (where it
+        // stands while pages are side by side, how it shows: barItemRows,
+        // Settings' tile menu's too); on the top bar or a pane's strip, the
+        // split itself; then Customize….
         <ContextMenu x={barMenu.x} y={barMenu.y} onClose={() => setBarMenu(null)}>
-          {barMenu.pane === "topbar" && TOPBAR.item(barMenu.item)?.places ? (
-            <>
-              {BAR_PLACES.map((where) => {
-                const on = topbarLayout.places[barMenu.item] === where;
-                return (
-                  <MenuItem key={where} role="menuitemradio" aria-checked={on} title={t(TOPBAR.placeTip(where))}
-                    trailing={on ? <CheckIcon size={14} className="ctxMenuCheck" /> : null}
-                    onClick={() => { setBarMenu(null); setTopbar(TOPBAR.setPlace(topbar, barMenu.item, where)); }}>
-                    {where === "top" ? t("Show on the top bar") : t("Show in each pane")}
-                  </MenuItem>
-                );
-              })}
-              <MenuDivider />
-            </>
-          ) : null}
-          {barMenu.pane === "topbar" && !isPhone && !shareMode && (paneSplit || focusedBlockId) ? (
-            <>
-              {paneSplit ? (
-                <MenuItem icon={OnePaneIcon} title={t("Every tab back in one pane")}
-                  onClick={() => { setBarMenu(null); joinTabGroups(); }}>{t("Join panes")}</MenuItem>
-              ) : (
-                <MenuItem icon={SplitColumnsIcon} title={t("Show this page in a pane of its own, to the right")}
-                  onClick={() => { setBarMenu(null); splitTab(focusedBlockId, "right"); }}>{t("Split right")}</MenuItem>
-              )}
-              <MenuDivider />
-            </>
-          ) : null}
-          <MenuItem icon={SettingsIcon}
-            onClick={() => { setBarMenu(null); openSettingsPane(barMenu.item ? settingsItem(barMenu.pane, barMenu.item) : barMenu.pane); }}>
-            {barMenu.pane === "topbar" ? t("Customize top bar…") : t("Customize viewer tools…")}
-          </MenuItem>
+          {menuGroups(
+            barMenu.pane === "topbar" && barMenu.item ? barItemRows({ bar: TOPBAR, value: topbar, id: barMenu.item, onChange: setTopbar, close: () => setBarMenu(null) }) : [],
+            [barMenu.pane === "topbar" && !isPhone && !shareMode && (paneSplit ? (
+              <MenuItem key="join" icon={OnePaneIcon} title={t("Every tab back in one pane")}
+                onClick={() => { setBarMenu(null); joinTabGroups(); }}>{t("Join panes")}</MenuItem>
+            ) : focusedBlockId && (
+              <MenuItem key="split" icon={SplitColumnsIcon} title={t("Show this page in a pane of its own, to the right")}
+                onClick={() => { setBarMenu(null); splitTab(focusedBlockId, "right"); }}>{t("Split right")}</MenuItem>
+            ))],
+            [<MenuItem key="customize" icon={SettingsIcon}
+              onClick={() => { setBarMenu(null); openSettingsPane(barMenu.item ? settingsItem(barMenu.pane, barMenu.item) : barMenu.pane); }}>
+              {{ topbar: t("Customize top bar…"), "viewer-tools": t("Customize viewer tools…") }[barMenu.pane] || t("Customize page header…")}
+            </MenuItem>],
+          )}
         </ContextMenu>
       ) : null}
 
@@ -14559,17 +14561,8 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
                   the ⋯ while some that apply here are off it. */}
               {stripPlaces.map(({ id, at }) => (at === "bar" ? <React.Fragment key={id}>{viewerTool[id]()}</React.Fragment> : null))}
               {toolsMore ? (
-                <button
-                  ref={toolsMoreAt}
-                  className={toolsMenu ? "modeActive" : ""}
-                  {...triggerPress((e) => { const el = e.currentTarget; setToolsMenu((cur) => (cur ? null : stripMenuAt(el))); })}
-                  title={t("More tools")}
-                  aria-label={t("More tools")}
-                  aria-haspopup="menu"
-                  aria-expanded={!!toolsMenu}
-                >
-                  <MoreIcon size={16} />
-                </button>
+                <BarMore label={t("More tools")} side="end" onCustomize={() => openSettingsPane("viewer-tools")}
+                  rows={(close) => { const rows = viewerToolRows(close); return stripMenuTools.map(({ id }) => rows[id]()); }} />
               ) : null}
             </div>
           ) : null}
@@ -15197,8 +15190,9 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
           setTopbar,
           viewerTools,
           setViewerTools,
+          pageHeader,
+          setPageHeader,
           pageExportButton,
-          setPageExportButton,
           enterNewBlock, // Reading & editing › Notes › Enter makes
           setEnterNewBlock,
           backlinksVisible,

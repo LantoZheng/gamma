@@ -7,78 +7,49 @@ import { T, t, tn } from "../shared/i18n/i18n.js";
 import { Section, Row, Toggle, Segmented } from "./SettingsKit";
 import { PaneHead, Stepper } from "./SettingsPaneKit";
 import { SECTION_PREFS } from "./sectionPrefs.js";
-import { useJumpTo, useSettingsNav } from "./settingsNav.js";
-import { MATCHING_PRESETS, matchingPreset } from "./highlightMatching.js";
-import { Collapse } from "../shared/ui/MotionWidgets";
+import { useSettingsNav } from "./settingsNav.js";
+import { MATCH_MAX, MATCH_STOPS, exactFor } from "./highlightMatching.js";
+import StopSlider from "../shared/ui/StopSlider.jsx";
 import { IS_DESKTOP } from "../shared/lib/connector.js";
 import { PREFS } from "../app/prefDefs.js";
 import {
   ArrowUpDownIcon, BookIcon, ChevronRightIcon, CloudDownloadIcon, CornerDownLeftIcon, FolderPlusIcon, HardDriveIcon, HighlightIcon,
-  HistoryIcon, LinkIcon, MicIcon, MoveHorizontalIcon, MoveVerticalIcon, PagesIcon, PaperIcon, RulerIcon, SlidersIcon, TextSearchIcon,
+  HistoryIcon, LinkIcon, MicIcon, MoveHorizontalIcon, MoveVerticalIcon, PagesIcon, PaperIcon, TextSearchIcon,
 } from "../shared/ui/Icons";
 import "./reading.css";
 
-// The two numbers under Custom, by their rows' labels: a jump to either (a
-// search for it) unfolds them.
-const MATCHING_DETAILS = [T("Apply a rough match from"), T("Match exactly below")];
-
-// Highlight matching: a word for how closely a replaced PDF's text must
-// match for a highlight to move (MATCHING_PRESETS), or Custom, which
-// unfolds the two numbers it stands for, rows nested under it, each with
-// its icon as Translate with's Reasoning effort has, so they read as its
-// own and not as the card's next rows. Custom shows while the stored pair
-// is no preset's, or once picked (a preset picked folds it again); the
-// server reads the two from the profile as a run starts.
+// Highlight matching: one slider, how alike a replaced PDF's changed text
+// must read for a highlight to move, from Loosely (50 %) to Exactly
+// (100 %), its percentage beside it and the line under the label saying
+// what it does now; the shortest passage that may match roughly follows it
+// (highlightMatching.js exactFor), both written as one move, both read by
+// the server from the profile as a run starts. A dot marks the default.
 function HighlightMatching({ value }) {
-  const preset = matchingPreset(value.relocateMinMatch, value.relocateExactChars);
-  const [custom, setCustom] = React.useState(false);
-  const [still, setStill] = React.useState(false);
-  useJumpTo(MATCHING_DETAILS.map((label) => t(label)), () => {
-    setStill(true); // the jump scrolls to the row at once: no unfolding under it
-    setCustom(true);
-  });
-  const open = custom || preset === "custom";
-  const pick = (id) => {
-    setStill(false);
-    if (id === "custom") { setCustom(true); return; }
-    const [, , chosen] = MATCHING_PRESETS.find(([key]) => key === id);
-    setCustom(false);
-    value.setRelocateMinMatch(chosen.min);
-    value.setRelocateExactChars(chosen.exact);
+  const min = value.relocateMinMatch;
+  const exact = value.relocateExactChars;
+  const set = (next) => {
+    value.setRelocateMinMatch(next);
+    value.setRelocateExactChars(exactFor(next));
   };
-  return <>
+  const hint = min >= MATCH_MAX ? t("Only text found unchanged moves")
+    : exact ? t("Text {min}% alike moves; under {n} characters, only unchanged text", { min, n: exact })
+      : t("Text {min}% alike moves, however short", { min });
+  return (
     <Row
       icon={TextSearchIcon}
       label={t("Highlight matching")}
-      hint={t("How closely changed text must match for a highlight to move")}
-      title={t("When a page's PDF is replaced, each highlight's text is looked for in the new file. A passage that changed a little (a renumbered citation, a reworded phrase) moves there when it reads alike enough, drawn dashed until you accept it; one less alike stays where it was, drawn hollow. Strictly moves only what is found unchanged; Loosely also moves what changed more. A change applies from the next replacement or Find highlights in this PDF.")}
+      hint={hint}
+      title={t("When a page's PDF is replaced, each highlight's text is looked for in the new file. Toward Exactly, only text found unchanged moves; toward Loosely, text that changed more (a renumbered citation, a reworded phrase) moves too, drawn dashed until you accept it, and one less alike stays where it was, drawn hollow. A short passage must match more closely, since it could pass for many places. A change applies from the next replacement or Find highlights in this PDF.")}
     >
-      <Segmented value={open ? "custom" : preset} onChange={pick}
-        options={[...MATCHING_PRESETS.map(([id, label]) => [id, label]), ["custom", T("Custom")]]} />
+      <span className="matchSlider">
+        <span className="matchEnd" aria-hidden="true">{t("Loosely")}</span>
+        <StopSlider label={t("Highlight matching")} value={min} onChange={set} marks={[PREFS.relocateMinMatch.default]}
+          stops={MATCH_STOPS.map((v) => [v, v >= MATCH_MAX ? t("Exactly") : t("{n}% alike", { n: v })])} />
+        <span className="matchEnd" aria-hidden="true">{t("Exactly")}</span>
+        <span className="matchValue" aria-hidden="true">{min}%</span>
+      </span>
     </Row>
-    <Collapse open={open} still={still} className="matchingDetails">
-      <div className="setSubRows">
-        <Row
-          icon={SlidersIcon}
-          label={t("Apply a rough match from")}
-          hint={t("How alike a changed passage must read to move")}
-          title={t("A passage that changed moves when it reads at least this alike, drawn dashed until you accept it. At 100% only a passage found exactly moves.")}
-        >
-          <Stepper label={t("Apply a rough match from")} value={value.relocateMinMatch} onChange={value.setRelocateMinMatch} min={50} max={100} step={5}
-            format={(v) => `${v}%`} reset={PREFS.relocateMinMatch.default} />
-        </Row>
-        <Row
-          icon={RulerIcon}
-          label={t("Match exactly below")}
-          hint={t("A shorter passage moves only where it is found unchanged")}
-          title={t("A short passage that changed could pass for many places in the new file, so a highlight's text shorter than this many characters moves only where it is found exactly as it was. 0 lets every passage match roughly.")}
-        >
-          <Stepper label={t("Match exactly below")} value={value.relocateExactChars} onChange={value.setRelocateExactChars} min={0} max={60} step={1}
-            format={(v) => tn("{n} character", "{n} characters", v)} reset={PREFS.relocateExactChars.default} />
-        </Row>
-      </div>
-    </Collapse>
-  </>;
+  );
 }
 
 // Transcribe recordings writes through the Speech to text connection
