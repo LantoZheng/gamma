@@ -60,9 +60,11 @@ export const pageHeaderLayout = (stored, exportButton = true) => (stored && !isU
 // The buttons on a page, from the layout and what applies there
 // (`applies`: {id: bool}): `all`, the ids that apply in the layout's order
 // (a hidden popover's anchor keeps its place among them), `shown`, those
-// beside the title, and `more`, those the ⋯ menu lists.
-export function pageHeaderPlaces(layout, applies) {
-  const placed = PAGE_HEADER.place(layout).filter((x) => applies[x.id]);
+// beside the title, and `more`, those the ⋯ menu lists; `opts` the bars'
+// place options (`guide`: a tour or a hint on screen shows every button,
+// since its steps point at them).
+export function pageHeaderPlaces(layout, applies, opts = {}) {
+  const placed = PAGE_HEADER.place(layout, opts).filter((x) => applies[x.id]);
   const ids = (at) => placed.filter((x) => !at || x.at === at).map((x) => x.id);
   return { all: ids(), shown: ids("bar"), more: ids("menu") };
 }

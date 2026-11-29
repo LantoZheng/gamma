@@ -156,7 +156,11 @@ export function TileEditor({
       return;
     }
     if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-      if (!id) return;
+      if (!id) {
+        // a fixed tile moves nowhere, but the chord is still the editor's, not the browser's (Alt+← is Back)
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) e.preventDefault();
+        return;
+      }
       const list = inZone(z.id);
       const at = list.findIndex((x) => x.id === id);
       const within = { ArrowLeft: at - 1, ArrowRight: at + 2, Home: 0, End: list.length }[e.key];
@@ -208,12 +212,15 @@ export function TileEditor({
       </button>
     );
   };
+  // A fixed tile is a control as its neighbours are (it zooms with the
+  // Interface size), inert, and a jump's target by its label (a search for
+  // an item the phone keeps in More lands on it).
   const fixedEl = (f, stop) => (
-    <span key={f.id} role="option" aria-selected="false" aria-disabled="true" tabIndex={stop ? 0 : -1} className="tile fixed"
-      title={f.title || f.label}>
+    <button key={f.id} type="button" role="option" aria-selected="false" aria-disabled="true" tabIndex={stop ? 0 : -1} className="tile fixed"
+      data-setting={f.label} title={f.title || f.label}>
       <span className="tileGlyph" aria-hidden="true">{f.glyph}</span>
       <span className="tileLabel">{f.label}</span>
-    </span>
+    </button>
   );
   const zoneEl = (z) => {
     const list = inZone(z.id);

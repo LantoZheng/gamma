@@ -11276,7 +11276,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     comment: commentsOn, export: true, delete: !shareMode && openRules.trash,
     attach: !shareMode && !!(doc || zoteroPdf || (!readOnly && !notebook && !focusedFile)),
     info: !shareMode && !!(isPdf(doc) || pageMeta) && (!focusedFile || openInLibrary),
-  });
+  }, { guide: guide.running || !!guide.offer });
   const pageButton = {
     // the page's own thread, for a share's visitors too
     comment: (on) => on && (
