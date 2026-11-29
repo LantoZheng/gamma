@@ -13,7 +13,7 @@
 // popover's too), and the Keyboard pane's KeyBinding (ShortcutBrowser.jsx).
 import React from "react";
 import { copyText, fmtBytes } from "../shared/lib/utils";
-import { AlertCircleIcon, CheckIcon, CopyIcon, EyeIcon, EyeOffIcon, MonitorIcon, RefreshIcon, XIcon } from "../shared/ui/Icons";
+import { AlertCircleIcon, CheckIcon, CloudIcon, CopyIcon, EyeIcon, EyeOffIcon, MonitorIcon, RefreshIcon, UserIcon, XIcon } from "../shared/ui/Icons";
 import { UsageRing } from "../shared/ui/UsageRing.jsx";
 import { useInMenu } from "../shared/ui/Menus";
 import { backdropPress } from "../shared/ui/press.js";
@@ -21,7 +21,7 @@ import { BROWSER_TAG, profileSyncState, spinningTag } from "./syncState.js";
 import { CHARS_MAX, CHARS_MIN, SLIDER_STEPS, charsOf, fromSlider, pageCount, toSlider } from "./charBudget.js";
 import { t, tn } from "../shared/i18n/i18n.js";
 import { DialogOverlay } from "../shared/ui/Surfaces";
-import { IconSwap, useSlidingPill } from "../shared/ui/MotionWidgets";
+import { Chevron, Collapse, IconSwap, useSlidingPill } from "../shared/ui/MotionWidgets";
 import { useScrollEdges } from "../shared/ui/scrollEdges.js";
 
 // The dialog's unsaved edits: {current: Map(key → {discard, label, save}),
@@ -49,16 +49,14 @@ export function useSettingsDraft(key, dirty, discard, { label, save } = {}) {
 // An account section also names the preferences it holds (`prefs`, from
 // settings/sectionPrefs.js), and its tag reads their live sync state from
 // SettingsSyncContext ({local, cloud, refresh}, provided by the dialog;
-// settings/syncState.js). At rest an account section shows no tag at all
-// (every account section would say the same; Account & sync's Settings sync
-// row says it once): it appears only while it has something to say —
-// saving, not saved, not synced — and a browser section always says
-// "browser". The sentence is its hover title and accessible name. The
-// quiet tag stays in the header, hidden, its `data-scope` and `data-sync`
-// still there for tests.
+// settings/syncState.js). Every section of preferences says where they
+// live: "account" (a person, a cloud once synced with Gamma Cloud) or
+// "browser" (a monitor), and in their place what is happening to them —
+// saving, not saved, not synced. The sentence is its hover title and
+// accessible name; `data-scope` and `data-sync` say the same for tests.
 export const SettingsSyncContext = React.createContext(null);
 
-const SYNC_ICONS = { monitor: MonitorIcon, refresh: RefreshIcon, alert: AlertCircleIcon };
+const SYNC_ICONS = { monitor: MonitorIcon, account: UserIcon, cloud: CloudIcon, refresh: RefreshIcon, alert: AlertCircleIcon };
 
 // A save takes about a second; the spinner it starts keeps turning at least
 // this long, so the feedback is seen rather than flickered.
@@ -85,7 +83,6 @@ export function ScopeTag({ scope, prefs }) {
   const spinning = useMinimumSpin(read.spin);
   const tag = spinning && !read.spin ? spinningTag(read) : read;
   const Icon = SYNC_ICONS[tag.icon];
-  if (!Icon && !tag.label) return <span className="setScope" hidden data-scope={scope} data-sync={tag.state} />;
   const where = tag.state === "browser" ? t("Browser setting") : t("Account setting");
   return (
     <span className={`setScope ${tag.tone} ${tag.spin ? "mirrorSpin" : ""}`} data-scope={scope} data-sync={tag.state}
@@ -110,6 +107,15 @@ export const SectionLookContext = React.createContext("flat");
 // what is lost.
 // `tag`: a uiTag after the title (Backups › Backup destinations' admin tag, a far
 // computer's Connected or Offline), so the title stays the section's name.
+// `chip`: what the section's chip in the pane's index says beside its
+// title ({count, tone, title, short}: Server's Log, its errors in red),
+// written on the header for the index to read (PaneIndex.jsx).
+// `fold` ({open, onToggle, disabled, still}): a section that folds (the
+// Keyboard pane's groups): its title, with its `tag`, is the button that
+// folds it, the line's width, the chevron at its end; its card unfolds
+// under it (Collapse, `still` at once), and header and card stand in one
+// column whose gap folds with the card. `disabled` shows it open, the
+// button inert (a narrowed list).
 // In a card the header (`.setSection.card`, the jump target, data-setting
 // on it) is followed by the card (`.setGroup`) holding the children; `plain`
 // keeps the card's header but not the card, for a widget that is its own
@@ -123,14 +129,25 @@ export const SectionLookContext = React.createContext("flat");
 // `density="media"`: a card of media rows (connections, people) that also
 // holds setting rows: those take the media lead (their words on S2m), so
 // every row of the card stands on one text line.
-export function Section({ title, tag, scope, prefs, action, guide, tone, plain = false, density, children }) {
+export function Section({ title, tag, scope, prefs, action, guide, tone, chip, fold, plain = false, density, children }) {
   const danger = tone === "danger";
   const card = React.useContext(SectionLookContext) === "card";
   const id = React.useId();
+  const bodyId = React.useId();
   const named = !!(title || tag);
+  const shown = !fold || fold.open || fold.disabled;
   const head = !title && !tag && !scope && !action ? null : (
-    <div className={`setSection${card ? " card" : ""}${danger ? " danger" : ""}`} data-setting={title}>
-      {named ? <h3 className="setSectionLabel" id={id}>{title}{tag}</h3> : <span className="setSectionLabel" />}
+    <div className={`setSection${card ? " card" : ""}${danger ? " danger" : ""}`} data-setting={title}
+      data-index-count={chip?.count ?? undefined} data-index-tone={chip?.tone || undefined}
+      data-index-title={chip?.title || undefined} data-index-short={chip?.short || undefined}>
+      {named ? (
+        <h3 className="setSectionLabel" id={id}>
+          {fold ? (
+            <button type="button" className="setFoldBtn" aria-expanded={shown} aria-controls={bodyId} disabled={fold.disabled}
+              onClick={fold.onToggle}>{title}{tag}<Chevron open={shown} dir="right" /></button>
+          ) : <>{title}{tag}</>}
+        </h3>
+      ) : <span className="setSectionLabel" />}
       {card ? null : <span className="setSectionRule" />}
       {scope ? <ScopeTag scope={scope} prefs={prefs} /> : null}
       {action}
@@ -139,8 +156,13 @@ export function Section({ title, tag, scope, prefs, action, guide, tone, plain =
   const rows = !card ? (danger ? <div className="setDangerBox">{children}</div> : children)
     : plain || !React.Children.toArray(children).length ? children
       : <div className={`setGroup${danger ? " danger" : ""}${density ? ` ${density}` : ""}`}
-        {...(head && named ? { role: "group", "aria-labelledby": id } : {})}>{children}</div>;
-  const body = <>{head}{rows}</>;
+        {...(head && named && !fold ? { role: "group", "aria-labelledby": id } : {})}>{children}</div>;
+  const body = fold ? (
+    <div className="setFold" role="group" aria-labelledby={id}>
+      {head}
+      <Collapse open={shown} still={fold.still} id={bodyId}>{rows}</Collapse>
+    </div>
+  ) : <>{head}{rows}</>;
   return guide ? <div className="setSectionGroup" data-guide={guide}>{body}</div> : body;
 }
 

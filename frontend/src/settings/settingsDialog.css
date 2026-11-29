@@ -82,6 +82,13 @@
   min-width: 0;
   min-height: 0;
 }
+/* What stays at a pane's top while it scrolls (PaneIndex's bar, Keyboard's
+   bar): stuck 1 px past the scroller's top padding (a sticky box stops at
+   the padding edge), so nothing scrolls by above it, over the pane's own
+   surface; the component tells it is stuck by that pixel. A pane's other
+   sticky things stand under it: --set-stuck, where PaneIndex's stuck bar
+   ends. */
+.setStickyTop { position: sticky; top: calc(-1 * var(--set-pane-pad-top) - 1px); z-index: 3; background: var(--bg-surface); }
 .settingsPane, .settingsSearchLayer {
   padding: var(--set-pane-pad-top) max(var(--set-pane-pad-x), calc((100% - var(--set-pane-max)) / 2)) var(--set-pane-pad-bottom);
   display: flex;
@@ -126,10 +133,11 @@
 .setHead > .settingText { flex: 1 1 10rem; min-width: min-content; gap: 0; }
 .setHead .settingsPaneHint { font-size: var(--fs-sm); line-height: var(--lh-label); color: var(--text-secondary); text-wrap: pretty; }
 /* Free text in the pane's flow between cards (an intro, a notice) starts on
-   S1, as a section label does, 12 below what comes before; right under a
-   section's header it stands where that section's card would, the label
-   gap below it. */
-.settingsPane > :is(.settingsPaneHint, .setCaption) { margin: var(--layout-block-pad) 0 0; padding-inline: var(--layout-inset); line-height: var(--lh-caption); }
+   S0, the column's edge, as a section title does, 12 below what comes
+   before; right under a section's header it stands where that section's
+   card would, the label gap below it. A pane's own wrapper (Keyboard, the
+   snapshot browser) repeats the spacing, never an inset. */
+.settingsPane > :is(.settingsPaneHint, .setCaption) { margin: var(--layout-block-pad) 0 0; line-height: var(--lh-caption); }
 .settingsPane > .setSection.card + :is(.settingsPaneHint, .setCaption) { margin-top: 0; }
 
 /* --- tiles (Stat, StatText): what it is, its value, a line of detail ---
@@ -354,6 +362,22 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 :where(.settingsPane [data-landed]) { border-radius: var(--radius-md); }
+/* A section header stands on the column's edges, its title on S0: its mark
+   is drawn round it, a little outside, so the title keeps its line. */
+.settingsPane .setSection.card[data-landed] { position: relative; isolation: isolate; background: none; box-shadow: none; }
+.settingsPane .setSection.card[data-landed]::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--space-4));
+  z-index: -1;
+  border-radius: var(--radius-md);
+  transition: background-color 1200ms, box-shadow 1200ms;
+}
+.settingsPane .setSection.card[data-landed="on"]::before {
+  transition: none;
+  background-color: var(--accent-bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+}
 .settingsPane [data-setting][tabindex="-1"]:not([role]):focus { outline: none; }
 
 /* Appearance: comparable palette sketches, then the page and interface controls. */

@@ -21,25 +21,26 @@ test("signed out, guests and share views: the browser tag, a monitor and one wor
   assert.equal(tag.title, "Kept in this browser only.");
 });
 
-// At rest an account section draws no tag: no word, no icon, no sentence.
-const QUIET = (state) => [state, "", null, ""];
-const quietOf = (tag) => [...read(tag), tag.title];
+// At rest an account section says where its settings live, as a browser
+// section does: the word "account", a person (a cloud once synced), a sentence.
+const restOf = (tag) => [...read(tag), tag.title, tag.tone, tag.spin];
 
-test("before the first load or the server's answer: nothing to show", () => {
+test("before the first load or the server's answer: saved to the account", () => {
   for (const [l, remote] of [[undefined, null], [local("loading"), null], [local("loaded"), null]]) {
-    assert.deepEqual(quietOf(profileSyncState(l, remote, THEME)), QUIET("account"));
+    assert.deepEqual(restOf(profileSyncState(l, remote, THEME)), ["account", "account", "account", "Saved to your account.", "", false]);
   }
 });
 
-test("unlinked, or linked with the grant gone: saved here, and nothing shown at rest", () => {
-  const tag = profileSyncState(local("loaded", { awaitingCloud: THEME }), cloud({ state: "off" }, false), THEME);
-  assert.deepEqual([...quietOf(tag), tag.tone], [...QUIET("saved"), ""]);
-  assert.deepEqual(quietOf(profileSyncState(local("loaded"), cloud({ state: "off" }), THEME)), QUIET("saved"));
+test("unlinked, or linked with the grant gone: saved to the account on this server", () => {
+  const want = ["saved", "account", "account", "Saved to your account on this server.", "", false];
+  assert.deepEqual(restOf(profileSyncState(local("loaded", { awaitingCloud: THEME }), cloud({ state: "off" }, false), THEME)), want);
+  assert.deepEqual(restOf(profileSyncState(local("loaded"), cloud({ state: "off" }), THEME)), want);
 });
 
-test("synced with Gamma Cloud: nothing shown at rest", () => {
-  const tag = profileSyncState(local("loaded"), cloud({ state: "synced", at: "2026-09-24T14:37:00.000000Z" }), THEME);
-  assert.deepEqual([...quietOf(tag), tag.spin], [...QUIET("synced"), false]);
+test("synced with Gamma Cloud: the account's word with a cloud, and when", () => {
+  const at = "2026-09-24T14:37:00.000000Z";
+  const tag = profileSyncState(local("loaded"), cloud({ state: "synced", at }), THEME);
+  assert.deepEqual(restOf(tag), ["synced", "account", "cloud", `Synced with Gamma Cloud at ${fmtMoment(at)}`, "", false]);
 });
 
 test("a change to one name spins only the sections holding it, and says so", () => {

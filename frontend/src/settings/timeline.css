@@ -172,7 +172,7 @@
 .tlLayoutList { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .tlPanel {
   position: sticky;
-  top: var(--space-4);
+  top: calc(var(--set-stuck, 0px) + var(--space-4)); /* under the pane's index bar, once stuck */
   min-width: 0;
   padding: calc(var(--layout-block-pad) - 1px) calc(var(--layout-inset) - 1px);
   border: 1px solid var(--border-subtle);

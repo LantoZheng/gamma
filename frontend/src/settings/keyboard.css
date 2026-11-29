@@ -2,8 +2,9 @@
    grid (docs/dev/ui-design.md "Grid and alignment"). */
 
 /* The head and the bar under it stay at the top of the pane while the list
-   scrolls under them, on the pane's own surface; 1 px above the edge, as
-   the pane index sits. They hold every list control: the filter, the
+   scrolls under them (setStickyTop, the pane index's rule: reaching up into
+   the pane's top padding, at rest too, its content where it was, so no row
+   shows above it). They hold every list control: the filter, the
    views, Find by keys, and Reset all with the account's tag at the end.
    The bar reads as a pane head does: the tools the head gap under the
    title, the inset under them, then its one rule (its shadow, not the
@@ -11,14 +12,11 @@
    head's end, a field's width at most; on a narrow pane it goes under the
    title, the line's whole width, rather than squeeze it. */
 .keyBar {
-  position: sticky;
-  top: -1px;
-  z-index: 3;
   display: flex;
   flex-direction: column;
   gap: var(--layout-head-gap);
-  padding-block: 1px var(--layout-inset);
-  background: var(--bg-surface);
+  margin-top: calc(-1 * var(--set-pane-pad-top));
+  padding-block: calc(var(--set-pane-pad-top) + 1px) var(--layout-inset);
   box-shadow: 0 1px 0 var(--border-subtle);
 }
 .keyBar .setHead { padding-block-end: 0; margin-block-end: 0; border-block-end: 0; }
@@ -42,51 +40,27 @@
   .keyFinderShort { display: inline; }
   .keyFinder > .keyChip { min-width: 0; }
 }
-/* The clashes' warning under the bar: a line of the pane's flow on S1, 12
+/* The clashes' warning under the bar: a line of the pane's flow on S0, 12
    below the bar, as the kit sets one straight in a pane. */
-.keyboardPane > .settingsPaneHint { margin: var(--layout-block-pad) 0 0; padding-inline: var(--layout-inset); line-height: var(--lh-caption); }
+.keyboardPane > .settingsPaneHint { margin: var(--layout-block-pad) 0 0; line-height: var(--lh-caption); }
 
-/* The groups are the list's headings, each a section's header line: its
-   label on S1 in the label style every section's label has (app.css's
-   shared label rule styles .keyGroupLabel), how many it holds after it,
-   its note and the chevron ending on E1; a button that folds its card,
-   the label gap above the card (the gap Collapse folds), the section gap
-   between groups. While the list is narrowed the heading folds nothing
-   (disabled) and reads as a label. */
+/* The groups are folding Sections (the kit's `fold`: the title on S0 the
+   button that folds the card, settings.css): how many each holds after
+   its title, its note at the line's end before the chevron; the head gap
+   from the bar to the first, the section gap between them. While the list
+   is narrowed the title folds nothing (disabled) and reads as a title. */
 .keyGroups { display: flex; flex-direction: column; flex-shrink: 0; min-width: 0; margin-top: var(--layout-head-gap); }
-.keyGroup { display: flex; flex-direction: column; flex-shrink: 0; min-width: 0; gap: var(--layout-label-gap); }
-.keyGroup + .keyGroup { margin-top: var(--layout-section-gap); }
-.keyGroupHead {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: var(--layout-label-line);
-  padding: 0 var(--layout-inset);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text-secondary);
-  font-family: inherit;
-  font-size: var(--fs-xs);
-  line-height: var(--lh-caption);
-  text-align: start;
-  cursor: pointer;
-  transition: background-color var(--dur-fast);
-}
-.keyGroupHead:hover:not(:disabled) { background: var(--bg-hover); }
-.keyGroupHead:disabled { cursor: default; opacity: 1; }
-.keyGroupHead > .turnChev { color: var(--text-muted); flex-shrink: 0; }
-.keyGroupHead > :is(.keyGroupNote, .turnChev) { margin-inline-start: auto; }
-.keyGroupHead > .keyGroupNote + .turnChev { margin-inline-start: 0; }
+.keyGroups > .setFold:first-child > .setSection.card { margin-top: 0; }
+.setFoldBtn > .keyGroupNote { margin-inline-start: auto; }
+.setFoldBtn > .keyGroupNote + .turnChev { margin-inline-start: 0; }
 /* The count and the note in the tag voice; on the head's hover fill a step
    brighter. */
 .keyGroupCount, .keyGroupNote { font-size: var(--fs-2xs); line-height: var(--lh-caption); font-weight: 500; color: var(--text-hint); font-variant-numeric: tabular-nums; }
-.keyGroupHead:hover:not(:disabled) > :is(.keyGroupCount, .keyGroupNote) { color: var(--text-secondary); }
+.setFoldBtn:hover:not(:disabled) > :is(.keyGroupCount, .keyGroupNote) { color: var(--text-secondary); }
 
 /* The group's rows in one card, as a Section's are: the card's rows
    (`setRows`, settings.css) give the inset, the hairlines from their text,
-   the quiet icons and no hover fill, since only the chord takes a click;
+   the quiet icons and the hover fill;
    `compact` makes them a compact list's (--layout-row-compact high at
    least, the label regular). */
 .keyCard {

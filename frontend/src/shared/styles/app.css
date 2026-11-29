@@ -183,7 +183,7 @@
    h3; the search results' pane names are sections too) and the rail's
    group captions are ones too. */
 :where(.dockGrip, .homeListLabel, .pinnedLabel, .carouselLabel, .popoverLabel, .popoverSection,
-  .searchSection, .ctxMenuLabel, .slashMenuTitle, .refPopupHead, .keyGroupLabel, .quickOpenSection, .inkOptCaption, .tlHead,
+  .searchSection, .ctxMenuLabel, .slashMenuTitle, .refPopupHead, .quickOpenSection, .inkOptCaption, .tlHead,
   .setSectionLabel, .settingsNavGroup) {
   font-size: var(--fs-xs);
   font-weight: 600;

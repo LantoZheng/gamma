@@ -35,9 +35,9 @@
 }
 
 /* Your styles, a plain section: Add style… on its header line, ending on
-   E1; the box of styles, its head holding the filter once there is one;
+   E0; the box of styles, its head holding the filter once there is one;
    under the box what went wrong with it and the credit, lines of the
-   pane's flow (the kit puts them on S1, 12 below what comes before). */
+   pane's flow (the kit puts them on S0, 12 below what comes before). */
 .citeCredit a { color: inherit; text-decoration: underline; }
 
 /* Add a citation style: the search, and 12 under it its results in a card

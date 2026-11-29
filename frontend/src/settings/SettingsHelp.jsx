@@ -52,6 +52,7 @@ export function HelpPane({ value, tours }) {
       </Section>
       <LogBox
         title={t("This browser's log")}
+        scope="browser"
         description={t("Since this tab opened; a problem report attaches it")}
         entries={entries}
         emptyText={t("Nothing logged since this tab opened; a problem report attaches this log")}

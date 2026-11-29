@@ -1194,11 +1194,12 @@ export async function settingsScenarios(env) {
       const tag = (title) => page.locator(`.settingsPane .setSection[data-setting="${title}"] .setScope`);
       const sync = (title) => tag(title).getAttribute("data-sync");
       // a password account without Gamma Cloud: saved on this server, and
-      // at rest an account section shows no tag at all (every account
-      // section would say the same; Account & sync says it once)
+      // at rest an account section says so, as a device section says it
+      // stays with the browser: a person and one word
       await until(() => sync("Theme").then((v) => v === "saved"));
-      assertEq(await tag("Theme").isVisible(), false, "no tag at rest");
-      assertEq(await tag("Theme").locator("svg").count(), 0);
+      assertEq(await tag("Theme").innerText(), "account", "every section of preferences says where they live");
+      assertEq(await tag("Theme").locator("svg").count(), 1);
+      assert((await tag("Theme").getAttribute("aria-label")).startsWith("Account setting. Saved to your account"), "and names it");
       // a device section stays with the browser: a monitor and one word
       assertEq(await sync("Interface"), "browser");
       assertEq(await tag("Interface").innerText(), "browser");
@@ -4027,9 +4028,11 @@ export async function settingsScenarios(env) {
       await until(async () => (await find.inputValue()) === "settings-user", { what: "the list searched for the admin's account" });
       await until(() => page.locator(".settingsPane .usersList .aiProvRow").count().then((n) => n === 1), { what: "the one account it finds" });
       await find.fill("");
-      // no section index: the tiles and the headings lead, and a tile's word
-      // leads to one place (Guest accounts: the list on its Guests)
-      assertEq(await page.locator(".settingsPane .paneIndex").count(), 0, "Users has no section index");
+      // the pane head's index lists the pane's sections, as every pane with
+      // three or more has it; a tile's word leads to one place (Guest
+      // accounts: the list on its Guests)
+      const usersChips = await page.locator(".settingsPane .paneIndex .paneIndexChip").allInnerTexts();
+      assert(["Accounts", "Sign-in", "Reports"].every((name) => usersChips.includes(name)), `Users' index: ${usersChips.join(", ")}`);
       const facets = page.locator(".settingsPane .usersList .scrollBoxHead .segGroup");
       await page.locator(".settingsPane .usersStats").getByRole("button", { name: /^Guest accounts: / }).click();
       await until(async () => (await facets.getByRole("button", { name: /^Guests/ }).getAttribute("aria-pressed")) === "true",
@@ -4078,15 +4081,19 @@ export async function settingsScenarios(env) {
       await newShared.getByRole("button", { name: "Cancel", exact: true }).click();
       await newShared.waitFor({ state: "detached" });
       await nav(page, "Server").click();
-      // the overview: six tiles straight under the index (no heading saying
-      // Overview again), each but Uptime a way to what it sums up
+      // the overview: six tiles under their heading (the index's first chip),
+      // each but Uptime a way to what it sums up
       const overview = page.locator(".settingsPane .setStats");
       await until(() => overview.locator(".setStatText").count().then((n) => n === 6), { what: "the overview's six tiles" });
       // the release check is off for the isolated backend: no Latest version
       // row with nothing to act on; the Version tile says so and is a reading
       await overview.locator(".setStatText", { hasText: "Update checks off" }).waitFor();
       assertEq(await overview.locator(".setStatBtn").count(), 4, "every tile but Uptime and Version (no check to run) leads somewhere");
-      assertEq(await page.locator('.settingsPane .setSection[data-setting="Overview"]').count(), 0, "no Overview heading");
+      assertEq(await page.locator('.settingsPane .setSection[data-setting="Overview"] + .setStats').count(), 1, "the tiles under their heading");
+      // the index is the pane's sections, drawn by the pane head: Overview first, Log last
+      const chips = await page.locator(".paneIndex .paneIndexChip").allInnerTexts();
+      assertEq(chips[0], "Overview", "the index starts at the overview");
+      assert(/^Log/.test(chips[chips.length - 1]), `the index ends at the log: ${chips.join(", ")}`);
       assertEq(await row(page, "Latest version").count(), 0, "no update row while the check is off");
       // the server's version and its address in one section
       await page.locator('.settingsPane .setSection[data-setting="This server"] + .setGroup [data-setting="Public server URL"]').waitFor();
@@ -4118,6 +4125,17 @@ export async function settingsScenarios(env) {
       // The pane's index leads to a section: the chip focuses its header.
       await page.locator(".paneIndex").getByRole("button", { name: "Data safety", exact: true }).click();
       await until(() => focused(page.locator('.settingsPane .setSection[data-setting="Data safety"]')), { what: "the index's jump to Data safety" });
+      // A jump from another pane lands its header under the index, not behind it: the bar comes with the
+      // pane's sections, a render after the jump (Help's Server log → Server › Log)
+      await nav(page, "Help & diagnostics").click();
+      await row(page, "Server log").getByRole("button", { name: "Open in Server" }).click();
+      const logHead = page.locator('.settingsPane .setSection[data-setting="Log"]');
+      await until(() => focused(logHead), { what: "Help's jump to the Log" });
+      await until(async () => {
+        const bar = await page.locator(".settingsPane .paneIndex").boundingBox();
+        const head = await logHead.boundingBox();
+        return !!bar && !!head && head.y >= bar.y + bar.height - 1;
+      }, { what: "the Log header below the index bar, not under it" });
       assertNoProblems(page);
     } finally { await ctx.close(); }
   });

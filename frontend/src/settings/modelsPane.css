@@ -72,12 +72,12 @@ button.aiConnModel:disabled { cursor: default; }
   .aiConnActions { grid-column: 2; margin-top: var(--space-4); }
 }
 
-/* The first run, a plain section in the pane's flow: a lead line on S1
-   over every way to connect, each group's caption on S1 too, the tiles
-   and the filter spanning the pane's column. */
-.aiConnLead { margin: 0; padding-inline: var(--layout-inset); font-size: var(--fs-sm); line-height: var(--lh-label); color: var(--text-secondary); }
+/* The first run, a plain section in the pane's flow: a lead line on S0
+   over every way to connect, each group's caption on S0 too (the column's
+   edge, as the section titles), the tiles and the filter spanning the
+   pane's column. */
+.aiConnLead { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-label); color: var(--text-secondary); }
 .settingsPane > .aiConnServices { margin-top: var(--layout-block-pad); }
-.settingsPane > .aiConnServices .aiServiceCaption { padding-inline-start: var(--layout-inset); }
 .aiConnServices { display: flex; flex-direction: column; gap: var(--layout-inset); min-width: 0; }
 .aiConnServiceSearch { flex: none; max-width: none; }
 .aiConnModelSearch { max-width: none; }

@@ -30,8 +30,9 @@
 .setSectionGroup { display: flex; flex-direction: column; }
 
 /* A Section in the Settings dialog's panes (SectionLookContext "card"): its
-   header one line of --layout-label-line, its label (an h3) on S1, its tag
-   and actions ending on E1, 8 apart; --layout-label-gap above its card,
+   header one line of --layout-label-line on the pane column's lines, its
+   label (an h3, the pane section title: 14/600) on S0, the card's edge,
+   its tag and actions ending on E0, 8 apart; --layout-label-gap above its card,
    --layout-section-gap below the block before (a pane head's hairline:
    the head gap). The card (role="group", named by the label) holds the
    rows, a quiet fill and a hairline edge on the pane's column. What else
@@ -42,12 +43,47 @@
   height: var(--layout-label-line);
   flex-shrink: 0; /* a long pane's flex column would squeeze the line to its label */
   margin: var(--layout-section-gap) 0 var(--layout-label-gap);
-  padding: 0 var(--layout-inset);
   scroll-margin-top: var(--set-landing, var(--layout-pane-top));
 }
 :is(.setHead, .paneIndex) + :is(.setSection.card, .settingsPaneHint),
 :is(.setHead, .paneIndex) + .setSectionGroup > .setSection.card:first-child { margin-top: 0; }
-.setSection.card .setSectionLabel { flex: 1 1 auto; min-width: 0; line-height: var(--lh-caption); }
+.setSection.card .setSectionLabel { flex: 1 1 auto; min-width: 0; font-size: var(--fs-md); line-height: var(--lh-label); }
+/* A section that folds (Section's `fold`): header and card in one column
+   whose gap, the label gap, Collapse folds with the card; its title the
+   button that folds it, the line's width, the chevron at its end, its hover
+   fill drawn a little outside the line so the title keeps S0. The button
+   takes the title's size through the control reset's 1em, scaled once. */
+.setFold { display: flex; flex-direction: column; flex-shrink: 0; min-width: 0; gap: var(--layout-label-gap); }
+.setFold > .setSection.card { margin-bottom: 0; }
+.setFoldBtn {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--layout-label-line);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.setFoldBtn::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--space-4));
+  z-index: -1;
+  border-radius: var(--radius-sm);
+  transition: background-color var(--dur-fast);
+}
+.setFoldBtn:hover:not(:disabled)::before { background: var(--bg-hover); }
+.setFoldBtn:disabled { cursor: default; opacity: 1; }
+.setFoldBtn > .turnChev { flex-shrink: 0; margin-inline-start: auto; color: var(--text-muted); }
 .setGroup {
   display: flex;
   flex-direction: column;
@@ -108,12 +144,28 @@
    keeps one text line. */
 .setGroup.media > :is(.setRow, .listMotion > .setRow) { --set-icon-col: var(--layout-media); --set-rule-at: calc(var(--layout-text-media) - 1px); }
 .setGroup.media > :is(.setRow, .listMotion > .setRow) > .setIcon { width: var(--layout-media); justify-content: center; }
-/* At any depth in a card (a widget's own rows too) a row is quiet: no hover
-   fill, its icon a muted glyph without a tile (below), since only its
-   control takes a click; a row that is itself the control (a <label>)
-   keeps its hover. A widget that wants its rows otherwise says so in its
-   own stylesheet. */
-:is(.setGroup, .setRows) :is(.settingRow, div.aiProvRow):hover { background: none; }
+/* At any depth in a card (a widget's own rows too) a row under the pointer
+   takes the shared hover fill (.settingRow, .aiProvRow in app.css), as rows
+   did before cards, and its glyph a step brighter (below). The fill runs
+   edge to edge in the card: square, with the card's corners where the row
+   is the card's first or last (a nested last row starts indented, so only
+   its far corner is the card's), as a scroll box straight in a card takes
+   them for its rows. A widget that wants its rows otherwise says so in its
+   own stylesheet (Appearance's and Toolbars' rows have no fill). */
+.setGroup { --set-card-radius: calc(var(--radius-lg) - 1px); }
+:is(.setGroup, .setRows) :is(.settingRow, div.aiProvRow) { border-radius: 0; }
+.setGroup > :is(.settingRow, .aiProvRow, .scrollBox):first-child,
+.setGroup > .listMotion:first-child > :is(.settingRow, .aiProvRow):first-child {
+  border-start-start-radius: var(--set-card-radius);
+  border-start-end-radius: var(--set-card-radius);
+}
+.setGroup > :is(.settingRow, .aiProvRow, .scrollBox):last-child,
+.setGroup > .listMotion:last-child > :is(.settingRow, .aiProvRow):last-child {
+  border-end-start-radius: var(--set-card-radius);
+  border-end-end-radius: var(--set-card-radius);
+}
+.setGroup > .setSubRows:last-child > .settingRow:last-child,
+.setGroup > .collapse:last-child > .collapseBody > .setSubRows > .settingRow:last-child { border-end-end-radius: var(--set-card-radius); }
 :is(.setGroup, .setRows, .setGroup > .collapse > .collapseBody) > .setSubRows { gap: 0; padding-inline-start: calc(var(--layout-text) - var(--layout-inset)); }
 /* What else sits in a card starts on S1: a text block (a note, a caption,
    a notice, a table) 12 above and below, a media block (`setMedia`: a
@@ -166,13 +218,14 @@
 }
 .settingRow:hover .setIcon { color: var(--text-secondary); border-color: var(--border-hover); }
 /* In a card (above) the icon is a muted glyph at the start of its slot,
-   at rest and under the pointer, on the label's line: a row with a hint
+   a step brighter under the pointer, on the label's line: a row with a hint
    (Row's hasHint) holds its slot and words at its top, so the glyph stays
    with its label however the row grows. The glyph follows the interface
    size, as a control's does. */
 :is(.setGroup, .setRows) .setRow > .setIcon,
 .setGroup > .setAccList .setIcon,
 .settingsSearchResult > .setIcon { width: auto; height: var(--lh-label); justify-content: flex-start; background: none; border: 0; border-radius: 0; color: var(--text-muted); }
+:is(.setGroup, .setRows) .settingRow:hover > .setIcon { color: var(--text-secondary); }
 :is(.setGroup, .setRows) .setRow.hasHint > :is(.setIcon, .settingText) { align-self: start; }
 :is(.setHeadIcon, :is(.setGroup, .setRows) .setRow > .setIcon) > svg { width: var(--glyph-md); height: var(--glyph-md); }
 /* A row with no icon (a dialog's switch) gives up the icon's column rather
@@ -554,7 +607,6 @@
 .setRow > :last-child { min-width: 0; max-width: 100%; }
 .setRow > .unitInput { width: 130px; }
 .setScope { display: inline-flex; align-items: center; gap: var(--space-2); margin-inline-start: var(--space-4); font-size: var(--fs-2xs); line-height: var(--lh-caption); color: var(--text-hint); font-weight: 500; min-width: 0; text-align: end; cursor: default; } /* the tag role */
-.setScope[hidden] { display: none; } /* an account section at rest (ScopeTag) */
 .setScope svg { flex-shrink: 0; }
 .setScope.error { color: var(--danger); }
 .setControlGroup { border: 0; padding: 0; margin: 0; min-width: 0; display: inline-flex; align-items: center; gap: var(--space-4); }

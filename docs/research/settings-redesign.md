@@ -81,9 +81,12 @@ Five rules, now in ui-design.md and the settings primitives:
   Zotero account to Workspaces › Zotero, the search every account shares
   to Server › Online services, Enter makes to Reading › Notes, the read
   window to Chat, storage to Account › Storage alone.
-- **Quiet chrome**: sections are grouped cards with the label above; the
-  account tag shows only when it has something to say (saving, not saved,
-  not synced) and "browser" marks a device's section.
+- **Quiet chrome**: sections are grouped cards with the label above, and
+  a section's tag is one small muted word and glyph: "account" or
+  "browser" says where its preferences live, and saving, not saved or not
+  synced what is happening to them. (The redesign first showed the
+  account tag only when it had something to say; after the merge every
+  section of preferences says where they live, below.)
 
 The widgets: the snapshot browser (a workspace selector with counts and
 state, a git-style timeline with a dot per snapshot by kind, a detail
@@ -95,7 +98,9 @@ the selected button, dragging between bar, panes and tray, keyboard moves
 and a live region), the same for the viewer strip and the page header;
 the shortcut browser (find by pressing keys, changed and clashing views,
 folding groups); task rows instead of the backup table; the Server
-overview's six tiles and its section index (`PaneIndex`); Usage's metric
+overview's six tiles; the section index (`PaneIndex`), first Server's
+alone and after the merge drawn by every pane head over three sections
+or more; Usage's metric
 tiles as the chart's tabs and one period for everything; a profile page
 for Account with one storage view split by workspace; a searchable,
 faceted account list with one editor.
@@ -119,10 +124,13 @@ The standard that replaced it is in
 - **Unit and tokens.** A 4 px unit, and layout tokens that scale with the
   text size (`--layout-inset` 16, `-text` 48, `-text-media` 60, `-row`
   52, `-form-label` 160, …).
-- **Lines from a card's border box.** S1 at the inset takes section
-  labels, icons and free text. S2 takes row text and hairlines, and each
-  nested level is one step further in. S2m takes a media row's words. E1
-  takes controls.
+- **Lines from a card's border box.** S0 and E0, the card's edge, take
+  what stands in the pane's flow: section titles and their actions, free
+  text and the index's first chip. S1 at the inset takes icons and text
+  in a card. S2 takes row text and hairlines, and each nested level is
+  one step further in. S2m takes a media row's words. E1 takes controls.
+  (The second round put section labels and free text on S1; after the
+  merge they moved to S0, below.)
 - **One rhythm.** Label line 32, then 4, then the card, then 24 to the
   next label.
 - **Type roles.** Each kind of text (pane title, row label, hint, tile
@@ -163,6 +171,34 @@ their findings changed the kit rather than single panes:
 - **Startup CSS.** The dialog's own rules moved to a lazy stylesheet,
   which took startup CSS from 468 to about 2,600 Brotli bytes under its
   ceiling.
+
+## After the merge
+
+The owner's follow-ups on 2026-11-28:
+- **Rows darken under the pointer again.** A card's row takes the shared
+  hover fill edge to edge, the card's corners on its first and last row;
+  Appearance's and Toolbars' rows keep none, as before the redesign.
+- **Section titles on the card's edge.** A pane's section title starts on
+  S0 and is 14 px (`--fs-md` / 600), its tag and actions ending on E0;
+  free text in the pane and the index's first chip moved to S0 with it.
+  A flat section's label (a dialog's, a popover's) keeps 12 px. The probe
+  checks the new lines.
+- **Every preference section shows where it lives.** An account section
+  says "account" at rest (a person, or a cloud once synced with Gamma
+  Cloud), as a browser section says "browser".
+- **The section index on every long pane.** `PaneHead` draws it for every
+  pane with three sections or more, read from the pane's own section
+  headers; a section's `chip` gives its count. Server's Overview tiles
+  took a heading, the index's first chip, and Toolbars no longer lists
+  its sections by hand.
+
+A review of those changes carried them further: Keyboard's groups became
+the kit's section header (title on S0, the fold button filling the
+line), and Keyboard keeps no index, since its own bar already sticks;
+`PaneOverview` gives Server's and Users' tiles one Overview section;
+and one sticky rule, `setStickyTop`, holds both the index bar and
+Keyboard's bar, the index publishing `--set-stuck` for what sticks under
+it.
 
 ## Weighed and left
 

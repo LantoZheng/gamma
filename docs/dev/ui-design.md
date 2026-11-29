@@ -108,9 +108,9 @@ block) uses `--bg-selected`.
   | Token | px | Job |
   |---|---|---|
   | `--fs-2xs` | 11 | captions, badges, kind labels, key caps, tags and counts — nothing smaller (12 in a Chinese interface) |
-  | `--fs-xs` | 12 | meta, hints, section labels, tabs, compact (`sm`) buttons |
+  | `--fs-xs` | 12 | meta, hints, a flat section's label (dialogs, popovers), tabs, compact (`sm`) buttons |
   | `--fs-sm` | 13 | the default: buttons, menus, dialog fields |
-  | `--fs-md` | 14 | list rows, the settings rail, a setting row's label, text fields, chat messages (times `--text-scale`) |
+  | `--fs-md` | 14 | list rows, the settings rail, a setting row's label, a Settings pane's section title, text fields, chat messages (times `--text-scale`) |
   | `--fs-body` | 15 | the notes' reading text (times `--text-scale`), a dialog's title |
   | `--fs-lg` | 17 | section titles, a tile's value |
   | `--fs-xl` | 20 | the page title, a Settings pane's title |
@@ -145,7 +145,7 @@ block) uses `--bg-selected`.
   | An empty list's line (`Empty` in a card) | `--fs-md` / `--lh-label` / 400 / `--text-secondary`, its second line the hint |
   | Field label (a dialog's `Field`) | `--fs-sm` / `--lh-label` / 600 / primary |
   | Data line (a timeline's, a log's, a storage breakdown's) | the subject `--fs-sm` / `--lh-label` / 400 / primary (a log's message `--fs-xs` / `--lh-caption` secondary, a toned one primary); its time, size and meta `--fs-xs` / `--lh-caption` / hint; a timeline's day `--fs-2xs` / `--lh-caption` / hint |
-  | Section label (`h3`) | `--fs-xs` / `--lh-caption` / 600 / `--text-secondary` |
+  | Pane section title (a card section's `h3`) | `--fs-md` / `--lh-label` / 600 / `--text-secondary`; a flat section's label (a dialog's, a popover's) keeps `--fs-xs` / `--lh-caption` / 600 |
   | Hint, caption, instruction, a tile's detail, a list's foot, a dialog's hint line (`.reportModalHint`) | `--fs-xs` / `--lh-caption` / 400 / `--text-hint` |
   | Tile label, a control's caption (Toolbars' *Preview* before its `Segmented`) | `--fs-xs` / `--lh-caption` / 500 / `--text-secondary` |
   | Sub-group caption inside a card (a card's sub-group, a tray's head) | `--fs-xs` / `--lh-caption` / 600 / `--text-hint`, at S2, 16 above and 4 below |
@@ -236,13 +236,13 @@ inherited, so it stays right inside a control
 
 | Token | 100 % | Role |
 |---|---|---|
-| `--layout-inset` | 16 | S1 and E1: a card's content from its outer edge, the section label, a row's icon, anything in a card that is not a row; the same on every width |
+| `--layout-inset` | 16 | S1 and E1: a card's content from its outer edge, a row's icon, anything in a card that is not a row; the same on every width |
 | `--layout-icon` | 20 | a row's leading icon slot, its 16 px glyph at the slot's start, not centred |
 | `--layout-media` | 32 | a media row's leading avatar or provider mark |
 | `--layout-gutter` | 12 | between columns (icon, text, control), tiles, a list and its aside |
 | `--layout-text` | 48 | S2, inset + icon + gutter: a row's label and hint, the hairlines between rows, a nested row's icon |
 | `--layout-text-media` | 60 | S2 of a media list, inset + media + gutter; every row of one list takes one leading kind |
-| `--layout-label-line` | 32 | a section header's line, a fixed height with or without actions: the label and the actions centred on it, the actions ending on E1 |
+| `--layout-label-line` | 32 | a section header's line, a fixed height with or without actions: the label and the actions centred on it, the label from S0, the actions ending on E0 |
 | `--layout-label-gap` | 4 | a header line to its card |
 | `--layout-section-gap` | 24 | a card, or a row of tiles, to the next header line |
 | `--layout-head-gap` | 16 | a pane head's hairline to the first block |
@@ -268,19 +268,22 @@ than the space around it, by design.
 for its end, and measured from a card's outer (border-box) edge:
 
 - **S0 and E0**, the pane column. Every card, row of tiles, `PaneIndex` bar
-  and widget frame spans it, and the `PaneHead`'s icon stands on S0.
-- **S1**, 16 in: a section label, a row's icon (its glyph box starts
-  there), the first character of anything in a card that is not a row (a
-  note, a caption, a chart's axis, a widget's content), a `ScrollBox`'s
-  head and foot, a table's first column, and free text in the pane
-  between cards (an intro line, a notice).
+  and widget frame spans it, and the `PaneHead`'s icon stands on S0. What
+  stands in the pane's flow rather than in a card is on the column's lines
+  too: a section header's label starts on S0 and its tag and actions end
+  on E0, free text between cards (an intro line, a notice) starts on S0,
+  and a `PaneIndex`'s first chip's box starts on S0.
+- **S1**, 16 in: a row's icon (its glyph box starts there), the first
+  character of anything in a card that is not a row (a note, a caption, a
+  chart's axis, a widget's content), a `ScrollBox`'s head and foot, a
+  table's first column.
 - **S2**, 48 in: a row's label and hint, the hairlines between rows, a
   nested row's icon. A media list's S2 is 60.
 - **Nested rows** are rows again: a nested row's S1 is its parent's S2, so
   its icon is at 48 and its text and hairline at 80, with no hairline
   between the parent and its first nested row.
-- **E1**, 16 from the end: the end of every row control, a section
-  header's actions, a table's last column, a widget's toolbar.
+- **E1**, 16 from the end: the end of every row control, a table's last
+  column, a widget's toolbar.
 - The card's 1 px border sits inside the inset. Its content padding is
   `calc(var(--layout-inset) - 1px)`, and a hairline starts
   `calc(var(--layout-text) - 1px)` into its row's padding box, so what is
@@ -301,7 +304,7 @@ for its end, and measured from a card's outer (border-box) edge:
 ```
 S0  S1      S2      S2 of a nested row                    E1   E0
 0   16      48      80                                     |    |
-    Section label                                   [Action]        header line: 32
+Section title                                               [Action]   header line: 32
                                                                     4
 +---------------------------------------------------------------+   the card: S0 to E0
 |   [i]     Row label                              [control]    |   setting row: min 52
@@ -313,7 +316,7 @@ S0  S1      S2      S2 of a nested row                    E1   E0
 |   A note or a caption starts on S1                            |   text block: 12 above, 12 below
 +---------------------------------------------------------------+
                                                                     24
-    Next section                                                    the next header line
+Next section                                                        the next header line
 ```
 
 **Vertical rhythm.** From a pane's head down: its hairline, 16, the first
@@ -336,8 +339,8 @@ header at `--layout-pane-top` (`scroll-margin-top`, block start).
 - `PaneHead`: a 32 px icon tile on S0, 12 to the title (which is at S0 +
   44), the title and the description in their type roles, 16 below the
   head, its hairline, then `--layout-head-gap`.
-- A section header: its fixed line, the label on S1, the actions ending on
-  E1 and 8 apart.
+- A section header: its fixed line, the label on S0, the actions ending on
+  E0 and 8 apart.
 - A card: its border box on S0 and E0, `--radius-lg`, its content on the
   lines above.
 - A row in a card: `grid-template-columns: var(--layout-icon) minmax(0,
@@ -363,10 +366,11 @@ header at `--layout-pane-top` (`scroll-margin-top`, block start).
   subgrid`), so a label that wraps moves its row's values down together,
   and the chevron or the filter mark 12 from the top and 16 from the end.
   A row of four tiles is four, two or one, never three over one.
-- `ScrollBox`, `LogBox`, `Timeline`, `PaneIndex`, `SearchSelect`, `Empty`
-  and `FormNotice` keep to the same lines: heads and feet on S1 and E1,
-  lines on S1 and S2, and an `Empty` in a card reads as a row (its icon on
-  S1, its words on S2).
+- `ScrollBox`, `LogBox`, `Timeline`, `SearchSelect`, `Empty` and
+  `FormNotice` keep to the same lines: heads and feet on S1 and E1, lines
+  on S1 and S2, and an `Empty` in a card reads as a row (its icon on S1,
+  its words on S2). A `PaneIndex` is in the pane's flow: its bar spans S0
+  to E0 and its first chip's box starts on S0, the section titles' edge.
 - A dialog (every `.reportModal`: a `SubDialog`, the confirm box, a plain
   modal): 24 of padding (16 under 36rem), its title and hint line in their
   type roles, 12 between blocks and 24 above the buttons, which stand 8
@@ -388,16 +392,20 @@ for, and a right-to-left language costs nothing.
 stylesheet under `settings/` at no raw space and every other one to its
 count. The browser step "settings: every pane keeps the layout grid"
 (`tests/e2e/gridProbe.mjs`, run by settings.mjs) measures each pane: the
-section labels and row icons on S1, the row text on S2 (60 in a media
-list, a parent's S2 for a nested row), the row controls ending on E1, the
-cards on S0 and E0, the header line 32 tall, 4 to its card and 24 from the
+section labels on S0 and their last action ending on E0, free text in the
+pane on S0, the row icons on S1, the row text on S2 (60 in a media list,
+a parent's S2 for a nested row), the row controls ending on E1, the cards
+on S0 and E0, the header line 32 tall, 4 to its card and 24 from the
 card to the next header, and every row at least its density; the rows of
 one card on one text line (S2 or S2m, never both), a frameless control by
 what it draws, the data lines (a timeline's, a log's, a table's, a storage
 breakdown's), a card that is one media row (Account's profile), a
+sticky pane top that holds the pane head (Keyboard's bar, a
+`.setStickyTop` with a `.setHead` in it) as the pane head, its icon on S0
+and the head gap measured from its bottom, a
 widget's own card (Toolbars' `.barCfg`: its blocks from S1 to E1), a
 two-column `.setSplit` as one flow box, and a `PaneIndex`'s first chip's
-words on S1. It reads the expected lines from the live `--layout-*`
+box on S0. It reads the expected lines from the live `--layout-*`
 values, within half a pixel times the Interface size, over every pane at
 100 %, the densest (Server, Appearance, Tools & permissions, Usage) at
 160 %, two in Chinese, and every pane at 390 px (no horizontal overflow,
@@ -546,17 +554,18 @@ already exists. Bespoke CSS classes are for **layout only**.
 | `StateTag` ([shared/ui/StateTag.jsx](../../frontend/src/shared/ui/StateTag.jsx)) | a `uiTag` whose state changes while it is shown, a thread's turn of an agent (`comments.js` `turnChip`, on the thread and in the Comments window) and a work folder's agent at work in the page chip's card (`vaultState.js` `agentLine`), and a synced folder's keeper and sync on its row, card, Files window root and folder view heading (`vaultState.js` `folderKeeper`, `.keeperTag`): a spinner and `.shimmerText` while work is under way, its label through `MorphText`. `StateDetail` puts the state's `detail` (the agent's progress, why it failed, red then) on a line under what the tag is on, so nothing waits behind the tag's hover title. An agent at work is worded once, `vaultState.js` `agentWorking` ("Codex is working…", "Codex is working: Editing intro.tex"), which the desktop sync panel copies; an agent that cannot run is `.agentProblem` (`--warn`) wherever it is said, only the chosen agent's, but for the chat picker's "not ready" on each agent's row |
 | `FormNotice` ([SettingsKit.jsx](../../frontend/src/settings/SettingsKit.jsx)) | the one line a settings pane, a form or a dialog says what failed or wants care: `tone` `error` (the default, `--danger`, `role="alert"`), `warn` (`--warn`) or `info` (muted), a Try again button after the words where one helps; `role="status"` on a warning or a note that appears on its own (Server › Plan's grace period after a sync), so it is heard too. It sits in the section the thing happened in, just above the actions it came from; a success goes to the status pill, never a line. The sign-in pages have their boxed `LoginError` / `LoginNotice` instead ([Sign-in and status pages](#sign-in-and-status-pages)) |
 | `Stat` / `StatText` with `onClick` ([SettingsPaneKit.jsx](../../frontend/src/settings/SettingsPaneKit.jsx)) | a summary tile that leads to what it sums up (the section, the list filtered): a `<button>` in the tile's look, a quiet `ChevronRight` in its top corner at rest that steps forward on hover and focus, the hover fill and the focus ring of any control; its name is its label and value, then `actionLabel`. With `pressed` it is a filter tile (`aria-pressed`): off, a quiet ring sits in its corner, so a tile that filters differs at rest from one that only reads; on, the ring fills with a check and the tile takes the chosen look (`--bg-selected`, an `--accent` edge). Its edge is the choice's alone: a toned filter tile colours its value instead, so a warning never reads as chosen. A value may be parts, a toned part coloured (`[{text: "1 error", tone: "danger"}]`). Without `onClick` it stays a plain reading. A `data-setting` on it is the search and jump target (Usage's Shared tile); pressed tiles one of which is on at a time are a chart's tabs (Usage's Est. API spend, Tokens, Calls) |
+| `PaneOverview` ([SettingsPaneKit.jsx](../../frontend/src/settings/SettingsPaneKit.jsx)) | a pane's summary tiles (Server's, Users') as a plain `Section` titled "Overview", so the pane's index starts at it: the tiles one `.setStats` row, `status` (a loading line, a notice) standing in their place while they are read or could not be, the heading kept |
 | `ScrollBox` / `FilterField` ([settings/ScrollBox.jsx](../../frontend/src/settings/ScrollBox.jsx)) | every Settings list that can grow: past `boundAt` (8) lines a card of a bounded height (`maxHeight`, by default min(420 px, 55 % of the window); a fixed `height` for a log) that scrolls on its own, its overscroll contained, its top edge fading where there is more above (`useScrollEdges`, shared/ui/scrollEdges.js, a mask) and its bottom edge casting `--scroll-shade` with a firmer hairline at the cut where more waits below, in a dark theme too; a shorter list is as tall as it is, never a scroller inside the pane's. A `head` over it and a `foot` under it stay put, the foot's `count` saying "12 of 50" while a filter hides some, a polite live region. `FilterField` is the search box a list puts in its head once it passes about 8 items: the magnifier, an `aiKeyInput`, a × once something is typed; Escape clears it before it closes anything. `Marked` marks the typed words as the settings search does. Its fill is a section card's and its content is `setRows`, so `Row`s in it look as a card's (padded, hairlines from their text, quiet icons): a managed list of rows, Citations › Your styles or the glossary, sits in a `plain` section with the box as its card; straight in a section's card it gives up its frame and is the card's list |
 | `Timeline` / `TimelineDetail` ([settings/Timeline.jsx](../../frontend/src/settings/Timeline.jsx)) | a history, drawn as a git log draws one: one vertical `--border` rail through a column of dots, a dot per item toned by what it is (`accent` filled, `hollow` an accent ring, `warn` an amber diamond, `danger` a red ring, `muted` a dashed ring, `pending` a turning ring; a shape for each, not a colour alone), newest first under sticky month or day heads (the shared section label), one ~30 px line per item with a day column said only where the day changes, in a `ScrollBox`. It is a listbox: one line in the tab order, ↑↓ Home End PageUp PageDown move the selection, which is `--bg-selected` and enlarges its dot and scrolls into the box's view; lines rise in and leave as a row (`ListMotion`). `TimelineDetail` puts the selected item's `TimelinePanel` beside the list on a wide pane and unfolds it under its line (`Collapse`, a tinted well without a frame) on a narrow one, measured by its own width; with no item there is only its `empty` line, no count, legend or panel. Saved snapshots, server backups, a connection's changes |
 | `SearchSelect` ([settings/SearchSelect.jsx](../../frontend/src/settings/SearchSelect.jsx)) | a choice of one among many (workspaces, accounts, connections): a `MenuSelect` trigger (block by default) showing the choice's name, its muted detail and its status, whose `listbox(at)` menu lists the options under group headings, each with its glyph, a trailing detail ("31 · Nov 26") and a status (a spinner, an amber or a red dot), and past 8 options a `FilterField` at its top that narrows them as one types, the matches marked. The keys are the model menu's: ↑↓ go round, Enter picks, Escape closes, the focus in the search box |
-| `PaneIndex` ([settings/PaneIndex.jsx](../../frontend/src/settings/PaneIndex.jsx)) | a long Settings pane's sections as a slim bar of chips under its head, sticky at the pane's top (a hairline once stuck): the chip of the section in view lit by a pill that slides from chip to chip, a click scrolls the section up under the bar and focuses and marks its header, as a jump does; on a narrow pane the chips scroll sideways, never wrapping. One tab stop, ← → between the chips |
+| `PaneIndex` ([settings/PaneIndex.jsx](../../frontend/src/settings/PaneIndex.jsx)) | a long Settings pane's sections as a slim bar of chips under its head, drawn by `PaneHead` for every pane with at least `INDEX_MIN` (3) card sections, read from the pane's own section headers (`usePaneSections`, on the pane's first paint; `PaneHead index={false}` opts out: the search results' head, and Keyboard, whose own bar already sticks under its head), sticky at the pane's top by the shared `setStickyTop` rule (settingsDialog.css, which Keyboard's bar takes too; a hairline once stuck), publishing `--set-stuck` on the scroller so the pane's other sticky things (a tool table's head, a timeline's detail panel) stand under it: the chip of the section in view lit by a pill that slides from chip to chip, a click scrolls the section up under the bar and focuses and marks its header, as a jump does; on a narrow pane the chips scroll sideways, never wrapping. One tab stop, ← → between the chips |
 | `BarConfigurator` ([settings/BarConfigurator.jsx](../../frontend/src/settings/BarConfigurator.jsx)) | a bar configured on a live miniature of itself (Settings › Toolbars' Top bar and Viewer tools, [settings.md](settings.md#bars-order-and-modes)): a Preview `Segmented` (one pane, side by side, phone; or per viewer), the bar drawn in the app's surfaces with its fixed chrome muted and its items as chips (auto dashed with a dot, what the preview lacks faded), a `Caption` under it (how a chip moves, what a dashed or a faded one means while one is drawn), a dashed tray of the hidden ones (on the phone, More, with what the phone's bar has no room for kept apart), and the card of the selected chip (the first until another is picked), unframed under a hairline as the rest of the one card, with every edit a drag makes as labelled rows (Show, While side by side, each in the bar's one order, `bar.modesOf` / `bar.placesOf`; Position, "2 of 7" and an arrow button a place each way as `PositionRow`, which hand the focus to each other at an end). Each zone is a listbox, one tab stop, the arrows walk it and the focus selects; a chip drags between zones (`useDragOrder` `zones`, `bar.drop`), a zone that refuses it dimmed, each edit said in a live region. The frame is `data-frame`, never an app class name. `PageHeaderPreview` draws Toolbars › Page header's title row the same way, a picture only; Toolbars › Text highlighters draws its tiles in the same card (`.barCfg`), its Hidden zone the tray and its editor the card's rows |
 | `BudgetSlider` ([settings/BudgetSlider.jsx](../../frontend/src/settings/BudgetSlider.jsx)) | a text budget read in pages (Settings › Chat › What a message reads): a log-scaled native range over 100 … 1,000,000 characters that snaps to round numbers, "≈ 33 pages" beside it in a readout of one width (so the tracks of a card line up), and the exact characters in the kit's `UnitInput`, which commits on blur or Enter; no marks on the track (a preset is the row that sets it); the range says the pages and the characters, both controls named by `label`. The scale is `settings/charBudget.js`'s, which the chat popover's compact `CharSlider` (SettingsKit) shares |
 | `KeyCaps` / `KeyBinding` ([shared/ui/KeyCaps.jsx](../../frontend/src/shared/ui/KeyCaps.jsx), shared with the guide; `KeyBinding`, `KeyFinder` and `ShortcutGroup` in [ShortcutBrowser.jsx](../../frontend/src/settings/ShortcutBrowser.jsx), the Keyboard pane's lazy module) | a keyboard chord as `.keyCap` key caps; `KeyBinding` is the rebindable version (click, press the new keys; reset button when changed), `KeyFinder` records a chord to find what answers to it, `ShortcutGroup` a heading that folds its card of rows — [hotkeys.md](hotkeys.md) |
 | `ColorPicker` ([shared/ui/ColorPicker.jsx](../../frontend/src/shared/ui/ColorPicker.jsx)) | a colour with alpha, where the native `<input type="color">` (no alpha, a different dialog per browser) will not do: a saturation / value square, a hue bar and an alpha bar (any pointer drags, arrow keys step; `role="slider"`), a preview over a checkerboard, a hex field that takes `#rrggbbaa`, an opacity field in percent, and the eyedropper where `window.EyeDropper` exists. Controlled, `{hex, alpha}`; its gradients are inline, so the stylesheet keeps no raw colours. Appearance › Colors' swatch editor ([settings.md](settings.md)); the tool strip's custom-colour swatch keeps the native input |
 | `popoverAnchor` | the `position: relative; inline-flex` wrapper every popover trigger sits in (`data-popover="…"` on the same element) — never inline that style |
-| `Section`'s `scope` tag (`.setScope`, [settings.md](settings.md)) | where a settings section's values live, at the right end of its label line, said only when it says something: a browser section's monitor and "browser", and an account section's sync state while it is worth reading, a 14 px muted icon and a word in the small caption size (spinning refresh *saving*, warning *not saved* or *not synced*, the warning the only colour). At rest an account section has no tag at all, since every account section would say the same (Account & sync's Settings sync row says it once). The sentence is the hover `title` and `aria-label`, never text |
-| `Section` in the Settings panes, a card ([settings.md](settings.md#settings-primitives)) | the section's label above in the label style below, its tag and action on that line's right, then its rows grouped in one `--radius-lg` card (`.setGroup`: `--bg-block` fill, `--border-subtle` edge), divided by hairlines that start at the rows' text; a row at any depth in a card without hover fill and its icon without a tile, a widget's own list of rows the card's with `setRows`, a list's box in a card without a frame of its own. `plain` drops the card for a widget that is its own surface; outside the dialog's panes (popovers, pages, editor dialogs) a `Section` stays flat: a label and a hairline rule over its rows |
+| `Section`'s `scope` tag (`.setScope`, [settings.md](settings.md)) | where a settings section's values live, at the right end of its label line, on every section of preferences, at rest too: a 14 px muted icon and a word in the small caption size, a browser section's monitor and "browser", an account section's person and "account" (a cloud once synced with Gamma Cloud), and in their place what is happening to the values (spinning refresh *saving*, warning *not saved* or *not synced*, the warning the only colour). The sentence is the hover `title` and `aria-label`, never text |
+| `Section` in the Settings panes, a card ([settings.md](settings.md#settings-primitives)) | the section's title above (the pane section title, on S0), its tag and action on that line's right, then its rows grouped in one `--radius-lg` card (`.setGroup`: `--bg-block` fill, `--border-subtle` edge), divided by hairlines that start at the rows' text; a row at any depth in a card with the shared hover fill edge to edge (the card's corners on its first and last row) and its icon without a tile, a widget's own list of rows the card's with `setRows`, a list's box in a card without a frame of its own. `plain` drops the card for a widget that is its own surface; `fold` makes the title the button that folds the card (`.setFoldBtn`, the chevron at the line's end; Keyboard's groups); outside the dialog's panes (popovers, pages, editor dialogs) a `Section` stays flat: a label and a hairline rule over its rows |
 | `Empty` / `Caption` ([SettingsKit.jsx](../../frontend/src/settings/SettingsKit.jsx), `Caption` in [SettingsPaneKit.jsx](../../frontend/src/settings/SettingsPaneKit.jsx)) | `Empty`: a list or a section with nothing yet, its glyph and one sentence (`loading`: fading in after a moment), an `action` button after it; in a section's card or a list's box it reads as a row: the glyph in the icon column at a row glyph's strength, the words in a row label's size and colour, a `.settingDesc` child as the hint line, the action at the line's end and a button among the words at its own width (a loading line stays muted); centred only where it stands alone (a popover, the search results). A widget with nothing to show is that line alone, not its filters, count or detail. `Caption`: an instruction a widget gives ("Select a button to change it", "Nothing hidden"), the rows' hint voice (`settingDesc`) on one line, never a box |
 
 Diagram previews (Mermaid and SVG) in notes and chat use the shared
@@ -642,13 +651,16 @@ file sheet or the folder ([File icons](#file-icons)).
 ### Section labels
 
 Panel and section names (dock titles, Library, Recently viewed, Pinned, the
-popover, search and menu section captions, the Keyboard pane's groups, the
+popover, search and menu section captions, the
 handwriting strip's option-row captions) share
 one rule in app.css (the `:where()` label list): sentence case,
 `--fs-xs`, weight 600, `--text-secondary` (dock titles a step up,
 `--fs-sm`). A Settings section's label (`.setSectionLabel`, an `h3`, over
 its card or a flat section's rule: the share popover, a dialog's section)
-is on that list, and so are the rail's group captions, on `--bg-page`,
+is on that list; over a card in a Settings pane it is the pane section
+title, a step up (`--fs-md` / `--lh-label`, on S0: [Grid and
+alignment](#grid-and-alignment)), and a flat section's keeps the 12 px
+label. The rail's group captions are on the list too, on `--bg-page`,
 where `--text-dim` would not read 4.5:1 ([Type](#type), contrast).
 Labels get no `text-transform: uppercase` or letter-spacing: the text keeps
 its own case, so only acronyms ("PDF") are capitals. The conventions
@@ -2653,9 +2665,9 @@ shared layer, so a viewer gets it too.
 | `app/prefDefs.js`, `app/prefs.js` | every preference's key, default, codec and scope (`PREFS`); the hooks that make them state (`useAppPrefs`) and sync the account-scoped ones (`useProfileSync`) |
 | `shared/model/barLayout.js`, `app/topbarItems.js`, `app/viewerToolItems.js`, `settings/BarConfigurator.jsx` | a bar's order and modes (`defineBar`: the preference's codec, the edits, where each item goes, the miniature's zones and drops) and the two bars on it: the topbar's configurable buttons, each on the bar or a row of the account menu with its popover anchored where the button would be (`.offBar`), and the viewer strip's tools, each on the strip or a row of its ⋯ menu; the Settings miniature that arranges them ([settings.md](settings.md#bars-order-and-modes)) |
 | `shared/ui/useDragOrder.js` | the one drag-to-reorder, by a hold on a button or by a grip, with its keys, within one container or across zones ([above](#reorder-by-dragging-shareduiusedragorderjs)) |
-| `settings/SettingsDialog.jsx` + the `settings/Settings*.jsx` panes | the Settings dialog (`SettingsKit.jsx` holds the shared primitives incl. `PersonRow` (one person in a list of who has access or who is invited: the share popover, a workspace's members, Settings → Users' invitations), `SettingsPaneKit.jsx` those only the panes use (`PaneHead`, `Stat`/`StatText`, `Stepper`, …); the bigger widgets are modules of their own in the lazy Settings chunk: `ScrollBox.jsx` (and `FilterField`), `AccountPicker.jsx` (the search-box-over-account-rows people picker, the share popover's too), `Timeline.jsx`, `SearchSelect.jsx`, `LogBox.jsx`, `PaneIndex.jsx`, Workspaces' `WorkspaceList.jsx`, the Keyboard pane's `ShortcutBrowser.jsx` and Toolbars' `BarConfigurator.jsx` and `TextHighlighters.jsx`, each with its stylesheet, their pure parts in `timelineGroups.js`, `listFilter.js`, `workspaceList.js` and `shortcutViews.js`; the Server pane's log, what it keeps and where its Log tile lands, in `serverLog.js`) |
+| `settings/SettingsDialog.jsx` + the `settings/Settings*.jsx` panes | the Settings dialog (`SettingsKit.jsx` holds the shared primitives incl. `PersonRow` (one person in a list of who has access or who is invited: the share popover, a workspace's members, Settings → Users' invitations), `SettingsPaneKit.jsx` those only the panes use (`PaneHead`, `PaneOverview`, `Stat`/`StatText`, `Stepper`, …); the bigger widgets are modules of their own in the lazy Settings chunk: `ScrollBox.jsx` (and `FilterField`), `AccountPicker.jsx` (the search-box-over-account-rows people picker, the share popover's too), `Timeline.jsx`, `SearchSelect.jsx`, `LogBox.jsx`, `PaneIndex.jsx`, Workspaces' `WorkspaceList.jsx`, the Keyboard pane's `ShortcutBrowser.jsx` and Toolbars' `BarConfigurator.jsx` and `TextHighlighters.jsx`, each with its stylesheet, their pure parts in `timelineGroups.js`, `listFilter.js`, `workspaceList.js` and `shortcutViews.js`; the Server pane's log, what it keeps and where its Log tile lands, in `serverLog.js`) |
 | `settings/settingsReads.js` | what the panes read through one store while the dialog is open: `PANE_READS` (each pane's paths, in order), `useSettingsRead(path, {poll})` for a section, `useSettingsReads` for one whose paths it learns as it goes ([settings.md](settings.md) "What a pane reads") |
-| `settings/sectionPrefs.js`, `settings/syncState.js` | which account preferences each settings section holds (`SECTION_PREFS`), and how their sync reads: a section's scope tag (`profileSyncState`, quiet at rest, `spinningTag` for a save held spinning) and the Settings sync row's hint (`cloudSyncHint`) ([settings.md](settings.md)) |
+| `settings/sectionPrefs.js`, `settings/syncState.js` | which account preferences each settings section holds (`SECTION_PREFS`), and how their sync reads: a section's scope tag (`profileSyncState`, "account" at rest, `spinningTag` for a save held spinning) and the Settings sync row's hint (`cloudSyncHint`) ([settings.md](settings.md)) |
 | `settings/settingsNav.js` | a pane's way to the rest of the Settings dialog: `useSettingsNav()` → `{go(paneId, label, intent), has(paneId), pane}` (open a pane, or stay, and focus a `data-setting`, through the dialog's draft guard) and `useJumpIntent(label, onIntent)` for the target that takes the intent (a log opened filtered) ([settings.md](settings.md) "The Settings dialog") |
 | `settings/SettingsAppearance.jsx` (+ `appearance.css`), `settings/SettingsLibraryDisplay.jsx` | the Appearance pane (the theme gallery, four to a row, smaller on a narrow pane, with the Dark PDF pages row under it; the Colors card: the colour pickers, whose menus show each group's swatches, then the colour groups) and its Library section (a live `PageCard` over its switches) ([settings.md](settings.md)) |
 | `settings/SettingsReading.jsx` (+ `reading.css`, `highlightMatching.js`), `settings/SettingsHandwriting.jsx` (+ `handwriting.css`) | the Reading & editing pane (Highlight matching's presets ending the Opening & replacing PDFs card, Custom unfolding its two steppers there) and the Handwriting pane (Your pens, a read-only picture of the strip's preset group) ([settings.md](settings.md)) |

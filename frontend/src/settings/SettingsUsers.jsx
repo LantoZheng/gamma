@@ -34,7 +34,7 @@
 import React from "react";
 import { API, apiJson, fmtBytes, getExpectedUser, setExpectedUser } from "../shared/lib/utils";
 import { DialogButtons, Empty, Field, FormNotice, PasswordInput, PersonRow, Row, Section, Segmented, SubDialog } from "./SettingsKit";
-import { PaneHead, QuotaMeter, StatText, UnitInput } from "./SettingsPaneKit";
+import { PaneHead, PaneOverview, QuotaMeter, StatText, UnitInput } from "./SettingsPaneKit";
 import { CloudSignInSettings } from "./SettingsCloudSignIn";
 import { GuestSettings } from "./SettingsGuests";
 import { ContentReports } from "./SettingsReports";
@@ -111,7 +111,7 @@ function UsersSummary({ waiting }) {
   const guestLogins = settings?.guest_logins_available !== false && !!settings?.guest_logins;
   const guestTile = !(settings?.guest_logins_available === false && !guests);
   return (
-    <div className="setStats usersStats" data-tiles={2 + (waiting ? 1 : 0) + (guestTile ? 1 : 0)}>
+    <PaneOverview title={t("Overview")} className="usersStats" data-tiles={2 + (waiting ? 1 : 0) + (guestTile ? 1 : 0)}>
       <StatText icon={UsersIcon} label={t("Accounts")} value={String(people.length)}
         hint={[tn("{n} admin", "{n} admins", admins), t("{used} stored", { used: fmtBytes(stored) })].join(" · ")}
         actionLabel={t("Show the accounts")} onClick={go(t("Accounts"), { facet: "people" })} />
@@ -130,7 +130,7 @@ function UsersSummary({ waiting }) {
         tone={reports?.open ? "warn" : ""}
         hint={!reports ? null : reports.open ? t("Waiting for a look") : t("Nothing to review")}
         actionLabel={t("Review the reports")} onClick={go(t("Reports"), { shown: "open" })} />
-    </div>
+    </PaneOverview>
   );
 }
 

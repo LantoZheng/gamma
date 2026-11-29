@@ -13,7 +13,6 @@ import { Section, Toggle } from "./SettingsKit";
 import { PaneHead } from "./SettingsPaneKit";
 import { BarConfigurator, BarNote, GlyphStack, PageHeaderPreview } from "./BarConfigurator";
 import { TextHighlighters } from "./TextHighlighters";
-import { PaneIndex } from "./PaneIndex.jsx";
 import { SECTION_PREFS } from "./sectionPrefs.js";
 import { useSettingsNav } from "./settingsNav.js";
 import {
@@ -75,7 +74,6 @@ export function ToolbarSettings({ value }) {
   return (
     <div className="toolbarSettings">
       <PaneHead icon={PanelTopIcon} title={t("Toolbars")} />
-      <PaneIndex sections={[t("Top bar"), t("Page header"), t("Viewer tools"), t("Text highlighters")]} />
 
       <BarConfigurator frame="topbar" title={t("Top bar")} scope="account" prefs={SECTION_PREFS.toolbars["Top bar"]}
         bar={TOPBAR} value={value.topbar} onChange={value.setTopbar} setStatus={value.setStatus} icons={TOPBAR_ICONS}
