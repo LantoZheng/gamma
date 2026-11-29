@@ -60,7 +60,7 @@ const esc = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // data-setting.
 function rendersSetting(files, target) {
   const key = `t\\("${esc(target)}"\\)`;
-  const pattern = new RegExp(`<(?:Row|Toggle)\\b[^>]*?\\blabel=\\{${key}\\}|<(?:Section|BarConfigurator|PaneHead|LogBox|UsageTable)\\b[^>]*?\\btitle=\\{${key}\\}|data-setting=\\{${key}\\}`);
+  const pattern = new RegExp(`<(?:Row|Toggle)\\b[^>]*?\\blabel=\\{${key}\\}|<(?:Section|BarConfigurator|PaneHead|LogBox|UsageTable|PaneOverview)\\b[^>]*?\\btitle=\\{${key}\\}|data-setting=\\{${key}\\}`);
   return files.some((file) => pattern.test(source(file))
     || (FROM_TABLES.has(target) && (source(file).includes(`t("${target}")`) || source(file).includes(`T("${target}")`))));
 }

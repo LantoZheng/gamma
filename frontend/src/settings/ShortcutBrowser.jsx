@@ -9,7 +9,7 @@ import { t } from "../shared/i18n/i18n.js";
 import { bindable, chordFromEvent, heldFromEvent } from "../shared/lib/hotkeys.js";
 import { KeyCaps } from "../shared/ui/KeyCaps.jsx";
 import { KeyboardIcon, UndoIcon, XIcon } from "../shared/ui/Icons";
-import { Chevron, Collapse } from "../shared/ui/MotionWidgets";
+import { Section } from "./SettingsKit";
 import "./keyboard.css";
 
 // One shortcut, VSCode-style: the chord as key caps; click, then press the
@@ -149,26 +149,18 @@ export function useGroupFolds(closed = []) {
   return { isOpen, toggle, moved };
 }
 
-// A group: its heading (a button that folds it, a section's header line:
-// the name, how many it holds or "3 of 12" while the list is narrowed, a
-// `note`, the chevron at the line's end), then its rows in one card, a
-// compact list's. While `forced` (the list narrowed) it shows open and the
-// heading folds nothing; `still` opens or folds it at once.
+// A group: a folding Section (the kit's `fold`): its title the button that
+// folds it, how many it holds or "3 of 12" while the list is narrowed and
+// a `note` after it, the chevron at the line's end, then its rows in one
+// card, a compact list's. While `forced` (the list narrowed) it shows open
+// and the title folds nothing; `still` opens or folds it at once.
 export function ShortcutGroup({ label, count, total, note, open, forced, still, onToggle, children }) {
-  const id = React.useId();
-  const shown = forced || open;
   return (
-    <div className="keyGroup" role="group" aria-labelledby={`${id}-h`}>
-      <button type="button" id={`${id}-h`} className="keyGroupHead" aria-expanded={shown} aria-controls={id}
-        disabled={forced} onClick={onToggle}>
-        <span className="keyGroupLabel">{label}</span>
-        <span className="keyGroupCount">{count < total ? t("{shown} of {total}", { shown: count, total }) : total}</span>
-        {note ? <span className="keyGroupNote">{note}</span> : null}
-        <Chevron open={shown} dir="right" />
-      </button>
-      <Collapse open={shown} still={still}>
-        <div className="keyCard setRows compact" id={id}>{children}</div>
-      </Collapse>
-    </div>
+    <Section title={label} plain fold={{ open, onToggle, disabled: forced, still }} tag={<>
+      <span className="keyGroupCount">{count < total ? t("{shown} of {total}", { shown: count, total }) : total}</span>
+      {note ? <span className="keyGroupNote">{note}</span> : null}
+    </>}>
+      <div className="keyCard setRows compact">{children}</div>
+    </Section>
   );
 }

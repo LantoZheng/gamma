@@ -542,7 +542,7 @@ export default function SettingsDialog({
               </main>
               {searching ? (
                 <div className="settingsSearchLayer" ref={resultsRef} role="region" aria-label={t("Search settings")}>
-                  <PaneHead icon={SearchIcon} title={t("Search settings")}>{tn("{n} matching setting", "{n} matching settings", results.length)}</PaneHead>
+                  <PaneHead icon={SearchIcon} title={t("Search settings")} index={false}>{tn("{n} matching setting", "{n} matching settings", results.length)}</PaneHead>
                   {results.length ? <SearchResults results={results} query={query} nav={allNav} onPick={navigate} />
                     : <Empty icon={SearchIcon}>{t('No settings found. Try "model", "PDF", or "storage".')}</Empty>}
                 </div>

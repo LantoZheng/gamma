@@ -99,11 +99,11 @@ them for one section, first rule that applies:
 | signed out, guest, share view | monitor + browser | kept in this browser only |
 | one of the section's names pending or in flight | spinning refresh + saving | saving these settings to your account |
 | one of them failed to save on this server | warning + not saved, in red | the error |
-| first load, or the server has not answered yet | none | |
-| no Gamma Cloud identity (or its grant is gone) | none (saved here) | |
+| first load, or the server has not answered yet | person + account | "Saved to your account." |
+| no Gamma Cloud identity (or its grant is gone) | person + account | "Saved to your account on this server." |
 | a first sync waits for the person's choice | warning + not synced | "Saved on this server. Not synced with Gamma Cloud until you choose which settings to keep, in Account & sync." |
 | one of them awaiting the cloud, and the cloud failed | warning + not synced, in red | the cloud's error |
-| otherwise, linked | none (synced) | |
+| otherwise, linked | cloud + account | "Synced with Gamma Cloud at {time}" |
 
 So changing the Enter key spins only Reading & editing › Notes, for the second the
 change settles plus its PATCH (and at least 700 ms, so a quick save is seen
@@ -118,16 +118,16 @@ with Gamma Cloud at 14:37" / "Not synced: <error>"). The row's one Sync now
 button opens the Fetch from cloud / Push to cloud dialog while a first sync
 waits. Browser sections always show the monitor and "browser".
 
-At rest (saved here, synced, or before the first answer) an account
-section shows no tag at all: every account section would say the same,
-and the Settings sync row says once where the account's settings stand.
-The tag appears only while it has something to say, a muted icon and a
-word in the small caption size: *saving* while it spins (held at least
-700 ms, `spinningTag`), *not saved* or *not synced* when something went
-wrong. Its sentence is then its hover `title` and its `aria-label`
-("Account setting. Saving these settings to your account."). The quiet
-tag stays in the header, `hidden`, so `data-sync` (the state) and
-`data-scope` are there for tests at every state.
+Every section of preferences says where they live, at rest too, a muted
+icon and a word in the small caption size: an account section shows a
+person and *account* (saved here, or before the first answer) or a cloud
+and *account* once synced with Gamma Cloud, as a browser section shows
+the monitor and *browser*. In their place it says what is happening to
+them: *saving* while it spins (held at least 700 ms, `spinningTag`),
+*not saved* or *not synced* when something went wrong. Its sentence is
+its hover `title` and its `aria-label` ("Account setting. Saving these
+settings to your account."); `data-sync` (the state) and `data-scope`
+say the same for tests.
 
 The last open page and its viewer layout (the zoom, whether the PDF is closed
 and whether Notes shows) use `app/sessionState.js`, separately from synced
@@ -397,7 +397,10 @@ too, `topbar`, `skills`…), or stays on it, and focuses the element whose
 question included. Where a jump lands (`landOn`: a `go`, a search result,
 a `PaneIndex` chip) the element takes the focus without a ring and a mark
 that holds a moment and fades (`[data-landed]`, a tint and an inset edge
-inside the card, gone at once under reduced motion), so it reads as "you
+inside the card; a section header, which stands on the column's edges
+with its title on S0, takes it round itself a little outside, a
+`::before`, so the title keeps its line; gone at once under reduced
+motion), so it reads as "you
 are here", not as a field waiting for input; `has(paneId)` says whether this person is offered the
 pane; `pane` is the one shown. `intent` goes to the target's
 `useJumpIntent(label, onIntent)`, once, as the target first mounts or at
@@ -452,8 +455,8 @@ of what they hold: Integrations, Backups and Network proxy
 ([research/settings-layout.md](../research/settings-layout.md) "Weighed and
 left"). Elsewhere a section's tag at its label line's right end
 (`Section`'s `scope` prop, matching the settings' scope in `PREFS`: the
-monitor and "browser" for this device's, nothing at rest for the
-account's, above) says where a setting lives, a row's short hint what it does, and the
+monitor and "browser" for this device's, a person or a cloud and
+"account" for the account's, above) says where a setting lives, a row's short hint what it does, and the
 hover `title` the rest.
 
 The account card:
@@ -602,8 +605,8 @@ Preferences:
   allowing them in the browser frees it.
 - **Toolbars** (pane id `toolbars`,
   [SettingsToolbars.jsx](../../frontend/src/settings/SettingsToolbars.jsx)):
-  what the bars offer, in which order and where, under a `PaneIndex` of
-  its four sections. **Top bar** and **Viewer tools** are each a live
+  what the bars offer, in which order and where, under the `PaneIndex`
+  its head draws for its four sections. **Top bar** and **Viewer tools** are each a live
   miniature of the bar, its hidden items in a tray and the selected
   item's card, with Reset ([below](#bars-order-and-modes)). **Page
   header** draws the page's title row with its buttons (a picture across
@@ -849,7 +852,7 @@ Preferences:
   Style menu lists what is added and offers no Add of its own): the Add
   style dialog, the repository's search and Add from file…,
   `CitationStyles.jsx`, whose results are a card of rows (`setRows`) on
-  the same lines. Under the box, lines of the pane's flow on S1: a
+  the same lines. Under the box, lines of the pane's flow on S0: a
   failure to read or remove a style (with Try again where it helps), then
   the CSL credit with its link to citationstyles.org, which the styles'
   licence asks for and which closes the section. The entry point
@@ -918,7 +921,7 @@ Preferences:
   a `ScrollBox`): a line on what the terms do (under the label as a card
   is) and a warning while a translation service translates (a service
   takes no glossary) with Change, which jumps to Translate with, both
-  lines of the pane's flow on S1, then 12 under them the box: its head a language menu
+  lines of the pane's flow on S0, then 12 under them the box: its head a language menu
   that names whose terms it shows ("Into English": the language Translate
   into names at first; another one's terms are a pick away, read on
   demand) and, past eight terms and while it holds words, a filter over
@@ -945,7 +948,12 @@ Preferences:
   [ShortcutBrowser.jsx](../../frontend/src/settings/ShortcutBrowser.jsx),
   [hotkeys.md](hotkeys.md)): the head ("Keyboard", the filter as its
   action, the box Ctrl+F goes to) and a bar under it stay at the top while
-  the list scrolls, holding every list control. The bar holds the views
+  the list scrolls (`.keyBar`, on the shared `setStickyTop` rule the
+  `PaneIndex` bar uses: it reaches up into the pane's top padding at rest
+  too, its content where it was, so no row shows above it once stuck),
+  holding every list control. The pane has no section index (its
+  `PaneHead` passes `index={false}`): the bar already sticks with the
+  head and the groups fold, and a second sticky bar would stack on it. The bar holds the views
   All · Changed · Clashes, each with its count, **Find by keys**, which
   records a chord and narrows the list to what answers to it (a modifier
   pressed alone finds a held key), and at its end **Reset all** with the
@@ -955,13 +963,12 @@ Preferences:
   its glyph, so the views and it keep one line, and Reset all goes under
   them. The bar reads as a pane head: the tools the head gap under the
   title, its rule the inset under them, the head gap to the first group.
-  With a clash, a warning under the bar (a line of the pane's flow on S1)
+  With a clash, a warning under the bar (a line of the pane's flow on S0)
   says how many shortcuts share keys, with Show them (the Clashes view).
   Then every command of the catalog by group, the groups the list's only
-  headings, each a section's header line (its label on S1 in the label
-  style every section's label has, its count after it, the chevron ending
-  on E1; the label gap to its card, the section gap between groups) and a
-  button that folds its card, with its count ("3 of 12" while the list is
+  headings, each a `Section` that folds (`plain`, its `fold`, the count
+  and the note its `tag`): its title on S0 in the 14 px pane section
+  title style is the button that folds its card, with its count ("3 of 12" while the list is
   narrowed, when every group with a match shows open), the folds kept in
   this browser (`gamma-keyboard-groups`). A group's card is a compact list
   (`setRows compact`: rows `--layout-row-compact` high at least, their
@@ -1011,7 +1018,8 @@ AI:
   `openSettings("agents")` and says "Settings → AI → Local agents"; such
   an agent is this computer's, so the pane is there. On the desktop
   app's own server (`GET /api/local-agents` says `here`, read afresh as
-  the pane opens), a section **This computer: TIM-PC**: each agent found,
+  the pane opens), a section **This computer: TIM-PC** (its chip in the
+  pane's index says the short "This computer", `chip.short`): each agent found,
   its version and whether it is signed in (its problem, by its code, else
   this computer's own sentence), its switch (SettingsKit's `Toggle`), and once it is on and the
   account's, its own rows nested under the switch (`.setSubRows`, a
@@ -1698,7 +1706,7 @@ Library:
   the size; the foot says "1.4 GB" at its start and "14 of 20 manual
   slots used" at its end (the total is the All chip's; "31 snapshots"
   leads it where no kind is offered). The toolbar, the notes under it
-  (their words on S1, as free text in the pane's flow) and the timeline
+  (their words on S0, as free text in the pane's flow) and the timeline
   with its detail stand a gutter apart; while the detail is beside the
   list, the toolbar takes the same two columns, so the selector ends where
   the timeline does and Back up starts where the detail does. The box is bounded a little under the kit's (45dvh), so
@@ -1926,8 +1934,11 @@ Administration (admins only):
   off; to Accounts on Guests, the word apart from Sign-in's guest switch)
   and **Open reports** (amber while any; to
   Reports on the open ones). The tiles hand their filter to the list as
-  the jump's intent (`useJumpIntent`). The pane has no `PaneIndex`: it is
-  short, and the tiles and the headings lead to every section.
+  the jump's intent (`useJumpIntent`). The tiles are the pane's
+  **Overview** (`PaneOverview`, a plain section under its own heading),
+  so the `PaneIndex` its head draws, as every pane with three sections
+  or more has, starts at Overview, then Accounts, Waiting to join while
+  it shows, Sign-in and Reports.
   **Accounts** has *Add user* and *Invite by e-mail…* on its rule. The
   invite always opens: while `GET /api/admin/invitations` says none can go
   out, its dialog says the server's reason (sign-in off, the server not
@@ -1979,13 +1990,17 @@ Administration (admins only):
   Gamma Cloud's and the guests' (both below), one card, its heading
   the unsaved question's "Users › Sign-in"; and **Reports**, below.
 - **Server** ([SettingsServer.jsx](../../frontend/src/settings/SettingsServer.jsx)):
-  the machine itself, in sections a `PaneIndex` under the head leads to,
-  a chip each (Overview, This server, Online services, Plan on a
+  the machine itself, in sections the `PaneIndex` its head draws leads
+  to, a chip each (Overview, This server, Online services, Plan on a
   hosted container, Files & scans where the server does either, Data
-  safety, Log; the Data safety chip counts damaged database files and the
-  Log chip the errors since the start, both in red).
-  The **Overview** is six tiles straight under the index, with no heading to say its name again (the tiles' grid carries the
-  chip's `data-setting`): three to a row of one height (two on a narrow
+  safety, Server snapshots, Log; the Data safety chip counts damaged
+  database files in red, and the Log chip the errors since the start in
+  red or, while there are none, the warnings in amber, as the Log tile
+  does, through their sections' `chip`, which `LogBox` hands on).
+  The **Overview** is six tiles in a `PaneOverview`, a plain section
+  under its own heading, which is the index's first chip, kept while the
+  tiles load and when the read fails (a loading line or the error with
+  Try again in their place): three to a row of one height (two on a narrow
   pane, each row as tall as its own tiles), a value and its line wrapping
   rather than cut, each but Uptime a button to what it sums up:
   **Version** (amber with "v1.3 is out" while an update is, else where it
@@ -2144,7 +2159,9 @@ At the bottom of the rail:
   [onboarding.md](onboarding.md)), the account preference that gives the
   section its account tag (`SECTION_PREFS.diagnostics.Support`). Then
   **This browser's log**, a `LogBox` section named once (Copy on its
-  rule, what it holds in the box's foot): the switch *Trace reading
+  rule, what it holds in the box's foot), with the browser tag (`LogBox`
+  hands its `scope` and `prefs` to its `Section`), since what it holds
+  is this browser's: the switch *Trace reading
   position and sync* (the browser's `gamma-debug-log` flag, which adds
   reading-position, restore and sync events to the log), then the session
   log, filtered by level and text in its head, as Server's log is; with
@@ -2968,8 +2985,9 @@ leaves them as they are until one is picked.
 ## Settings primitives
 
 The kit lays out on the design system's layout grid and is its reference
-composition: the lines a card's content keeps (S1 for a section label and a
-row's icon, S2 for a row's text and the hairlines, E1 for a row's control),
+composition: the lines a section keeps (S0 and E0 for its header's label
+and actions and for free text in the pane, S1 for a row's icon, S2 for a
+row's text and the hairlines, E1 for a row's control),
 the vertical rhythm, the row densities and the type roles are defined in
 [ui-design.md](ui-design.md#grid-and-alignment), with the `--layout-*`
 tokens they are written in. Every stylesheet under `settings/` holds no
@@ -2986,8 +3004,8 @@ comes with the dialog's lazy chunk ahead of every pane's stylesheet.
 `Row`, `Toggle`, `SubDialog` and the shared controls the app's other
 dialogs use too, in the startup chunk;
 [SettingsPaneKit.jsx](../../frontend/src/settings/SettingsPaneKit.jsx) holds
-what only the panes use (`PaneHead`, `NavAccountCard`, `Stat`/`StatText`,
-`Stepper`, `UnitInput`, `NameInput`, …), which ships with the dialog's
+what only the panes use (`PaneHead`, `PaneOverview`, `NavAccountCard`,
+`Stat`/`StatText`, `Stepper`, `UnitInput`, `NameInput`, …), which ships with the dialog's
 lazy chunk, so a widget no other surface needs goes there. A page one
 level down names its way back in `PaneHead`'s `crumbs`, and `action` puts a
 control at the head's right end (the workspace Manage page's Open
@@ -3066,7 +3084,20 @@ paragraph: past a dozen words the rest goes to the `title`.
 name for search and jumps (Backups › Backup destinations' `admin` tag, a far
 computer's *Connected* or *Offline since …*); `Row`'s `tag` does the same
 after a row's label, a state in a word that leaves the control slot to the
-control (Server › Public server URL's *confirmed*). A warning or a note
+control (Server › Public server URL's *confirmed*). `Section`'s `chip`
+(`{count, tone, title, short}`) is what the section's chip in the pane's
+`PaneIndex` says: a count after its title (Server's Data safety in red,
+its Log's errors in red or its warnings in amber), or `short` words in
+place of a long title (Local agents' "This computer: TIM-PC" reads "This
+computer"). `Section`'s `fold` (`{open, onToggle, disabled, still}`)
+makes a section that folds (Keyboard's groups): its title, with its
+`tag`, is the button (`.setFoldBtn`, `aria-expanded`, `aria-controls`
+the card's `Collapse`), the line's width with the chevron at its end,
+its hover fill a `::before` a little outside the line so the title keeps
+S0; the card unfolds under it (`still` at once), header and card in one
+column (`.setFold`, `role="group"` named by the title) whose label gap
+folds with the card; `disabled` shows it open with the button inert (a
+narrowed list). A warning or a note
 that appears on its own takes `FormNotice`'s `role="status"` (a plan a
 sync turned to its grace period), as an error is an `alert`. A summary that leads somewhere
 (a tile, a count, a link to another pane's row) calls `useSettingsNav().go`
@@ -3221,12 +3252,43 @@ so they ship with the lazy Settings chunk and not the startup one
   section's card at the rows' text column, the caller's `emptyText` (or
   "Loading…" while `loading`, fading in after a moment), with no filters,
   no Copy, no foot and no tab stop.
+- `PaneOverview` ([SettingsPaneKit.jsx](../../frontend/src/settings/SettingsPaneKit.jsx))
+  is a pane's summary tiles (Server's, Users') as a plain `Section`
+  titled "Overview", so the pane's index starts at it as at any section:
+  the tiles one `.setStats` row, and `status` (a loading line, a notice)
+  in their place while they are read or could not be, the heading kept
+  so the index does not shift.
 - `PaneIndex` ([PaneIndex.jsx](../../frontend/src/settings/PaneIndex.jsx))
   is a long pane's sticky bar of section chips under its head, the
   section in view lit, a click bringing its header up under the bar and
-  focusing it. A pane opts in with `<PaneIndex sections={[…]} />`, the
-  sections' titles as their headers' `data-setting`. Its first chip's
-  words stand on S1, over the section labels, the chips 8 apart.
+  focusing it. No pane wires it: `PaneHead` draws it under itself for
+  every pane with at least `INDEX_MIN` (3) card sections, and
+  `PaneHead index={false}` leaves it out (the search results' head, and
+  Keyboard, whose own bar already sticks under its head). The bar's
+  toolbar is named "Sections".
+  `usePaneSections` reads the chips from the pane: every shown, named
+  `.setSection.card[data-setting]` header not inside a card (`.setGroup`),
+  in the pane's order, read again as sections are drawn late or change.
+  It reads in a layout effect, so the bar is there on the pane's first
+  paint and nothing shifts; while the pane is hidden (a phone's pane
+  behind the category index) it keeps its last list, and a
+  `ResizeObserver` reads again when the pane is shown. A pane too short
+  to scroll lights its first chip; the last chip lights at the pane's end
+  only once it has scrolled. A jump from another pane that landed a
+  header before the bar was drawn is brought out from under it as the
+  bar mounts (`recentLanding()` in settingsNav.js remembers the last
+  `landOn` target for 1.5 s). The bar is sticky by the shared
+  `setStickyTop` rule (settingsDialog.css: stuck 1 px past the pane's top
+  padding, z-index 3, on the pane's surface), which Keyboard's bar uses
+  too, and it publishes `--set-stuck` on the scroller, where its stuck
+  bar ends, so the pane's other sticky things stand under it: the tool
+  table's head (settingsTools.css) and a timeline's detail panel
+  (`.tlPanel`, timeline.css).
+  A chip's count, tone, tooltip and short words come from its `Section`'s
+  `chip` prop (`{count, tone, title, short}`), which the header carries as
+  `data-index-count`, `data-index-tone`, `data-index-title` and
+  `data-index-short`. Its first chip's box starts on S0, the section
+  titles' edge, the chips 8 apart.
 - `BudgetSlider` ([BudgetSlider.jsx](../../frontend/src/settings/BudgetSlider.jsx))
   sets a text budget read in pages: a log-scaled slider over 100 …
   1,000,000 characters that snaps to round numbers, "≈ 33 pages" beside

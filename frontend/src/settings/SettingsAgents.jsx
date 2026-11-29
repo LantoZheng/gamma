@@ -217,7 +217,8 @@ function ThisComputer({ listing, desktop, ask, change }) {
     method: "PUT", body: JSON.stringify(next.map((d) => ({ id: d.id, path: d.path, name: d.name || "" }))),
   }, (message) => t("Couldn't change the directories: {message}", { message }));
   return <>
-    <Section title={listing.computer ? t("This computer: {computer}", { computer: listing.computer }) : t("This computer")}>
+    <Section title={listing.computer ? t("This computer: {computer}", { computer: listing.computer }) : t("This computer")}
+      chip={{ short: t("This computer") }}>
       {desktop ? null : (
         <FormNotice tone="info">
           {t("Here you can turn off an agent you turned on, or take a person off it. Change the rest in Gamma on {computer}.", { computer: name })}

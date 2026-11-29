@@ -9,7 +9,8 @@ import { fmtBytes } from "../shared/lib/utils";
 import { CheckIcon, ChevronRightIcon, XIcon } from "../shared/ui/Icons";
 import { composing } from "../shared/lib/hotkeys.js";
 import { t } from "../shared/i18n/i18n.js";
-import { Segmented, PictureChoices, Empty, StorageRing } from "./SettingsKit";
+import { INDEX_MIN, PaneIndex, usePaneSections } from "./PaneIndex.jsx";
+import { Section, Segmented, PictureChoices, Empty, StorageRing } from "./SettingsKit";
 
 // A form's draft over a value read from the server (`saved`, null until it
 // is in): it starts from `initial(saved)`, `empty` before, and follows the
@@ -38,24 +39,45 @@ export function useDraftOf(saved, initial, empty) {
 // `action` is a control at the head's end (the workspace page's Open
 // workspace). On the grid (settings.css): the icon tile on the column's
 // start, the title 12 after it, the head gap below its hairline.
-export function PaneHead({ icon: Icon, title, crumbs, action, children }) {
+// A pane's summary tiles (Server's, Users'): a plain Section, its `title`
+// "Overview", so the pane's index starts at it as at any section, the tiles
+// one `.setStats` row (`className` the pane's grid, `rest` on it); `status`
+// stands in their place while they are read or could not be (a loading
+// line, a notice), the heading kept so the index does not shift.
+export function PaneOverview({ title, className = "", status = null, children, ...rest }) {
   return (
-    <div className="setHead" data-setting={title}>
-      <span className="setHeadIcon"><Icon size={16} /></span>
-      <div className="settingText">
-        <h2 className="settingsPaneTitle">
-          {(crumbs || []).map(({ label, onClick, ariaLabel }) => (
-            <React.Fragment key={label}>
-              <button type="button" className="crumbBtn setCrumb" aria-label={ariaLabel} title={ariaLabel} onClick={onClick}>{label}</button>
-              <span className="crumbSep" aria-hidden="true">›</span>
-            </React.Fragment>
-          ))}
-          {title}
-        </h2>
-        {children ? <span className="settingsPaneHint">{children}</span> : null}
+    <Section title={title} plain>
+      {status || <div className={`setStats ${className}`.trim()} {...rest}>{children}</div>}
+    </Section>
+  );
+}
+
+// Under the head, the pane's section index (PaneIndex.jsx), drawn from the
+// pane's own sections once it has INDEX_MIN of them; `index={false}` for a
+// head over what is no pane's sections (the search results).
+export function PaneHead({ icon: Icon, title, crumbs, action, index = true, children }) {
+  const headRef = React.useRef(null);
+  const sections = usePaneSections(headRef, index);
+  return (
+    <>
+      <div ref={headRef} className="setHead" data-setting={title}>
+        <span className="setHeadIcon"><Icon size={16} /></span>
+        <div className="settingText">
+          <h2 className="settingsPaneTitle">
+            {(crumbs || []).map(({ label, onClick, ariaLabel }) => (
+              <React.Fragment key={label}>
+                <button type="button" className="crumbBtn setCrumb" aria-label={ariaLabel} title={ariaLabel} onClick={onClick}>{label}</button>
+                <span className="crumbSep" aria-hidden="true">›</span>
+              </React.Fragment>
+            ))}
+            {title}
+          </h2>
+          {children ? <span className="settingsPaneHint">{children}</span> : null}
+        </div>
+        {action ? <span className="setHeadAction">{action}</span> : null}
       </div>
-      {action ? <span className="setHeadAction">{action}</span> : null}
-    </div>
+      {index && sections.length >= INDEX_MIN ? <PaneIndex sections={sections} /> : null}
+    </>
   );
 }
 

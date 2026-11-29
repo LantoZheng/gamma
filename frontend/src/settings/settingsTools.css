@@ -53,7 +53,7 @@
 .agentToolColumn { width: 140px; }
 .agentToolTable th, .agentToolTable td { padding: var(--space-4); vertical-align: middle; }
 .agentToolTable :is(th, td):last-child { padding-inline-end: var(--set-pad-x); }
-.agentToolTable thead th { position: sticky; top: calc(-1 * var(--set-pane-pad-top)); z-index: 1; background: var(--bg-block); text-align: center; font-weight: 500; }
+.agentToolTable thead th { position: sticky; top: var(--set-stuck, calc(-1 * var(--set-pane-pad-top))); z-index: 1; background: var(--bg-block); text-align: center; font-weight: 500; }
 .agentToolTable thead .agentToolIntro { padding-inline-start: var(--set-pad-x); text-align: start; }
 .agentToolKind { display: flex; align-items: center; justify-content: center; gap: var(--space-3); font-size: var(--fs-sm); }
 .agentToolKind > svg { color: var(--text-muted); }

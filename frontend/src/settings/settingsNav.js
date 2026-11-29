@@ -63,8 +63,16 @@ export function useJumpTo(labels, onArrive) {
 const LANDED_HOLD_MS = 900;
 const LANDED_FADE_MS = 1200; // settings.css's transition
 const landedTimers = new WeakMap();
+// The element the last jump landed on, for a moment after: what a section
+// index drawn a render after the jump (PaneIndex) brings out from under it.
+let lastLanding = null;
+const LANDING_FRESH_MS = 1500;
+export const recentLanding = () => (lastLanding && performance.now() - lastLanding.at < LANDING_FRESH_MS && lastLanding.el.isConnected
+  ? lastLanding.el : null);
+
 export function landOn(el) {
   if (!el) return;
+  lastLanding = { el, at: performance.now() };
   if (!el.hasAttribute("tabindex") && el.tabIndex < 0) el.tabIndex = -1;
   el.focus({ preventScroll: true });
   clearTimeout(landedTimers.get(el));

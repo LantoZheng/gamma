@@ -25,8 +25,8 @@
 // widget's own card `.barCfg`, a card that is one media row
 // `.acctProfile`):
 // - the section header before it (`.setSection.card`): its height is the label
-//   line, its label starts on S1, its last action ends on E1, the card follows
-//   it at the label gap;
+//   line, it stands on the column's lines (its label starts on S0, the card's
+//   edge, its last action ends on E0), the card follows it at the label gap;
 // - every direct row (through ListMotion, a list's content, an accordion,
 //   `.setSubRows`): its icon's svg on S1, its text on S2 (S1 without an
 //   icon), its control ending on E1 (a control wrapped under the text also
@@ -59,9 +59,10 @@
 //   on its own S1, --layout-block-pad from its top, its corner mark there too.
 // And in the surface's flow: every card, tile row, list, PaneIndex, two-column
 // widget (`.setSplit`, its columns' cards measured as frames) and widget
-// frame spans S0–E0 (the root's content box), free text starts on S1, the
-// pane head's icon is on S0, a PaneIndex's first chip's words are on S1, and
-// the rhythm: head → first block --layout-head-gap, a card or tiles → the
+// frame spans S0–E0 (the root's content box), free text starts on S0, the
+// pane head's icon is on S0, a PaneIndex's first chip's box is on S0, and
+// the rhythm: head → first block --layout-head-gap (a sticky pane top that
+// holds the head, Keyboard's bar, is the head), a card or tiles → the
 // next header --layout-section-gap.
 //
 // `exceptions`: [{selector, reason}]. An element matching one (or inside one)
@@ -545,7 +546,7 @@ function gridMeasure(cfg) {
     }
   }
 
-  // headers: the label line, its label on S1, its actions to E1, its card a label gap below
+  // headers: the label line, on the column's lines (its label on S0, its actions to E0), its card a label gap below
   for (const head of root.querySelectorAll(".setSection.card")) {
     if (!shown(head) || held(head)) continue;
     counts.headers++;
@@ -563,10 +564,10 @@ function gridMeasure(cfg) {
     const where = `${head.dataset.setting || nameOf(head)} › header`;
     check("rhythm", where, "header line height", hr.height, L.labelLine, head);
     const label = head.querySelector(":scope > .setSectionLabel");
-    if (label) check("S1", where, "label starts", at.s(label.getBoundingClientRect()), L.inset, label);
+    if (label) check("S0", where, "label starts", at.s(label.getBoundingClientRect()), 0, label);
     const actions = kids(head).filter((c) => c !== label && leaves(c).length);
     const last = actions[actions.length - 1];
-    if (last) check("E1", where, "last action ends", at.e(last.getBoundingClientRect()), L.inset, last);
+    if (last) check("E0", where, "last action ends", at.e(last.getBoundingClientRect()), 0, last);
     if (target) {
       const tr = target.getBoundingClientRect();
       check("rhythm", where, "header → its card", tr.top - hr.bottom, L.labelGap, gapBox(tr.left, tr.width, hr.bottom, tr.top));
@@ -579,7 +580,7 @@ function gridMeasure(cfg) {
   const walk = (el) => {
     for (const c of kids(el)) {
       if (held(c, false)) continue;
-      if (c.matches(`${STRUCT}, .scrollBox, .paneIndex, .setSplit`) || !c.querySelector(STRUCT)) flow.push(c); else walk(c);
+      if (c.matches(`${STRUCT}, .scrollBox, .paneIndex, .setSplit, .setStickyTop`) || !c.querySelector(STRUCT)) flow.push(c); else walk(c);
     }
   };
   walk(root);
@@ -589,23 +590,24 @@ function gridMeasure(cfg) {
     counts.flow++;
     anchorAt(el);
     const r = el.getBoundingClientRect();
-    const kind = el.matches(".setHead") ? "head" : el.matches(".setSection.card") ? "header" : el.matches(".paneIndex") ? "index"
+    // a sticky pane top holding the pane head (Keyboard's bar) is the head, its rule the head's
+    const kind = el.matches(".setHead") || (el.matches(".setStickyTop") && el.querySelector(".setHead")) ? "head"
+      : el.matches(".setSection.card") ? "header" : el.matches(".paneIndex") ? "index"
       : el.matches(TEXT) ? "text" : "box";
     const where = kind === "head" ? "pane head" : kind === "header" ? `${el.dataset.setting} › header`
       : el.matches(".setGroup, .scrollBox, .setStats") ? `${headerOf(el)?.dataset.setting || nameOf(el)} › ${el.matches(".setStats") ? "tiles" : "card"}`
         : nameOf(el);
     if (kind === "head") {
-      const icon = el.querySelector(":scope > .setHeadIcon");
+      const icon = el.querySelector(".setHeadIcon");
       if (icon) check("S0", where, "icon starts", col.s(icon.getBoundingClientRect()), 0, icon);
     } else if (kind === "text") {
       const ls = leaves(el);
-      if (ls.length) check("S1", where, "free text starts", col.s(ls[0].first), LR.inset, ls[0].el);
+      if (ls.length) check("S0", where, "free text starts", col.s(ls[0].first), 0, ls[0].el);
     } else if (kind !== "header") {
       if (kind === "index") {
-        // its first chip's words over the section labels, on S1 (the strip at rest)
+        // its first chip's box on S0, the section titles' edge (the strip at rest)
         const chip = el.querySelector(".paneIndexChip");
-        const ls = chip ? leaves(chip) : [];
-        if (ls.length && !el.querySelector(".paneIndexStrip")?.scrollLeft) check("S1", "pane index", "first chip's words start", col.s(ls[0].first), LR.inset, chip);
+        if (chip && !el.querySelector(".paneIndexStrip")?.scrollLeft) check("S0", "pane index", "first chip starts", col.s(chip.getBoundingClientRect()), 0, chip);
       }
       check("S0", where, "box starts", col.s(r), 0, el);
       check("E0", where, "box ends", col.e(r), 0, el);

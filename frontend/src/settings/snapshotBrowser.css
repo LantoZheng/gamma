@@ -26,7 +26,7 @@
 /* A disabled menu's reason is its wrapper's title (a disabled button
    shows none). */
 .snapBarAction { display: inline-flex; justify-self: start; }
-.snapBrowser > .settingsPaneHint { margin: 0; padding-inline: var(--layout-inset); }
+.snapBrowser > .settingsPaneHint { margin: 0; } /* on S0, as the pane's free text */
 .snapNotice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
 .snapNoticeBtns { display: inline-flex; flex-wrap: wrap; gap: var(--space-4); margin-inline-start: auto; }
 

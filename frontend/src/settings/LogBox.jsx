@@ -43,9 +43,11 @@ const EMPTY = {
 // level filter from outside (a jump that opens the log at its errors),
 // else it starts at "all"; `loading`: the empty line says the log is
 // being read, and fades in only after a moment (Empty's `loading`).
-// `height` the box's once it holds lines (200 px at 100 %).
+// `height` the box's once it holds lines (200 px at 100 %); `chip`,
+// `scope` and `prefs` its Section's (the pane index's count, the tag saying
+// where the settings in it live).
 export function LogBox({ title, description, entries, emptyText, loading = false, copyStatus, setStatus,
-  levels = true, search = true, level: heldLevel, onLevelChange, height = 200, children = null }) {
+  levels = true, search = true, level: heldLevel, onLevelChange, height = 200, chip, scope, prefs, children = null }) {
   const [ownLevel, setOwnLevel] = React.useState("all");
   const level = levels ? heldLevel ?? ownLevel : "all";
   const setLevel = (next) => {
@@ -80,7 +82,7 @@ export function LogBox({ title, description, entries, emptyText, loading = false
   // Every line keeps its level's slot, empty on an untoned one, so the
   // messages start in one column (logBox.css).
   return (
-    <Section title={title} action={copyButton} plain={any && !React.Children.toArray(children).length}>
+    <Section title={title} action={copyButton} chip={chip} scope={scope} prefs={prefs} plain={any && !React.Children.toArray(children).length}>
       {children}
       {any ? (
         <ScrollBox className="sysLogBox" label={title} focusable height={height} head={filters}

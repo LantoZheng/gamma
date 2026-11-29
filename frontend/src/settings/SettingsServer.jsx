@@ -1,6 +1,7 @@
 // Settings → Server (admins only): the server itself rather than its people,
-// in sections a PaneIndex under the head leads to, one chip each. Overview:
-// tiles under the index, no heading of their own, that each lead to what
+// in sections the pane's index under the head leads to, one chip each
+// (PaneHead draws it; Data safety's and Log's chips count what is wrong,
+// their Sections' `chip`). Overview: tiles, that each lead to what
 // they sum up (the version to Latest version, the log's warnings and
 // errors to the Log filtered to them, the network to the Network proxy
 // pane, the last database check to Check databases, the newest snapshot to
@@ -28,10 +29,9 @@ import React from "react";
 import { API, apiJson } from "../shared/lib/utils";
 import { LOG_START, useSettingsRead } from "./settingsReads.js";
 import { Empty, FormNotice, Section, Row } from "./SettingsKit";
-import { PaneHead, StatText } from "./SettingsPaneKit";
+import { PaneHead, StatText, PaneOverview } from "./SettingsPaneKit";
 import { LogBox } from "./LogBox.jsx";
 import { LOG_KEEP, NOTABLE_KEEP, jumpLevel, keepServerLog, logTone } from "./serverLog.js";
-import { PaneIndex } from "./PaneIndex.jsx";
 import { useJumpIntent, useSettingsNav } from "./settingsNav.js";
 import { stampDate } from "./timelineGroups.js";
 import { useServerBackups } from "./SettingsBackups";
@@ -64,19 +64,11 @@ export function ServerSettings({ value }) {
   const check = useDatabaseCheck(tasks);
   const backups = useServerBackups({ setStatus, confirm, tasks });
   const counts = server.data?.log_counts;
-  const errors = counts?.error || 0;
+  const errors = counts?.error || 0, warnings = counts?.warning || 0;
   const files = !!options?.options?.work_folders || textRecognitionShown(options?.options);
   return (
     <>
       <PaneHead icon={ServerIcon} title={t("Server")} />
-      <PaneIndex sections={[
-        t("Overview"), t("This server"), t("Online services"), options?.hosted ? t("Plan") : null,
-        files ? t("Files & scans") : null,
-        { label: t("Data safety"), count: check.bad.length || null, tone: "danger",
-          title: check.bad.length ? tn("{n} damaged database file", "{n} damaged database files", check.bad.length) : undefined },
-        { label: t("Log"), count: errors || null, tone: "danger",
-          title: errors ? tn("{n} error since the server started", "{n} errors since the server started", errors) : undefined },
-      ]} />
       <ServerOverview read={server} check={check} />
       <Section title={t("This server")}>
         <ServerUpdateRows read={server} />
@@ -90,12 +82,15 @@ export function ServerSettings({ value }) {
           <TextRecognitionRows setStatus={setStatus} />
         </Section>
       ) : null}
-      <Section title={t("Data safety")}>
+      <Section title={t("Data safety")} chip={{ count: check.bad.length || null, tone: "danger",
+        title: check.bad.length ? tn("{n} damaged database file", "{n} damaged database files", check.bad.length) : undefined }}>
         <DatabaseCheckRows check={check} tasks={tasks} />
         {backups.rows}
       </Section>
       {backups.timeline ? <Section title={t("Server snapshots")} plain>{backups.timeline}</Section> : null}
-      <ServerLogBox setStatus={setStatus} />
+      <ServerLogBox setStatus={setStatus} chip={{ count: errors || warnings || null, tone: errors ? "danger" : "warn",
+        title: errors ? tn("{n} error since the server started", "{n} errors since the server started", errors)
+          : warnings ? tn("{n} warning since the server started", "{n} warnings since the server started", warnings) : undefined }} />
     </>
   );
 }
@@ -184,9 +179,9 @@ function networkWords(proxy) {
 // the log holds if any, else its warnings and errors: serverLog.js
 // jumpLevel), the network to Network proxy, the last database check to
 // Check databases, the newest snapshot to Server backups. Uptime only
-// reads. Straight under the index, as Users' tiles are: the tiles carry
-// the Overview chip's data-setting rather than a heading that would say
-// its name again. A count in the Log tile is one unit ("2 warnings"),
+// reads. The pane's Overview (PaneOverview), its heading kept through
+// loading and error, so the pane's index starts at it. A count
+// in the Log tile is one unit ("2 warnings"),
 // broken only at its " · " (serverPane.css).
 function ServerOverview({ read, check }) {
   const nav = useSettingsNav();
@@ -195,11 +190,13 @@ function ServerOverview({ read, check }) {
   const logRead = useSettingsRead(LOG_START);
   const info = read.data;
   if (!info) {
-    return read.error ? (
-      <FormNotice>{t("Server status unavailable: {error}", { error: read.error })}{" "}
-        <button type="button" className="uiBtn sm" onClick={() => read.reload().catch(() => {})}>{t("Try again")}</button>
-      </FormNotice>
-    ) : <Empty icon={ServerIcon} loading>{t("Loading…")}</Empty>;
+    return (
+      <PaneOverview title={t("Overview")} status={read.error ? (
+        <FormNotice>{t("Server status unavailable: {error}", { error: read.error })}{" "}
+          <button type="button" className="uiBtn sm" onClick={() => read.reload().catch(() => {})}>{t("Try again")}</button>
+        </FormNotice>
+      ) : <Empty icon={ServerIcon} loading>{t("Loading…")}</Empty>} />
+    );
   }
   // A tile's click: the section `label` of this pane, handed `intent`.
   const to = (label, intent) => (nav ? () => nav.go("server", label, intent) : undefined);
@@ -214,7 +211,7 @@ function ServerOverview({ read, check }) {
   const build = t("Gamma {label} · Python {python} · {platform} · data schema {schema_version}",
     { label: info.label, python: info.python, platform: info.platform, schema_version: info.schema_version });
   return (
-    <div className="setStats serverOverview" data-setting={t("Overview")}>
+    <PaneOverview title={t("Overview")} className="serverOverview">
       <StatText icon={ServerIcon} label={t("Version")} value={info.version ? `v${info.version}` : t("dev build")} tone={outdated ? "warn" : ""}
         hint={[info.update_available ? t("v{latest} is out", { latest: info.update.version }) : null,
           info.commit ? t("Build {commit}", { commit: info.commit }) : info.frozen ? t("Desktop app")
@@ -249,7 +246,7 @@ function ServerOverview({ read, check }) {
           : [tn("{n} snapshot", "{n} snapshots", snapshots.count),
             snapshots.damaged ? tn("{n} damaged", "{n} damaged", snapshots.damaged) : null].filter(Boolean).join(" · ")}
         onClick={to(t("Server backups"))} actionLabel={t("Show the server backups")} />
-    </div>
+    </PaneOverview>
   );
 }
 
@@ -471,7 +468,7 @@ function DatabaseCheckRows({ check, tasks }) {
 // LogBox filters them by level and by text; a jump to the Log (the
 // Overview's tile, the log-errors notice's server-log entry point) sets
 // the level (useJumpIntent).
-function ServerLogBox({ setStatus }) {
+function ServerLogBox({ setStatus, chip }) {
   const { data, error: readError, set } = useSettingsRead(LOG_START);
   const [pollError, setPollError] = React.useState("");
   const [level, setLevel] = React.useState("all");
@@ -508,6 +505,7 @@ function ServerLogBox({ setStatus }) {
   return (
     <LogBox
       title={t("Log")}
+      chip={chip}
       description={t("Backend events since startup · secrets masked")}
       entries={lines}
       emptyText={error ? t("Server log unavailable: {error}", { error })

@@ -109,7 +109,7 @@ export const RULE_IDS = Object.keys(RULES);
 export const OWNED = {
   "shared/ui/Menus.jsx": ["ctxMenu", "ctxMenuItem", "ctxMenuLabel", "ctxMenuDivider", "ctxSubMenu", "rowMenuBtn", "uiSelectBtn", "uiSelectMenu"],
   "shared/ui/Surfaces.jsx": ["reportOverlay", "popover"],
-  "settings/SettingsKit.jsx": ["settingRow", "setRow", "setSection", "setSectionLabel", "setDangerBox", "setGroup", "btnRow"],
+  "settings/SettingsKit.jsx": ["settingRow", "setRow", "setSection", "setSectionLabel", "setDangerBox", "setGroup", "btnRow", "setFold", "setFoldBtn"],
   "settings/SettingsPaneKit.jsx": ["setStatBtn"],
   "settings/ScrollBox.jsx": ["scrollBox", "scrollBoxBody", "setFilter"],
   "settings/Timeline.jsx": ["tlLine", "tlDot", "tlPanel"],
