@@ -30,7 +30,7 @@
 
 const { app } = require('electron');
 
-const REPO_URL = 'https://github.com/tim4431/Gamma';
+const REPO_URL = 'https://github.com/LantoZheng/gamma';
 const CHECK_DELAY_MS = 15_000;
 const CHECK_EVERY_MS = 4 * 60 * 60 * 1000;
 const IN_APP_INSTALL = process.platform !== 'darwin';
