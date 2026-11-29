@@ -11,12 +11,18 @@ export const THEMES = ["system", "light", "dark", "gamma-light", "gamma-dark", "
 // the desktop shell repeat the list (tests/themes.test.mjs keeps them equal).
 export const DARK_THEMES = ["dark", "gamma-dark"];
 export const themeScheme = (theme) => (DARK_THEMES.includes(theme) ? "dark" : "light");
+export const SYSTEM_DARK_QUERY = "(prefers-color-scheme: dark)";
+
+// Gamma Dark also has its own paper colors in CSS, with or without inversion.
+export function resolvePdfDark(theme, darkPage, followTheme) {
+  return followTheme ? themeScheme(theme) === "dark" : darkPage;
+}
 
 // The theme the page shows for a preference value: a pinned one as it is,
 // "system" (or anything unknown) the OS scheme's.
 export function resolveTheme(theme) {
   if (THEMES.includes(theme) && theme !== "system") return theme;
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return window.matchMedia?.(SYSTEM_DARK_QUERY).matches ? "dark" : "light";
 }
 
 // Puts a resolved theme on the root. Every colour changes in one frame: the

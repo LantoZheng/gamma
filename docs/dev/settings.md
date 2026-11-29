@@ -529,7 +529,10 @@ Preferences:
   theme's `data-theme` / `data-scheme` so it paints from that theme's own
   tokens, with its name and a one-line hint under it (`PictureChoices`
   with `columns={4}`, restyled inside `.themeGallery`, a media block of
-  the card, 8 between its tiles). Under the gallery
+  the card, 8 between its tiles). **Follow interface theme** makes PDF
+  pages follow the effective interface colour scheme, including live
+  system changes. It is off by default and preserves the manual setting.
+  Under the gallery
   the **Dark PDF pages** switch, whose icon is a page drawn light or dark
   as the viewer will draw it (`PdfPreview`: off, a light page in every
   theme, white or the paper of a theme that tints its pages; on, a dark

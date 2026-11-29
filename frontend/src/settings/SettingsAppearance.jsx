@@ -172,7 +172,7 @@ export function AppearanceSettings({ value }) {
   // Gamma Dark draws its pages dark whatever the switch holds: the switch
   // shows it, on and fixed, and the stored choice waits for another theme.
   const gammaDark = value.theme === "gamma-dark";
-  const darkPages = !!value.pdfDarkPage || gammaDark;
+  const darkPages = value.effectivePdfDark || gammaDark;
   return (
     <div className="appearanceSettings">
       <PaneHead icon={ContrastIcon} title={t("Appearance")} />
@@ -182,10 +182,12 @@ export function AppearanceSettings({ value }) {
           <PictureChoices label={t("Theme")} value={value.theme} onChange={value.setTheme} columns={4}
             options={THEME_CHOICES.map(([id, label, hint]) => ({ value: id, label, hint, preview: <ThemePreview theme={id} scheme={themeScheme(id)} /> }))} />
         </div>
+        <Toggle icon={ContrastIcon} label={t("Follow interface theme")}
+          checked={value.pdfFollowTheme} onChange={value.setPdfFollowTheme} />
         <Toggle icon={darkPages ? DarkPage : LightPage} label={t("Dark PDF pages")}
           hint={gammaDark ? t("Always dark in Gamma Dark") : t("Light text on a dark page; figures invert too")}
           title={t("Display only — your files and exports keep their original colors.")}
-          checked={darkPages} disabled={gammaDark} onChange={value.setPdfDarkPage} />
+          checked={darkPages} disabled={gammaDark || value.pdfFollowTheme} onChange={value.setPdfDarkPage} />
       </Section>
 
       {/* One card for the one palette: which group each picker shows
