@@ -1,0 +1,75 @@
+name: Fork frontend releases
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/fork-frontend.yml"]
+  schedule:
+    - cron: '13 17 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fork-frontend-release
+
+jobs:
+  frontend:
+    if: github.repository == 'LantoZheng/gamma'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FEATURE_COMMIT: 1f532794f065f5d38a211455f49d169face33ee7
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Find the latest stable upstream release
+        id: upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$(gh api repos/tim4431/gamma/releases/latest --jq '.tag_name')"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if gh release view "gamma-theme-$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "The fork bundle for $tag is already published."
+            exit 0
+          fi
+          git fetch --no-tags https://github.com/tim4431/gamma.git "refs/tags/$tag"
+          base="$(git rev-parse 'FETCH_HEAD^{commit}')"
+          git switch --detach "$base"
+          git cherry-pick --no-commit "$FEATURE_COMMIT"
+          printf 'tag=%s\nbase=%s\n' "$tag" "$base" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v7
+        if: steps.upstream.outputs.tag != ''
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build and test the patched frontend
+        if: steps.upstream.outputs.tag != ''
+        working-directory: frontend
+        run: |
+          npm ci
+          node --test tests/settings.test.mjs tests/themes.test.mjs tests/appState.test.mjs
+          npm run build
+          grep -lF 'Follow interface theme' dist/assets/SettingsDialog-*.js
+      - name: Publish the versioned frontend bundle
+        if: steps.upstream.outputs.tag != ''
+        env:
+          UPSTREAM_TAG: ${{ steps.upstream.outputs.tag }}
+          UPSTREAM_COMMIT: ${{ steps.upstream.outputs.base }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/gamma-theme"
+          mv frontend/dist "$RUNNER_TEMP/gamma-theme/static"
+          jq -n --arg version "${UPSTREAM_TAG#v}" --arg revision "$UPSTREAM_COMMIT" \
+            --arg feature "$FEATURE_COMMIT" '{version:$version,revision:$revision,feature:$feature}' \
+            > "$RUNNER_TEMP/gamma-theme/manifest.json"
+          tar -czf "$RUNNER_TEMP/gamma-theme.tgz" -C "$RUNNER_TEMP/gamma-theme" manifest.json static
+          gh release create "gamma-theme-$UPSTREAM_TAG" "$RUNNER_TEMP/gamma-theme.tgz" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+            --title "Gamma $UPSTREAM_TAG frontend with PDF theme following" \
+            --notes "Built from upstream $UPSTREAM_COMMIT with feature commit $FEATURE_COMMIT."

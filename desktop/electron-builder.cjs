@@ -70,7 +70,7 @@ module.exports = {
   // blockmaps next to the installers — the release workflow uploads them.
   // Nothing is ever published from here (the workflow runs --publish never
   // and creates the GitHub Release itself).
-  publish: { provider: 'github', owner: 'tim4431', repo: 'Gamma', releaseType: 'release' },
+  publish: { provider: 'github', owner: 'LantoZheng', repo: 'gamma', releaseType: 'release' },
   directories: { output: 'dist', buildResources: 'assets' },
   files: ['main.js', 'preload.js', 'lib/**', 'ui/**', 'assets/icon.png', 'package.json'],
   extraResources: [{ from: 'dist-backend/gamma-server', to: 'gamma-server' }],
