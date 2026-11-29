@@ -1493,6 +1493,48 @@ export async function settingsScenarios(env) {
     }
   });
 
+  await step("settings: PDF follows the interface theme across sessions and system changes", async () => {
+    await user.api("/api/prefs/profile", {
+      method: "PATCH", body: { set: { theme: "system", pdfDarkPage: false, pdfFollowTheme: false } },
+    });
+    const upload = await user.upload("/api/uploads", makePdf([["Theme test", "Original PDF colors"]]), "theme.pdf", "application/pdf");
+    const doc = await user.api(`/api/blocks/by-doc/${upload.doc_id}`, {
+      method: "POST", body: { default_title: "PDF theme", source_url: upload.source_url },
+    });
+    const url = `${server.base}/?page=${doc.id}&ws=${user.ws}`;
+    const { ctx, page } = await setup();
+    let second;
+    try {
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.goto(url);
+      await page.locator('.pdfViewer:not(.pdfDark)').waitFor();
+      await openSettings(page);
+      await nav(page, "Appearance").click();
+      const follow = page.getByRole("checkbox", { name: "Follow interface theme", exact: true });
+      const manual = page.getByRole("checkbox", { name: "Dark PDF pages", exact: true });
+      await follow.check();
+      assert(await manual.isDisabled());
+      await page.locator(".appearancePdfPreview.isDark").waitFor();
+      await until(async () => (await user.api("/api/prefs/profile")).value?.pdfFollowTheme === true);
+
+      second = await user.context(browser, { colorScheme: "light" });
+      const other = await openPage(second, url);
+      await other.locator('html[data-scheme="light"] .pdfViewer:not(.pdfDark)').waitFor();
+      await other.emulateMedia({ colorScheme: "dark" });
+      await other.locator('html[data-scheme="dark"] .pdfViewer.pdfDark').waitFor();
+      await other.emulateMedia({ colorScheme: "light" });
+      await other.locator('html[data-scheme="light"] .pdfViewer:not(.pdfDark)').waitFor();
+
+      await follow.uncheck();
+      assert(await manual.isEnabled());
+      await page.locator(".appearancePdfPreview:not(.isDark)").waitFor();
+      await until(async () => (await user.api("/api/prefs/profile")).value?.pdfFollowTheme === false);
+    } finally {
+      await second?.close();
+      await ctx.close();
+    }
+  });
+
   await step("settings: navigation, search, scoped management, and preferences survive reload", async () => {
     const { ctx, page } = await setup();
     try {

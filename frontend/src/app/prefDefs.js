@@ -167,6 +167,7 @@ export const PREFS = {
   language: pref("gamma-language", ACCOUNT, "system", oneOf(LANGUAGES.map(([code]) => code))),
   // Flip page colors: display-only inverted (night) rendering of the PDF canvas.
   pdfDarkPage: flag("gamma-pdf-dark", ACCOUNT, false),
+  pdfFollowTheme: flag("gamma-pdf-follow-theme", ACCOUNT, false),
   // The colour palette (Settings → Appearance › Colors;
   // shared/model/palette.js): {wash: [8 hex], ink: [14 hex]}, the swatches
   // the selection popup, a highlight's menu, the tool strip and a text

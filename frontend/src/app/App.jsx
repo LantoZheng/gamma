@@ -188,7 +188,8 @@ import { TOPBAR_ICONS } from "./topbarIcons.js";
 import { BAR_PLACES } from "../shared/model/barLayout.js";
 import { VIEWER_TOOLS } from "./viewerToolItems.js";
 import { adoptAccountLook, takeBootRead } from "./boot.js";
-import { applyTheme } from "./theme.js";
+import { applyTheme, resolvePdfDark } from "./theme.js";
+import { useResolvedTheme } from "./useResolvedTheme.js";
 import { useNotices } from "./useNotices";
 import { useReminders } from "./useReminders";
 import { ReminderAlerts } from "./ReminderAlerts";
@@ -3421,6 +3422,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   });
   const {
     theme, setTheme, pdfDarkPage, setPdfDarkPage, uiScale, setUiScale, recentThumbs, setRecentThumbs,
+    pdfFollowTheme, setPdfFollowTheme,
     palette, setPalette,
     language, setLanguage,
     fileLabels, setFileLabels,
@@ -5646,16 +5648,12 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // theme-color meta follows: installed as a home-screen app, the status bar
   // is painted with it, so it matches what sits under it (docs/dev/ipad.md).
   const phoneBareTopRef = useRef(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const apply = () => {
-      applyTheme(theme === "system" ? (mq.matches ? "dark" : "light") : theme);
-      paintStatusBar(phoneBareTopRef.current);
-    };
-    apply();
-    mq.addEventListener("change", apply);
-    return () => mq.removeEventListener("change", apply);
-  }, [theme]);
+  const resolvedTheme = useResolvedTheme(theme);
+  const effectivePdfDark = resolvePdfDark(resolvedTheme, pdfDarkPage, pdfFollowTheme);
+  useLayoutEffect(() => {
+    applyTheme(resolvedTheme);
+    paintStatusBar(phoneBareTopRef.current);
+  }, [resolvedTheme]);
 
   // Interface language (shared/i18n/i18n.js): a change reloads the page, so
   // every module evaluates its text again under the new catalog (main.jsx).
@@ -10785,10 +10783,10 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   paneFnsRef.current = { onFetchRefs, onCacheRef };
   const paneShared = useMemo(() => ({
     refCache, libTree, fileChipCtx, commentsOn, keybindings, enterNewBlock, pages: pageBlocks,
-    textScaleStyle: notesTextScale.style, darkPage: pdfDarkPage, hideEmbeddedAnnots: embAnnots === "hide", pageFlow: pdfFlow,
+    textScaleStyle: notesTextScale.style, darkPage: effectivePdfDark, hideEmbeddedAnnots: embAnnots === "hide", pageFlow: pdfFlow,
     canWrite: !readOnly, labels: !shareMode, review: !readOnly && !shareMode, exportButton: pageExportButton,
     onFetchRefs: (...a) => paneFnsRef.current.onFetchRefs(...a), onCacheRef: (...a) => paneFnsRef.current.onCacheRef(...a),
-  }), [refCache, libTree, fileChipCtx, commentsOn, keybindings, enterNewBlock, pageBlocks, notesTextScale.style, pdfDarkPage, embAnnots, pdfFlow, readOnly, shareMode, pageExportButton]);
+  }), [refCache, libTree, fileChipCtx, commentsOn, keybindings, enterNewBlock, pageBlocks, notesTextScale.style, effectivePdfDark, embAnnots, pdfFlow, readOnly, shareMode, pageExportButton]);
 
   // A share link that can't open yet: sign in (signed-in / specific-people
   // shares), or explain why not. "signin" is the blocked page's own sign-in,
@@ -14397,7 +14395,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
               pageFlow={pdfFlow}
               onPageInView={onPageInView}
               zoomHeight={appPrefs.inkZoomHeight} onZoomHeight={appPrefs.setInkZoomHeight} onZoomChange={changeInkZoom}
-              darkPage={pdfDarkPage}
+              darkPage={effectivePdfDark}
               translateKey={paperKey}
               translateScope={pdfTransScope}
               translateParallel={translateParallel}
@@ -14969,6 +14967,9 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
           refreshAiModels, // saving a service's key updates that list
           pdfDarkPage,
           setPdfDarkPage,
+          pdfFollowTheme,
+          setPdfFollowTheme,
+          effectivePdfDark,
           palette,
           setPalette,
           highlightPresets,

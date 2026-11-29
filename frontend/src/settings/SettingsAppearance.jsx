@@ -121,12 +121,14 @@ export function AppearanceSettings({ value, diagnostics }) {
 
       <Section title={t("PDF pages")} scope="account" prefs={SECTION_PREFS.appearance["PDF pages"]}>
         <div className="appearancePdf">
-          <PdfPreview dark={value.pdfDarkPage || value.theme === "gamma-dark"} />
+          <PdfPreview dark={value.effectivePdfDark || value.theme === "gamma-dark"} />
           <div className="appearancePdfControls">
+            <Toggle icon={ContrastIcon} label={t("Follow interface theme")}
+              checked={value.pdfFollowTheme} onChange={value.setPdfFollowTheme} />
             <Toggle icon={MoonIcon} label={t("Dark PDF pages")}
               hint={value.theme === "gamma-dark" ? t("Gamma Dark already uses dark pages.") : t("Light text on a dark page; figures invert too.")}
               title={t("Display only — your files and exports keep their original colors.")}
-              checked={value.pdfDarkPage} onChange={value.setPdfDarkPage} />
+              checked={value.pdfDarkPage} onChange={value.setPdfDarkPage} disabled={value.pdfFollowTheme} />
           </div>
         </div>
       </Section>

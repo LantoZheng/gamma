@@ -134,6 +134,15 @@ test("the profile codec keeps valid entries and drops the rest", async () => {
   assert.deepEqual(Object.keys(profile), ACCOUNT_PREFS);
   assert.deepEqual(readProfile(JSON.parse(JSON.stringify(profile))), profile, "defaults round-trip");
   assert.equal(setterName("pdfDarkPage"), "setPdfDarkPage");
+  assert.equal(PREFS.pdfFollowTheme.default, false);
+  assert.equal(readProfile({ pdfFollowTheme: true }).pdfFollowTheme, true);
+  const { resolvePdfDark } = await import("../src/app/theme.js");
+  assert.equal(resolvePdfDark("dark", false, true), true);
+  assert.equal(resolvePdfDark("gamma-dark", false, true), true);
+  assert.equal(resolvePdfDark("light", true, true), false);
+  assert.equal(resolvePdfDark("sepia", true, true), false);
+  assert.equal(resolvePdfDark("dark", false, false), false);
+  assert.equal(resolvePdfDark("light", true, false), true);
   const read = readProfile({
     theme: "sepia", pdfDarkPage: "yes", translateLang: "xx", translateParallel: 99, toolRounds: 12,
     chatSystem: "Be brief.", uiScale: 1.4, inkTools: "nope", unknownPref: 1,

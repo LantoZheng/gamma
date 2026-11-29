@@ -24,7 +24,7 @@ const sections = (table) => Object.freeze(Object.fromEntries(
 export const SECTION_PREFS = Object.freeze({
   appearance: sections({
     Theme: ["theme"],
-    "PDF pages": ["pdfDarkPage"],
+    "PDF pages": ["pdfDarkPage", "pdfFollowTheme"],
     Colors: ["palette"],
     Library: ["recentThumbs", "fileLabels"],
   }),
