@@ -7,6 +7,7 @@ import { activate as activateGroupIn, activeGroup, groupById, groupOf, groupsOf,
 import { gatherPanes, landTab, moveInStrip, normalizeTabs, takeGroups } from "../workspace/stripGroups.js";
 import { useStripGroups } from "../workspace/useStripGroups.jsx";
 import PdfViewer, { openPdfDocument, preloadPdfEngine } from "../pdf/PdfViewer";
+import { preloadCodeHighlight } from "../editor/codeHighlight";
 import { highlightSpot, rangeSpot } from "../pdf/pdfSelectionSpot";
 import { penSelecting } from "../pdf/penSelect.js";
 import { pageInMiddle, pageLanded } from "../pdf/pageLayout.js";
@@ -4696,12 +4697,12 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   useEffect(() => {
     if (!isPhone) ChatDock.preload();
     if (!isPhone && !files.hidden && !shareMode) FilesWindow.preload();
-    if (initialUrl || initialShare || initialBlockId) preloadPdfEngine();
+    if (initialUrl || initialShare || initialBlockId) { preloadPdfEngine(); preloadCodeHighlight(); }
     if (initialThreadId) ThreadPopover.preload();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!homeLoaded) return undefined;
-    return whenIdle(() => { preloadPdfEngine(); QuickOpen.preload(); PagePicker.preload(); }, 1500);
+    return whenIdle(() => { preloadPdfEngine(); preloadCodeHighlight(); QuickOpen.preload(); PagePicker.preload(); }, 1500);
   }, [homeLoaded]);
   // What a drag on the PDF does — text selection (default) or rectangle
   // drawing. A mouse holds Ctrl; a finger has no Ctrl, so a touch screen gets

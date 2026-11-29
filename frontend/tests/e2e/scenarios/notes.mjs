@@ -694,6 +694,23 @@ export async function noteScenarios({ server, browser, alice, step, until, sleep
     assertNoProblems(page);
   });
 
+  await step("notes: a fenced code block colours once its highlighter is in, in the rendered note and in the editor's code card", async () => {
+    // highlight.js is a chunk of its own, loaded on first use (editor/codeHighlight.js): the code shows, then colours in place
+    const host = await alice2.api("/api/pages", { method: "POST", body: { title: "Code colours" } });
+    await alice2.api("/api/blocks", { method: "POST", body: { parent_id: host.id, content: "Intro line\n\n```js\nconst answer = 42;\n```" } });
+    const ctx2 = await alice2.context(browser);
+    const page2 = await openPage(ctx2, `${server.base}/?ws=${second.id}&page=${host.id}`);
+    try {
+      await page2.locator(".blockBody pre code .hljs-keyword").first().waitFor();
+      // in the editor, with the caret on the intro, the fence is a code card, coloured too
+      await page2.locator(".blockBody").getByText("Intro line").click();
+      await page2.locator(".blockEditorCm .cmCodeWidget code .hljs-keyword").first().waitFor();
+      assertNoProblems(page2);
+    } finally {
+      await ctx2.close();
+    }
+  });
+
   await step("notes: an embed card's checkbox merges into a source edited on its own page; reopening shows the source as it is", async () => {
     const before = "- [ ] task A\n- [ ] task B";
     const source = await alice2.api("/api/pages", { method: "POST", body: { title: "Embed source" } });
