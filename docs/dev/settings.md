@@ -646,24 +646,20 @@ Preferences:
   highlight run of a replaced PDF finds each highlight's text
   ([highlight_relocation.md](highlight_relocation.md#the-thresholds)),
   and, by the same two numbers, how a changed text file's run finds each
-  range's ([Text files](highlight_relocation.md#text-files)): a `Segmented` Strictly / Balanced / Loosely /
-  Custom: each word stands for a pair of the two numbers
-  (`settings/highlightMatching.js` `MATCHING_PRESETS`: 100% and 20
-  characters, 80% and 12, the defaults, 65% and 6; `matchingPreset` names
-  a stored pair, "custom" for any other). Custom shows while the stored
-  pair is no preset's or once it is picked, and unfolds the two numbers
-  under the row (a `Collapse` of `.setSubRows`, rows nested under it, each
-  with its icon on the row's text line and its words on 80, as Translate
-  with's Reasoning effort, `reading.css`): **Apply a rough match
-  from** (`Stepper` from 50% to 100% in steps of 5, with Reset,
-  `relocateMinMatch`, `stepClamped(50, 100, 5)`: like `intClamped`, a
-  value between two steps reading as the nearer one) and **Match exactly
-  below** (`Stepper` in characters, 0–60, with Reset, `relocateExactChars`,
-  `intClamped(0, 60)`), each stepper a group named by its row, so its
-  Smaller, Larger and Reset say which number they change. A preset picked
-  folds them again. Their search
-  entries jump to them folded: the jump unfolds Custom before it focuses
-  the row (`useJumpTo`). The server reads both numbers from
+  range's ([Text files](highlight_relocation.md#text-files)): one
+  slider (the shared `StopSlider`, its stops 50 to 100% by 5, a dot at
+  the default 80%), how alike changed text must read to move, "Loosely"
+  and "Exactly" at its ends and the percentage after it in one width
+  (`reading.css`). A move writes `relocateMinMatch`
+  (`stepClamped(50, 100, 5)`) and `relocateExactChars` with it, the
+  shortest rough match on the line through the old presets
+  (`settings/highlightMatching.js` `exactFor`: 2 characters for every 5%
+  over 50, so 12 at the default); the row's line says what the stored pair
+  does ("Text 80% alike moves; under 12 characters, only unchanged text",
+  "Only text found unchanged moves" at 100%), a pair set otherwise
+  (`intClamped(0, 60)` still reads one) included, until the slider moves
+  it back on the line. The arrows step 5%, Home and End go to the ends.
+  The server reads both numbers from
   the run owner's profile when a run starts, so a change applies from the
   next replacement or Find highlights in this PDF, as the row's title
   says; a text file's next change, or its Find highlights, likewise.

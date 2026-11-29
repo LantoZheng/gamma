@@ -77,13 +77,8 @@ const entries = [
   e("reading", t("Save external PDFs"), t("Opening & replacing PDFs"), t("Keep a server copy of PDFs opened from a URL"), "download storage offline URL library"),
   desktopOnly(e("reading", t("Add opened PDFs to the library"), t("Opening & replacing PDFs"), t("In the desktop app, a PDF opened from this computer goes into the library"),
     "desktop open with file computer disk opened files read in place store library")),
-  e("reading", t("Highlight matching"), t("Opening & replacing PDFs"), t("How closely changed text must match for a highlight to move"),
-    "replace new version highlights relocate move rough fuzzy exact strict strictly balanced loose loosely custom match threshold similarity dashed"),
-  // Custom's two numbers: a jump to either unfolds them
-  e("reading", t("Apply a rough match from"), t("Opening & replacing PDFs"), t("How alike a changed passage must read to move"),
-    "replace new version highlights relocate move rough fuzzy match threshold percent similarity dashed custom"),
-  e("reading", t("Match exactly below"), t("Opening & replacing PDFs"), t("A shorter passage moves only where it is found unchanged"),
-    "replace new version highlights relocate exact short passage characters minimum length custom"),
+  e("reading", t("Highlight matching"), t("Opening & replacing PDFs"), t("How alike changed text must read for a highlight to move"),
+    "replace new version highlights relocate move rough fuzzy exact exactly strict loose loosely match threshold slider percent similarity alike short passage characters dashed"),
   e("reading", t("Enter makes"), t("Notes"), t("A new note or a new line; Shift+Enter makes the other"), "enter key new note line break notes shift return keyboard"),
   e("reading", t("Linked from"), t("Notes"), t("List the pages whose notes link to this one"), "backlinks linked mentions references links notes"),
   // the section's action, on its rule

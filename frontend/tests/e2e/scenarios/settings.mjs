@@ -3871,17 +3871,24 @@ export async function settingsScenarios(env) {
       assert((await row(page, "Enter makes").innerText()).includes("Shift+Enter creates a new note"));
       await row(page, "Enter makes").getByRole("button", { name: "New note", exact: true }).click();
       assert((await row(page, "Enter makes").innerText()).includes("Shift+Enter inserts a new line"));
-      // Highlight matching's four words and Custom's two steppers fit the phone too
-      await row(page, "Highlight matching").getByRole("button", { name: "Custom", exact: true }).click();
-      await row(page, "Match exactly below").waitFor();
+      // Highlight matching is one slider: a step left lowers the threshold by 5 % and the shortest rough match
+      // with it (2 characters a step), End is exact only, Home any rough match; it ends its card and fits the phone
       assertEq(await row(page, "Highlight matching").evaluate((el) => el.closest(".setGroup")?.previousElementSibling?.dataset.setting),
         "Opening & replacing PDFs", "Highlight matching ends the Opening & replacing PDFs card");
-      // each of Custom's two steppers is named by its row, so Smaller and Larger say which number they change
-      for (const name of ["Apply a rough match from", "Match exactly below"]) {
-        assertEq(await page.getByRole("group", { name, exact: true }).getByRole("button", { name: "Larger", exact: true }).count(), 1, name);
-      }
+      const matching = row(page, "Highlight matching").getByRole("slider", { name: "Highlight matching", exact: true });
+      const pair = async () => { const p = (await user.api("/api/prefs/profile")).value || {}; return `${p.relocateMinMatch}/${p.relocateExactChars}`; };
+      await matching.focus();
+      await page.keyboard.press("ArrowLeft");
+      await until(async () => (await pair()) === "75/10", { what: "a step left: 75 % and 10 characters" });
+      assert((await row(page, "Highlight matching").innerText()).includes("Text 75% alike moves; under 10 characters, only unchanged text"));
+      await page.keyboard.press("End");
+      await until(async () => (await pair()) === "100/20", { what: "exact only" });
+      assertEq(await matching.getAttribute("aria-valuetext"), "Exactly");
+      await page.keyboard.press("Home");
+      await until(async () => (await pair()) === "50/0", { what: "any rough match" });
       assert(!(await page.locator(".settingsPane").evaluate((el) => el.scrollWidth > el.clientWidth + 1)), "reading & editing fits the phone");
-      await row(page, "Highlight matching").getByRole("button", { name: "Balanced", exact: true }).click();
+      for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
+      await until(async () => (await pair()) === "80/12", { what: "back to the default" });
       await back().click();
       await nav(page, "Appearance").click();
       for (const [folders, labels, mode] of [[false, false, "off"], [false, true, "labels"], [true, false, "folders"], [true, true, "both"]]) {
@@ -4031,6 +4038,15 @@ export async function settingsScenarios(env) {
       // the pane head's index lists the pane's sections, as every pane with
       // three or more has it; a tile's word leads to one place (Guest
       // accounts: the list on its Guests)
+      // a wheel over a list with nothing left to scroll moves the pane (no overscroll containment)
+      const accountList = page.locator(".settingsPane .usersList .scrollBoxBody");
+      await accountList.scrollIntoViewIfNeeded();
+      const paneTop = () => page.locator(".settingsPane").evaluate((el) => el.scrollTop);
+      const listBox = await accountList.boundingBox();
+      await page.mouse.move(listBox.x + listBox.width / 2, listBox.y + Math.min(listBox.height / 2, 24));
+      const topBefore = await paneTop();
+      await page.mouse.wheel(0, 300);
+      await until(async () => (await paneTop()) > topBefore, { what: "a wheel over the account list scrolls the pane" });
       const usersChips = await page.locator(".settingsPane .paneIndex .paneIndexChip").allInnerTexts();
       assert(["Accounts", "Sign-in", "Reports"].every((name) => usersChips.includes(name)), `Users' index: ${usersChips.join(", ")}`);
       const facets = page.locator(".settingsPane .usersList .scrollBoxHead .segGroup");
