@@ -7,13 +7,18 @@
 /* The tokens (theme colours, type, radii, layers) live in tokens.css, which
    index.html links ahead of this file; this file only reads them. */
 
-/* A PDF text selection's colour: the text highlighter's while it is on (the
-   viewer sets --selection-color, pdf/PdfViewer.jsx), else a light blue. A
-   translation's text is selected as the text it replaces. */
+/* Selected text, everywhere (notes and their editors, the chat, fields): the
+   theme's --selection wash under the text's own colour. Over a PDF's text
+   the text highlighter's colour while it is on (the viewer sets
+   --selection-color, pdf/PdfViewer.jsx); a translation's text is selected
+   as the text it replaces. */
+::selection {
+  background-color: var(--selection);
+}
 .textLayer ::selection,
 .textLayer span::selection,
 .pdfTransText ::selection {
-  background: var(--selection-color, rgba(180, 200, 255, 0.5));
+  background: var(--selection-color, var(--selection));
 }
 
 * { box-sizing: border-box; }
@@ -465,12 +470,29 @@ html[data-shell] .app { padding-bottom: env(safe-area-inset-bottom); }
   background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
-/* While a drag selects notes, no text: the browser's selection would
+/* While a box selects notes, no text: the browser's selection would
    follow the pointer across them. */
 .blockList.blockSelecting {
   user-select: none;
   -webkit-user-select: none;
 }
+
+/* While text is selected across notes, only the notes' own text takes it:
+   not the rows' buttons, handles and labels it runs through, nor what a copy
+   leaves out. The hover line between a note's paragraphs stays away. */
+.blockList.noteTextSelection {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.blockList.noteTextSelection .blockRendered {
+  user-select: text;
+  -webkit-user-select: text;
+}
+.blockList.noteTextSelection .blockRendered :is([data-markdown-copy-ignore], button) {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.blockList.noteTextSelection .mdGapLine { display: none; }
 
 /* The box a drag from the blank beside the notes draws. */
 .blockSelectBand {

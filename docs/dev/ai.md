@@ -1982,10 +1982,17 @@ notes. The server resolves all four against the request's context pages.
     120 ms after the last change) turns the cursor chip into a "Selection
     in this note" chip. It survives the editor closing when the chat input
     is clicked, and is dropped once sent.
-  - A Ctrl+drag across rendered text. `sourceRangeOfSelection`
-    (`editor/clickToSource.js`) maps both ends back to source offsets and
-    widens an end inside a formula to the whole formula. A selection it
-    can't place attaches its block instead.
+  - A Ctrl+drag across rendered text, in one note or across several
+    ([ui-design.md](ui-design.md#selecting-notes)). Each note's part
+    (`editor/noteText.js` `noteTextParts`) becomes a chip of its own.
+    `sourceRangeOfSelection` (`editor/clickToSource.js`) maps its ends
+    back to source offsets and widens an end inside a formula to the whole
+    formula. An end the selection runs past is the source's own end, so a
+    note selected whole goes with its markup. If the chips would take the
+    message past its limit, none of them is attached. A selection in one
+    note that can't be placed attaches its block instead. A plain drag
+    that crossed into another note closed the editor, and drops the
+    Selection that the Cursor chip kept from it.
 
   `ai_context.request_note_selections` validates them and labels them S1,
   S2… (`MAX_NOTE_SELECTIONS`: 12 attached plus the editor's). The prompt

@@ -66,6 +66,7 @@ import { dropGapAtPoint, findObject } from "../editor/MdObject";
 import { cutObject, moveObjectInTree } from "../editor/mdObjects";
 import { scanMathSpans } from "../editor/mdScan";
 import { sourceRangeOfSelection } from "../editor/clickToSource";
+import { noteTextParts } from "../editor/noteText";
 import { FileChipContext, forgetDocPages, rememberDocPage, setUploadReporter, uploadFilesAsLines } from "../transfers/FileChip";
 import { attachFile, dropFilter, hiddenName, itemPath, promoteChip, routeFile, uploadName, uploadOneFile } from "../transfers/documentUploads.js";
 import { uploadedPage } from "../transfers/uploadBatch.js";
@@ -3889,29 +3890,34 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
     showChat();
     setChatAsk({ id: Date.now(), text: t("Transcribe the selected handwriting.") });
   }
-  // A Ctrl-selection inside one block's rendered view → its source range;
-  // one that can't be pinned down (it spans blocks, or an end isn't the
-  // note's own text) attaches the block it started in instead.
-  function addNoteSelection(range, rendered) {
-    const rowId = rendered.closest("[data-block-id]")?.getAttribute("data-block-id");
-    const block = rowId && findBlock(blocksRef.current, rowId);
-    if (!block) return;
-    const src = block.content || "";
-    const inOne = rendered.contains(range.startContainer) && rendered.contains(range.endContainer);
-    const at = inOne && sourceRangeOfSelection(rendered, src, range, scanMathSpans(src));
-    const text = at ? src.slice(at.from, at.to) : "";
-    if (!text.trim()) {
-      addBlockToChat(block);
-      return;
+  // Rendered note text selected with Ctrl held, in one note or across
+  // several (editor/noteText.js noteTextParts) → a chip per note, with the
+  // source range its part covers. A selection in one note that can't be
+  // pinned down (an end isn't the note's own text) attaches its block
+  // instead. The chips go together or, past the most a message takes, not
+  // at all.
+  function addNoteSelection(parts) {
+    const chips = [];
+    for (const part of parts) {
+      const block = findBlock(blocksRef.current, part.id);
+      if (!block) continue;
+      const src = block.content || "";
+      const at = sourceRangeOfSelection(part.rendered, src, part.range, scanMathSpans(src), part);
+      const text = at ? src.slice(at.from, at.to) : "";
+      if (text.trim()) chips.push({ kind: "note", id: block.id, from: at.from, to: at.to, text });
+      else if (parts.length === 1) addBlockToChat(block);
     }
-    const note = { kind: "note", id: block.id, from: at.from, to: at.to, text };
-    const same = (n) => n.kind === "note" && n.id === note.id && n.from === note.from && n.to === note.to;
+    const same = (a) => (n) => n.kind === "note" && n.id === a.id && n.from === a.from && n.to === a.to;
+    const added = (list) => chips.filter((c) => !list.some(same(c)));
     const notes = (list) => list.filter((n) => n.kind === "note").length;
-    if (!chatNotesRef.current.some(same) && notes(chatNotesRef.current) >= MAX_CHAT_PASSAGES) {
+    if (notes(chatNotesRef.current) + added(chatNotesRef.current).length > MAX_CHAT_PASSAGES) {
       setStatus(t("A chat message takes at most {n} note selections — remove one to add another.", { n: MAX_CHAT_PASSAGES }));
       return;
     }
-    setChatNotes((prev) => (prev.some(same) || notes(prev) >= MAX_CHAT_PASSAGES ? prev : [...prev, note]));
+    setChatNotes((prev) => {
+      const add = added(prev);
+      return add.length && notes(prev) + add.length <= MAX_CHAT_PASSAGES ? [...prev, ...add] : prev;
+    });
   }
   useEffect(() => { setChatNotes([]); }, [focusedBlockId]);
   // The open editor's selection, for the chat's Cursor chip, which becomes
@@ -4457,20 +4463,25 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   useEffect(() => {
     function onMouseUp(e) {
       if (!viewerWrapRef.current?.contains(e.target)) {
-        // Notes: Ctrl+select rendered note text attaches its source range as
-        // a chip. (A plain drag opens the editor and selects there — the
-        // Cursor chip's Selection; selections inside an open editor are the
-        // editor's business.)
-        if ((e.ctrlKey || e.metaKey) && e.target.closest?.(".blockList")
-            && !e.target.closest(".cm-editor, textarea, input")) {
-          setTimeout(() => {
-            const sel = window.getSelection();
-            if (!sel || sel.isCollapsed || !sel.rangeCount || !sel.toString().trim()) return;
-            const node = sel.anchorNode;
-            const rendered = (node?.nodeType === 3 ? node.parentElement : node)?.closest?.(".blockRendered");
-            if (rendered) addNoteSelection(sel.getRangeAt(0), rendered);
-          }, 10);
-        }
+        // Notes: text selected in their rendered views, in one note or
+        // across several (editor/noteText.js). With Ctrl held, each note's
+        // part attaches as a chip with its source range. Without, it takes
+        // the place of the editor's selection the Cursor chip was keeping: a
+        // plain drag that crossed into another note closed that editor. (A
+        // plain drag within a note selects in its editor, the Cursor chip's
+        // Selection; a release in an open editor is the editor's business.)
+        if (e.target.closest?.(".cm-editor, textarea, input")) return;
+        const chat = e.ctrlKey || e.metaKey;
+        setTimeout(() => {
+          const list = liveNotesList();
+          const parts = noteTextParts().filter((p) => list?.contains(p.rendered));
+          if (!parts.length) return;
+          if (chat) addNoteSelection(parts);
+          else {
+            clearTimeout(noteSelTimerRef.current);
+            setNoteSel(null);
+          }
+        }, 10);
         return;
       }
       // The code view reports its own selections, with their lines
@@ -5120,10 +5131,12 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // another page that draws its notes with the same classes (PagePane).
   const liveSidebarRef = useRef(null);
   const liveNotesList = () => liveSidebarRef.current?.querySelector(":scope > .blockList") || null;
-  // Whole notes selected as in Notion, by a drag across them, a box from
-  // the blank beside them, Shift+click or Esc (editor/useBlockSelection.js);
-  // what its keys and the handle's menu do is blockSelectionAction's. A
-  // read-only page's notes are selected too, to copy; none opens there.
+  // Whole notes selected as in Notion, by a box from the blank beside them,
+  // Shift+click, or Esc in a note or on text dragged across notes
+  // (editor/useBlockSelection.js, which also carries that drag's text
+  // across the notes); what its keys and the handle's menu do is
+  // blockSelectionAction's. A read-only page's notes are selected too, to
+  // copy; none opens there.
   const blockSel = useBlockSelection({
     enabled: !!focusedBlockId,
     blocks,

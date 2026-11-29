@@ -65,6 +65,7 @@ one app inside one frame:
 | Content | `--bg-surface` | the library, the notes page, every dock (notes and chat alike), dialogs — in a light theme the lightest thing on screen but the chat composer's field |
 | Quiet fill | `--bg-block` | row hover, code, table heads, a chat bubble |
 | Selected | `--bg-selected` | the focused block: the accent at 6 % over the content (11 % in the dark scheme) |
+| Selected text | `--selection` | every text selection (`::selection` in app.css: notes, editors, the chat, fields, a PDF's text unless the highlighter tints it): the accent at 26 % alpha under the text's own colour (40 % in the dark scheme; Solarized names a lighter one), held to 4.5:1 for the body text by `tools/themes.mjs` |
 | Sunken | `--bg-deeper` | wells; the PDF surround in the tinted themes |
 | Floating | `--bg-elevated` + `--shadow-2` | popovers, menus, tips, the guide card |
 | Field | `--bg-field` + `--border-light` | a text box that must stand out on the content — the chat composer: toward white in a light theme, toward the ink in a dark one |
@@ -1806,9 +1807,9 @@ its own chunk.
   a tap would raise the virtual keyboard. The content carries `tabindex="0"`
   and an `aria-label`, so it takes the focus for Ctrl+F, Ctrl+A and copy;
   the selection is the browser's own (no `drawSelection`), as in the block
-  editor, so no selection colours are needed but one: with a text
-  highlighter armed it takes the highlighter's tint (`--selection-color`),
-  as over a PDF's text.
+  editor, so it takes the theme's `--selection` as every selection does
+  (*Surfaces* above), and with a text highlighter armed the highlighter's
+  tint (`--selection-color`), as over a PDF's text.
 - **Colours.** The grammar's tokens are mapped to the `.hljs-*` classes
   app.css colours for every theme (`viewers/hljsTags.js`, the notes' and
   the chat's fenced code), so the view brings no colour and no
@@ -2550,13 +2551,32 @@ editor's other popups.
 
 ### Selecting notes
 
-Whole notes are selected as in Notion (`editor/useBlockSelection.js`, the
-state and the pure ranges in `editor/blockSelection.js`):
+Text across notes and whole notes are selected as in Notion
+(`editor/useBlockSelection.js`; a selection across notes is read in
+`editor/noteText.js`, and whole notes' state and pure ranges are in
+`editor/blockSelection.js`):
 
-- A drag that starts in a note selects its text, as before. Once the pointer
-  leaves that note's row up or down, the notes from it to the row under the
-  pointer are selected (`selectRange`, over the rows shown: folded children
-  are not), the editor the press opened closes, and the text selection goes.
+- A drag that starts in a note selects its text in the editor its press
+  opened. Once the pointer leaves that note's row up or down, the drag goes
+  on selecting text across the notes, from where it started to the text
+  under the pointer. Above or below a note that is its start or end; beside
+  it, the line under the pointer (`notePointAt`). The editor closes at once
+  (`flushSync`) and its selection's anchor carries over to the rendered
+  note, placed by its text as other people's carets are (`renderedPointAt`).
+  On a read-only note, or in a Ctrl+drag, the browser's own anchor stays.
+  The selection is the browser's, set each frame and at the release
+  (`setBaseAndExtent`). While it stays in the list,
+  `.noteTextSelection` on the list keeps the rows' buttons, handles and
+  labels out of it and hides the gap line.
+- A selection across notes holds each note's part (`noteTextParts`: the range
+  cut to that note's rendered view, and whether it runs past either end).
+  A copy takes each part's Markdown (`selectionMarkdown`), with a blank line
+  between notes. A Ctrl+drag attaches one chat chip per note, each with its
+  part's source range ([ai.md](ai.md#pointing-the-chat-at-notes)). A plain
+  drag drops the Selection that the Cursor chip kept from the closed editor.
+  Esc selects the notes the text runs across, as Esc in a note's editor
+  selects that note. Typing does not edit across notes: a note is edited in
+  its own editor.
 - A drag from blank space draws a box (`.blockSelectBand`), and the notes
   whose rows it touches are selected. Blank space is a press right on the
   list or on the tree's own boxes between rows (`.listMotion`,
@@ -2565,8 +2585,9 @@ state and the pure ranges in `editor/blockSelection.js`):
   whose press starts writing.
 - Either drag scrolls the list while the pointer is within 36 px of its top
   or bottom edge or past it; the box keeps its start where the press was in
-  the list. `.blockSelecting` on the list stops the browser's text selection
-  meanwhile, and the click the release makes is swallowed.
+  the list. While the box is drawn, `.blockSelecting` on the list stops the
+  browser's text selection. The click that either drag's release makes is
+  swallowed.
 - Shift+click selects from the note being written in (else the selection's
   anchor, else the focused row) to the one clicked; in the note being
   written in it grows the text selection. Alt+Shift+click (⌘⇧ on a Mac)
@@ -2690,9 +2711,9 @@ shared layer, so a viewer gets it too.
 | `editor/mdObjects.js` | the pure source-range algebra behind every object move (`tests/mdObjects.test.mjs`). `cutObject`: the object's markdown and the content without it; a whole-line object takes its lines and the blank lines around it close up to the wider gap, an image inside a text line leaves the text; `mapOffset` carries a drop offset across the cut and returns null inside the removed zone, so a drop onto itself is a no-op. `insertObject`: a paragraph of its own at a line start or the end, the next line's indentation kept. `moveObject` (same block) and `moveObjectInTree` (the one tree edit for the drop and the menu: `inside` splices source, `sibling` / `child` make a new block) — one `setBlocks`, so a cross-block move is one undo step and one op batch. Nothing new is stored; the object's markdown changes place |
 | `editor/BlockCmEditor.jsx` | the CodeMirror 6 block editor (textarea-compatible facade) with live in-place rendering of closed `$…$`/`$$…$$` spans, ``` ``` ``` fences (highlight.js cards), `[[ref]]`/`![[embed]]` chips, web link chips (`editorLinks.jsx` `LinkChipWidget`: the rendered view's chip, source only while the caret is inside or the link is being typed, [mentions.md](mentions.md#the-link-card)), `@` mention chips ([mentions.md](mentions.md)), `![alt](url)` images (the picture, sized like the rendered view, alt as caption; `scanImageSyntax` in `mdMarks.js` is the one image scanner, shared with `MdTools` and the rendered view's `sizedImagesHtml`) and GFM tables (`TableWidget`: the table as the rendered view draws it, read-only — its links chips, its pictures and math drawn — so opening the editor changes neither its width nor its height; the owner's `renderTable`, `BlockTree.renderNoteTable`, which every editor's owner passes, mounted into the widget's box as a portal that reads the app's contexts, its height followed by a `ResizeObserver`). Pictures and tables are objects, not text: they stay rendered while the caret rests at either end or steps through their lines, and only a selection reaching strictly inside shows the source. A click puts the caret after them, except a click on a table's cell in a note row, which is a click away onto that cell: the editor blurs and the rendered table in its place opens the cell's field (`onTableCell` → `MdTools.openTableCell`, the cell session `MdTableWrap` resumes as it mounts), where a drag selects the table's text (in the editor a drag on the table moves it: CodeMirror keeps no selection inside a widget); a right-click or a held finger (`menuPress`) drops it inside (the editor's "Edit markdown source"). The widget is a drag source through `onObjectDrag` (BlockRow's object action → `_dragState.fragment`), so a table can be dragged out of a block while it is being edited. A drop INTO an open editor is the editor's own: capture-phase `dragover`/`drop` on its host, recognized by the `application/x-gamma-object` data type, land at the line boundary nearest the pointer (the inside drop line, then `onMoveObject` `inside`); CodeMirror's default drop, which would paste the markdown at the caret as a copy, never runs. The object index comes from `mdScan.js`, so it matches the rendered view's frame. Markdown renders live too (headings, `**`/`*`/`` ` ``/`~~`/`==`, the words of a link to a file or a path, clickable `- [ ]` checkboxes, `- ` bullets, `1. ` numbers in tabular figures (Inter's own are proportional, so a `1.` item's text would start left of a `2.` item's), `---` rules, quote lines and full `> [!type]` callout boxes with their fold flag (a heading, list marker or rule after a line's quote marks renders as it does outside a quote), underline and colored runs — `<u>…</u>` and `<span style="color:…">` / `background:…` inline HTML, tags hidden, inline marks of `scanMarks` in `mdMarks.js` that nest with the rest) — the construct the caret touches stays raw source (line-level touch for heading/quote prefixes, marker-only touch for list markers so a todo's checkbox survives editing its text). Raw math gets VSCode-style bracket-pair colorization (depth-cycled `--bracket-*` colors, enclosing pair boxed). Opening a block's editor keeps its height (checked by notes.mjs): the rendered view's outer margins stop at the block's edges, a list, quote, callout or table hugs the text line above it as its source lines do, and the editor's widgets take the rendered metrics — the `$$` math and code cards their margins, a callout's first and last lines the box's 6px padding (the title 2px under it, 4px when foldable), the table widget the object frame's 3px halo, 6px under the line above and the 14px the rendered table keeps under it for its + row. Blank lines still differ (the rendered view folds one into a paragraph break), as does a heading directly under text. Decorations come from a `StateField`, not a ViewPlugin — plugin decorations may not replace line breaks (multi-line fences/`$$` would throw). Formatting hotkeys — Ctrl/Cmd+B/I/U/E, Ctrl+Shift+X/H toggle `**`/`*`/`<u>`/`` ` ``/`~~`/`==` Obsidian-style, Ctrl+K inserts `[sel](url)` (clipboard URL fills the slot); swallowed inside math/fences/inline code — are block commands of `editor/blockCommands.js`, planned by `markCommands.js` and dispatched to the editor; a system keyboard's or menu's `beforeinput` `formatBold` / `formatItalic` / `formatUnderline` / `formatStrikeThrough` runs the same commands. The system's typing aids (autocorrect, capitals, spelling, suggestions) are on in prose and off in a code fence or math, decided as the caret moves (`typingAids`, [ipad.md](ipad.md#the-editing-bar)) |
 | `editor/EditBar.jsx` | the touch editing bar: the markup strip's surface (`.pdfInkBar`'s elevated box, border, radius and light-scheme shadow) with its `.pdfInkSep` separators, holding `ctlBtn`s with 16 px icons at the ink menu's finger size (36 px), then a Done ✓. It floats centred 6 px above the on-screen keyboard, never lower than the compact shell's bottom bar, else at the screen's edge, at `--z-editbar` while a note's editor is open on a touch screen. Every button but Undo / Redo (the page's block history) is a block command, disabled when its `when` fails. Presses never take focus ([ipad.md](ipad.md) "The editing bar") |
-| `editor/useBlockSelection.js`, `editor/blockSelection.js` | selecting whole notes as in Notion (*Selecting notes* above): the drag across notes, the box from blank space, Shift and Alt+Shift clicks and the selection's keys; the pure ranges, steps, roots and the outline a selection copies as |
+| `editor/useBlockSelection.js`, `editor/blockSelection.js`, `editor/noteText.js` | selecting text across notes and whole notes as in Notion (*Selecting notes* above): the drag that carries a note's text selection across notes, the box from blank space, Shift and Alt+Shift clicks and the selection's keys; the pure ranges, steps, roots and the outline a selection of notes copies as; a text selection's part in each note and the point a drag's pointer selects to (`tests/noteText.test.mjs`) |
 | `editor/SelectionToolbar.jsx`, `editor/useSelectionToolbar.js` | the selection toolbar over a note's selected text (*The selection toolbar* above): the formatting commands as `ctlBtn`s pressed or disabled by their `state`, with `.pdfInkSep` separators, and the color row; the hook decides when it shows (after the mouse button's release, hidden on Escape and on an on-screen keyboard) |
-| `editor/clickToSource.js` | maps the rendered view back to the raw source by text (the layouts differ too much for coordinates): the clicked character a new editor opens on (`sourceOffsetAtPoint`), the gap line between two rendered blocks (`renderedBlocks`, `renderedGaps`, `blockStartInSource`, `gapInSource`), a Ctrl-selection's source range for the chat (`sourceRangeOfSelection`), and other people's carets placed on the rendered view (`renderedCaretRect`, via `locateInRendered`); `locateInSource` / `locateInRendered` / `gapInSource` are pure and unit-tested |
+| `editor/clickToSource.js` | maps the rendered view back to the raw source by text (the layouts differ too much for coordinates): the clicked character a new editor opens on (`sourceOffsetAtPoint`), the gap line between two rendered blocks (`renderedBlocks`, `renderedGaps`, `blockStartInSource`, `gapInSource`), a Ctrl-selection's source range for the chat (`sourceRangeOfSelection`, a note's part of a selection across notes too), and a source offset placed on the rendered view (`renderedPointAt` via `locateInRendered`: other people's carets, `renderedCaretRect`, and the start of a text selection carried across notes); `locateInSource` / `locateInRendered` / `gapInSource` are pure and unit-tested |
 | `editor/mdMarks.js` | the inline-mark table (regex + class per marker, inline code `mdCode.codeSpans`'s backtick runs, and a `close` where the closing delimiter differs: `<u>`…`</u>`, the colored run's `<span style>`…`</span>`) shared by the live renderer and the hotkeys, plus the pure `toggleMark`/`insertLink` transforms (wrap / unwrap / empty pair / per-line for multi-line selections) and `markedAt`, which reads the same target the toggle acts on. `scanMarks` allows proper nesting (`**a *b* c**`, `*a **b** c*`, a colored run in bold or bold in it; nothing inside inline code) and treats `***x***` as one bold+italic span with two `layers`, so Ctrl+B and Ctrl+I each peel off their own delimiters. `recolor` and `colorAt` are the color row's: a selection's runs restyled, split and merged, and the style they share |
 | `editor/mdLines.js` | the pure structure of a note's lines (`tests/mdLines.test.mjs`): `parseLine` splits one into where it sits (quote marks, nested `> > `, and indentation) and what it is (a bullet, number, to-do, heading or a callout's `[!type]` title) and its text, and everything else works on that. `enterPlan` is the line-break Enter's Obsidian-style continuation (`> - [x] ` continues as `> - [ ] `; on an empty item the list ends, then a quote level); `newBlockPlan` is the new-note Enter in a plain note, which splits the block at the caret and goes on with its list, and `backspacePlan` takes a list marker in one press ([hotkeys.md](hotkeys.md)); `pastePlacements` moves pasted lines to the level of the line they land on (the clipboard bullet above); `retypeLine` is the "/" menu's line commands, which swap what a line is and keep where it sits (`/todo` on `> - item` is `> - [ ] item`; `/quote` adds a quote level; `/callout` turns the quote the line starts into a callout, else starts a box there, one level in); `toggleQuotePlan` is Toggle quote (Ctrl+Shift+.) over the selected lines. Every line of a quote carries its marks, a blank one a bare `>`, so it stays one box here, in Obsidian and on GitHub |
 | `editor/pasteMath.js`, `editor/sourceCopy.js` | pasted `\( \)` and `\[ \]` math as the `$` and `$$` a note renders (`dollarMath`, `pasteMath`; `tests/pasteMath.test.mjs` and `tests/shared/pastemath.json`, the cases `backend/gamma/paste_math.py` passes too), and the note source Gamma last copied, which a paste leaves as it is ([latex_editing.md](latex_editing.md)) |

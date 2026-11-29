@@ -834,7 +834,8 @@ Account menu → **Settings**, or **Ctrl+,**; the card with your name at the top
 | ↑ / ↓ / ← / → | In a table cell: the cell above / below; left / right once the caret is at that end of its text |
 | Ctrl+Shift+K | Delete the line (children stay) |
 | Backspace | On an empty note: delete it |
-| Drag across notes · Shift+click · Alt+Shift+click · Esc | Select whole notes: from the note the drag starts in (from the blank beside them, a box) · from the note you are on to the one clicked · one more or one less · the note you are writing in |
+| Drag across notes | Select text across them, from where the drag starts to where it ends; Ctrl+C copies it as Markdown, Esc selects those notes whole |
+| Drag from the blank beside notes · Shift+click · Alt+Shift+click · Esc | Select whole notes: those the box touches · from the note you are on to the one clicked · one more or one less · the note you are writing in |
 | ↑ / ↓ · Shift+↑ / Shift+↓ · Ctrl+Shift+↑ / Ctrl+Shift+↓ | With notes selected: select the one above / below · grow or shrink the selection · move them |
 | Del / Backspace · Tab / Shift+Tab · Enter | With notes selected: delete them · indent / outdent them · edit the last one picked |
 | Ctrl+C / Ctrl+X / Ctrl+D · Ctrl+A · Ctrl+/ | With notes selected: copy / cut as Markdown, duplicate · select every note · their menu |
@@ -850,7 +851,7 @@ Account menu → **Settings**, or **Ctrl+,**; the card with your name at the top
 | Hold Alt | On a translated page: see the original |
 | Ctrl+Shift+O | On a PDF: show the original or the translation (with nothing translated, translate the page) |
 | Ctrl+click a highlight | Quote it into the chat |
-| Ctrl+drag across note text | Attach that passage to the chat |
+| Ctrl+drag across note text | Attach that passage to the chat (across several notes, a passage for each note) |
 | Double-click | Open a library card; collapse a window (on its grip) |
 | Right-click a tab | Pin it, pin its page to the library, split it into a group of its own, join the groups, or see the page's properties |
 | Ctrl+Shift+S | In the browser extension: save this page to Gamma |
