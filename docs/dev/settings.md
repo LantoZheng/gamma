@@ -365,9 +365,11 @@ label line's right end, every header one height (`--ctl-btn-sm`), then its
 rows in one rounded card (`.setGroup`: `--radius-lg`, a 1 px
 `--border-subtle` edge, the `--bg-block` fill, which differs from the
 pane's `--bg-surface` in every theme). Hairlines divide the rows, starting
-at their text. A row anywhere in a card, a widget's own rows too, has no
-hover fill and its icon no tile, only a muted glyph, since only the
-control takes a click. A list of rows that reads as one card's is
+at their text. A row anywhere in a card, a widget's own rows too, takes
+the shared hover fill under the pointer, edge to edge in the card (its
+corners the card's where it is the first or last row), and its icon has
+no tile, only a muted glyph a step brighter under the pointer
+(Appearance's and Toolbars' rows keep no fill). A list of rows that reads as one card's is
 `setRows` (a `ScrollBox`'s content is), whose rows, a `ListMotion`'s
 among them, get the card's padding and hairlines too. A note, a caption
 or a table in a card keeps the rows' inset; a list's box (a `ScrollBox`,
@@ -2991,9 +2993,9 @@ level down names its way back in `PaneHead`'s `crumbs`, and `action` puts a
 control at the head's right end (the workspace Manage page's Open
 workspace, Keyboard's filter), which wraps under the title on a line too
 narrow for both rather than run into it. Ordinary rows show a small icon, a label, a short hint and a
-control; in a card the icon is a muted glyph and the row has no hover
-fill, elsewhere (a popover, a dialog) the icon sits in its tile and the
-row takes the shared hover background. A `Row`'s label is its
+control; in a card the icon is a muted glyph and the row's hover fill
+runs edge to edge, elsewhere (a popover, a dialog) the icon sits in its
+tile and the row's hover background is rounded. A `Row`'s label is its
 `data-setting`, what a jump or a search focuses; anything else it is given
 (a `data-*` a test or a list finds it by) goes on the row, as
 `PersonRow`'s does, and a row named by data rather than a setting (a
@@ -3033,8 +3035,8 @@ starts on S1, 12 above and below; a media block (`setMedia`: a gallery, a
 chart) takes the inset all round, and an in-card sub-group caption is a
 `setSubCaption` (its words on S2, its box ending on E1; after a row, a
 hairline over it from S2 as between rows: Appearance's *Color groups*,
-Integrations' groups). Any row deeper in a card (a widget's own) is quiet too:
-no hover fill, a bare muted icon; a widget's own list of rows takes the
+Integrations' groups). Any row deeper in a card (a widget's own) looks the
+same: the hover fill, a bare muted icon; a widget's own list of rows takes the
 card's lines and hairlines with the class `setRows` (a `ScrollBox`'s
 content has it, Keyboard's group cards too), a compact list's rows
 (`--layout-row-compact`, half a setting row's block padding, so a row

@@ -108,12 +108,28 @@
    keeps one text line. */
 .setGroup.media > :is(.setRow, .listMotion > .setRow) { --set-icon-col: var(--layout-media); --set-rule-at: calc(var(--layout-text-media) - 1px); }
 .setGroup.media > :is(.setRow, .listMotion > .setRow) > .setIcon { width: var(--layout-media); justify-content: center; }
-/* At any depth in a card (a widget's own rows too) a row is quiet: no hover
-   fill, its icon a muted glyph without a tile (below), since only its
-   control takes a click; a row that is itself the control (a <label>)
-   keeps its hover. A widget that wants its rows otherwise says so in its
-   own stylesheet. */
-:is(.setGroup, .setRows) :is(.settingRow, div.aiProvRow):hover { background: none; }
+/* At any depth in a card (a widget's own rows too) a row under the pointer
+   takes the shared hover fill (.settingRow, .aiProvRow in app.css), as rows
+   did before cards, and its glyph a step brighter (below). The fill runs
+   edge to edge in the card: square, with the card's corners where the row
+   is the card's first or last (a nested last row starts indented, so only
+   its far corner is the card's), as a scroll box straight in a card takes
+   them for its rows. A widget that wants its rows otherwise says so in its
+   own stylesheet (Appearance's and Toolbars' rows have no fill). */
+.setGroup { --set-card-radius: calc(var(--radius-lg) - 1px); }
+:is(.setGroup, .setRows) :is(.settingRow, div.aiProvRow) { border-radius: 0; }
+.setGroup > :is(.settingRow, .aiProvRow, .scrollBox):first-child,
+.setGroup > .listMotion:first-child > :is(.settingRow, .aiProvRow):first-child {
+  border-start-start-radius: var(--set-card-radius);
+  border-start-end-radius: var(--set-card-radius);
+}
+.setGroup > :is(.settingRow, .aiProvRow, .scrollBox):last-child,
+.setGroup > .listMotion:last-child > :is(.settingRow, .aiProvRow):last-child {
+  border-end-start-radius: var(--set-card-radius);
+  border-end-end-radius: var(--set-card-radius);
+}
+.setGroup > .setSubRows:last-child > .settingRow:last-child,
+.setGroup > .collapse:last-child > .collapseBody > .setSubRows > .settingRow:last-child { border-end-end-radius: var(--set-card-radius); }
 :is(.setGroup, .setRows, .setGroup > .collapse > .collapseBody) > .setSubRows { gap: 0; padding-inline-start: calc(var(--layout-text) - var(--layout-inset)); }
 /* What else sits in a card starts on S1: a text block (a note, a caption,
    a notice, a table) 12 above and below, a media block (`setMedia`: a
@@ -166,13 +182,14 @@
 }
 .settingRow:hover .setIcon { color: var(--text-secondary); border-color: var(--border-hover); }
 /* In a card (above) the icon is a muted glyph at the start of its slot,
-   at rest and under the pointer, on the label's line: a row with a hint
+   a step brighter under the pointer, on the label's line: a row with a hint
    (Row's hasHint) holds its slot and words at its top, so the glyph stays
    with its label however the row grows. The glyph follows the interface
    size, as a control's does. */
 :is(.setGroup, .setRows) .setRow > .setIcon,
 .setGroup > .setAccList .setIcon,
 .settingsSearchResult > .setIcon { width: auto; height: var(--lh-label); justify-content: flex-start; background: none; border: 0; border-radius: 0; color: var(--text-muted); }
+:is(.setGroup, .setRows) .settingRow:hover > .setIcon { color: var(--text-secondary); }
 :is(.setGroup, .setRows) .setRow.hasHint > :is(.setIcon, .settingText) { align-self: start; }
 :is(.setHeadIcon, :is(.setGroup, .setRows) .setRow > .setIcon) > svg { width: var(--glyph-md); height: var(--glyph-md); }
 /* A row with no icon (a dialog's switch) gives up the icon's column rather
