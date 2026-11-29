@@ -557,7 +557,7 @@ export async function noteScenarios({ server, browser, alice, step, until, sleep
     assertNoProblems(page);
   });
 
-  await step("notes: whole notes are selected as in Notion — a drag across them, a box from the blank, Shift+click, Esc — and their keys, menu and handle act on them all, each one undo step", async () => {
+  await step("notes: a drag across notes selects their text and copies each note's part; whole notes are selected as in Notion — Esc on that text, a box from the blank, Shift+click, Esc in a note — and their keys, menu and handle act on them all, each one undo step", async () => {
     const src = await alice2.api("/api/pages", { method: "POST", body: { title: "Select source" } });
     await alice2.api(`/api/pages/${src.id}/ops`, { method: "POST", body: { client: "e2e", ops: [
       { op: "insert", id: "selA", parent: src.id, position: "a0", content: "alpha" },
@@ -585,11 +585,31 @@ export async function noteScenarios({ server, browser, alice, step, until, sleep
         await p2.mouse.up();
       };
 
-      // A drag from one note into another selects the notes between them,
-      // the one under a selected note with it, and no editor stays open.
+      // A drag from one note into another selects text, from inside the
+      // first to inside the last, the notes between whole: no note is
+      // selected and the editor the press opened is closed.
       await dragMouse(await centre("bravo"), await centre("delta"));
-      await isPicked(["bravo", "bravo kid", "charlie", "delta"], "the drag selected bravo to delta");
+      await until(async () => (await p2.evaluate(() => getSelection().toString())).includes("charlie"), { what: "the drag selected text across the notes" });
+      assertEq((await picked()).length, 0, "no note is selected");
       assertEq(await p2.locator(".blockEditorCm").count(), 0, "the editor the press opened is closed");
+      // A copy (fired where the browser fires it, at the selection's start)
+      // takes each note's part, a blank line between, and none of the rows'
+      // buttons and handles between them.
+      const copied = await p2.evaluate(() => {
+        const start = getSelection().getRangeAt(0).startContainer;
+        const dt = new DataTransfer();
+        (start.nodeType === 3 ? start.parentElement : start)
+          .dispatchEvent(new ClipboardEvent("copy", { clipboardData: dt, bubbles: true, cancelable: true }));
+        return dt.getData("text/plain");
+      });
+      const parts = copied.split("\n\n");
+      assertEq(JSON.stringify(parts.slice(1, 3)), JSON.stringify(["bravo kid", "charlie"]), `the notes between whole (${JSON.stringify(copied)})`);
+      assert(parts.length === 4 && "bravo".endsWith(parts[0]) && parts[0].length < 5 && "delta".startsWith(parts[3]) && parts[3].length < 5,
+        `the first and last notes in part (${JSON.stringify(copied)})`);
+      // Esc on the text selects the notes it runs across.
+      await p2.keyboard.press("Escape");
+      await isPicked(["bravo", "bravo kid", "charlie", "delta"], "Esc selected bravo to delta");
+      assertEq(await p2.evaluate(() => getSelection().toString()), "", "and the text selection went");
       await p2.keyboard.press("Tab");
       await savedHere([n("alpha", [n("bravo", [n("bravo kid")]), n("charlie"), n("delta")]), n("echo")], "Tab indented the three under alpha");
       await p2.keyboard.press("Shift+Tab");

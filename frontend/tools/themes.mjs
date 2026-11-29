@@ -45,6 +45,8 @@ export const PAIRS = [
   ["--text-hint", "--bg-hover", 4.5],
   ["--text-hint", "--bg-selected", 4.5],
   ["--text-hint", "--bg-elevated", 4.5],
+  // Selected text: the wash over the content, under the body text.
+  ["--text-primary", "--selection", 4.5],
   // The tones as words (a warning tag, a tile's error count) on a card and on the pane.
   ["--warn-text", "--bg-block", 4.5],
   ["--warn-text", "--bg-surface", 4.5],

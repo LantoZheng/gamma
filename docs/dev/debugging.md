@@ -1373,7 +1373,10 @@ the interpreter there, so run the suite in one with `GAMMA_E2E_PYTHON`
 naming the main checkout's (`<checkout>/backend/venv/Scripts/python.exe`
 on Windows, `bin/python` elsewhere). The group ids are the kebab-case ones
 `--list` prints (`sub-pages`, `notes-pdf-share`, `quick-open`), not the
-scenario files' names.
+scenario files' names. The suite serves the worktree's own build. On Windows,
+with `frontend/node_modules` a junction to the checkout's, run
+`npm run build` from PowerShell: from Git Bash, Vite stops at the inline
+style of `index.html` ("No matching HTML proxy module found").
 
 The run is split into groups (`GROUPS` in `tests/e2e/select.mjs`, one per
 scenario file except `notes-pdf-share`, whose scenarios hand data along;

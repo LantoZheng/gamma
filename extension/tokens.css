@@ -327,6 +327,10 @@
   --accent-hover: color-mix(in oklab, var(--accent-fill) 86%, black);
   --accent-bg: color-mix(in srgb, var(--accent) 13%, transparent);
   --accent-bg-light: color-mix(in srgb, var(--accent) 10%, transparent);
+  /* Selected text (app.css ::selection): a wash of the accent under the
+     text's own colour, clear on the ground while the text reads as before
+     (tools/themes.mjs holds it to 4.5:1). */
+  --selection: color-mix(in srgb, var(--accent) 40%, transparent);
   /* One red for every destructive affordance: the solid fill, the outline
      and the tinted hover/backdrop behind it. */
   --danger-bg: color-mix(in srgb, var(--danger) 14%, transparent);
@@ -413,6 +417,7 @@
   --accent-hover: color-mix(in oklab, var(--accent-fill) 86%, black);
   --accent-bg: color-mix(in srgb, var(--accent) 10.5%, transparent);
   --accent-bg-light: color-mix(in srgb, var(--accent) 5.5%, transparent);
+  --selection: color-mix(in srgb, var(--accent) 26%, transparent);
   --danger-bg: color-mix(in srgb, var(--danger) 10%, transparent);
   --danger-border: color-mix(in srgb, var(--danger) 38%, transparent);
   --scrollbar-thumb: color-mix(in oklab, var(--ground) 79.75%, var(--ink));
@@ -593,6 +598,9 @@
   --accent-hover: #3568a0;
   --accent-bg: rgba(38, 139, 210, 0.14);
   --accent-bg-light: rgba(38, 139, 210, 0.07);
+  /* The ink reads 4.13:1 on the ground: a lighter wash keeps selected text
+     about as legible as on the page's chrome. */
+  --selection: rgba(38, 139, 210, 0.16);
   --scrollbar-thumb: #586e754d;
   --scrollbar-thumb-hover: #586e7580;
 }

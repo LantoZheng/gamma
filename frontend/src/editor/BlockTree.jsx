@@ -39,7 +39,7 @@ import { picturesDrag } from "../markup/pictureUpload.js";
 import { chordFromEvent, composing } from "../shared/lib/hotkeys.js";
 import { isSheet } from "../notebook/notebook";
 import { NoteSheet } from "../notebook/NoteSheet";
-import { CitationPill, GammaLinkCard, handleMarkdownCopy, linePlace, useDockFolded } from "../shared/ui/Widgets";
+import { CitationPill, GammaLinkCard, handleMarkdownCopy, linePlace, selectionMarkdown, useDockFolded } from "../shared/ui/Widgets";
 import { Collapse } from "../shared/ui/MotionWidgets";
 import { DiagramFigure, diagramCodeProps } from "../shared/ui/DiagramFigure";
 import { mapOutsideCodeFences, remarkDiagrams, scanDiagramFences, setDiagramWidth } from "../shared/lib/diagramMarkdown.js";
@@ -64,6 +64,7 @@ import SelectionToolbar from "./SelectionToolbar";
 import { useSelectionToolbar } from "./useSelectionToolbar.js";
 import { dispatch as dispatchHotkey } from "../shared/lib/hotkeys.js";
 import { blockStartInSource, gapInSource, renderedGaps, sourceOffsetAtPoint } from "./clickToSource";
+import { noteTextParts } from "./noteText";
 import { highlightCode, makeCopyButton } from "./codeHighlight";
 import { codeMarksAt, codePaste, fenceInnerAt } from "./fences.js";
 import { backspacePlan, enterPlan, pastePlacements } from "./mdLines.js";
@@ -231,6 +232,24 @@ function clipboardFiles(e) {
     .filter((it) => it.kind === "file")
     .map((it) => it.getAsFile())
     .filter(Boolean);
+}
+
+// A copy from a note's rendered view: its Markdown (Widgets), or for text
+// selected across notes each note's part of it (noteText.js), a blank line
+// between them, without the rows' buttons and labels the selection runs
+// through.
+function copyNoteText(e) {
+  if (e.defaultPrevented || !e.clipboardData) return;
+  const parts = noteTextParts();
+  if (parts.length < 2) {
+    handleMarkdownCopy(e);
+    return;
+  }
+  const copied = parts.map((p) => selectionMarkdown(p.range)).filter((c) => c.md);
+  if (!copied.length) return;
+  e.preventDefault();
+  e.clipboardData.setData("text/plain", copied.map((c) => c.md).join("\n\n"));
+  e.clipboardData.setData("text/html", copied.map((c) => `<div>${c.html}</div>`).join(""));
 }
 
 // POST /api/upload-image → url | null; shared by the block row (drop, paste,
@@ -2046,7 +2065,7 @@ const BlockRow = React.memo(function BlockRow({
                 refLabels={refLabels} onBlockRefClick={stableRefClick} />
             </div>
           ) : (
-            <div className="blockRendered" ref={renderedRef} onCopy={handleMarkdownCopy}
+            <div className="blockRendered" ref={renderedRef} onCopy={copyNoteText}
               onMouseMove={readOnly ? undefined : trackGapLine}
               onMouseLeave={readOnly ? undefined : () => setGapLine(null)}>
               {(block.content || "").trim() ? (
